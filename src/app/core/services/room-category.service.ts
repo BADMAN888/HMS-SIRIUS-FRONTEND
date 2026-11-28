@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -10,7 +11,7 @@ import { RoomCategoryResponse } from '../models/hotel/room-category-response.mod
 })
 export class RoomCategoryService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/room-category';
+  private readonly apiUrl = `${environment.apiUrl}/api/room-category`;
 
   getById(id: number): Observable<RoomCategoryResponse> {
     return this.http.get<RoomCategoryResponse>(`${this.apiUrl}/${id}`);

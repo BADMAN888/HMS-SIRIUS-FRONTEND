@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -11,7 +12,7 @@ import { GuestDocumentResponse } from '../models/profile/guest-document-response
 })
 export class GuestDocumentService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/guest-documents';
+  private readonly apiUrl = `${environment.apiUrl}/api/guest-documents`;
 
   getById(id: number): Observable<GuestDocumentResponse> {
     return this.http.get<GuestDocumentResponse>(`${this.apiUrl}/${id}`);

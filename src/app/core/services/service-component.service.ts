@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -6,7 +7,7 @@ import { ServiceComponentRequest, ServiceComponentResponse } from '../models/bil
 @Injectable({ providedIn: 'root' })
 export class ServiceComponentService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/service-components';
+  private readonly apiUrl = `${environment.apiUrl}/api/service-components`;
 
   getByRate(rateId: number): Observable<ServiceComponentResponse[]> {
     return this.http.get<ServiceComponentResponse[]>(`${this.apiUrl}/rate/${rateId}`);

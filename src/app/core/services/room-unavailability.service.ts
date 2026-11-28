@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -11,7 +12,7 @@ import { RoomUnavailabilityBatchRequest } from '../models/hotel/room-unavailabil
 export class RoomUnavailabilityService {
   private readonly http = inject(HttpClient);
 
-  private readonly apiUrl = 'http://localhost:8080/api/room-unavailabilities';
+  private readonly apiUrl = `${environment.apiUrl}/api/room-unavailabilities`;
 
   create(
     request: RoomUnavailabilityRequest

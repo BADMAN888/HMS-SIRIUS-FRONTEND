@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -6,7 +7,7 @@ import { CashLegalEntityTotals, CashOperation, CashRegister, CashRegisterReport,
 @Injectable({ providedIn: 'root' })
 export class CashRegisterService {
   private readonly http = inject(HttpClient);
-  private readonly base = 'http://localhost:8080/api/cash-registers';
+  private readonly base = `${environment.apiUrl}/api/cash-registers`;
 
   list(hotelId: number): Observable<CashRegister[]> { return this.http.get<CashRegister[]>(this.base, { params: { hotelId } }); }
   create(hotelId: number, legalEntityId: number, name: string): Observable<CashRegister> {
@@ -24,6 +25,6 @@ export class CashRegisterService {
   xReport(registerId: number, shiftId: number): Observable<CashRegisterReport> { return this.http.get<CashRegisterReport>(`${this.base}/${registerId}/shifts/${shiftId}/x-report`); }
   report(hotelId: number, from: string, to: string): Observable<{ operations: CashOperation[]; totalsByLegalEntity: CashLegalEntityTotals[] }> {
     const params = new HttpParams().set('hotelId', hotelId).set('from', from).set('to', to);
-    return this.http.get<{ operations: CashOperation[]; totalsByLegalEntity: CashLegalEntityTotals[] }>('http://localhost:8080/api/cash-reports/operations', { params });
+    return this.http.get<{ operations: CashOperation[]; totalsByLegalEntity: CashLegalEntityTotals[] }>(`${environment.apiUrl}/api/cash-reports/operations`, { params });
   }
 }

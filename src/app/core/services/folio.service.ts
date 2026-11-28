@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -12,7 +13,7 @@ import { FolioPartiesRequest } from '../models/billing/folio-parties-request.mod
 })
 export class FolioService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/folios';
+  private readonly apiUrl = `${environment.apiUrl}/api/folios`;
 
   create(request: FolioRequest): Observable<FolioResponse> {
     return this.http.post<FolioResponse>(this.apiUrl, request);

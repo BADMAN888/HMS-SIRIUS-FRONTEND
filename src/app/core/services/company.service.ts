@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -9,7 +10,7 @@ import { CompanyResponse } from '../models/company-response.model';
 })
 export class CompanyService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/companies';
+  private readonly apiUrl = `${environment.apiUrl}/api/companies`;
 
   getAll(): Observable<CompanyResponse[]> {
     return this.http.get<CompanyResponse[]>(this.apiUrl);

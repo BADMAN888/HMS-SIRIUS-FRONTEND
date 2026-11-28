@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -9,7 +10,7 @@ import { HousekeepingTaskUpdateRequest } from '../models/housekeeping/housekeepi
 @Injectable({ providedIn: 'root' })
 export class HousekeepingService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/housekeeping';
+  private readonly apiUrl = `${environment.apiUrl}/api/housekeeping`;
 
   getPlan(hotelId: number, date: string): Observable<HousekeepingPlanResponse> {
     const params = new HttpParams().set('hotelId', hotelId).set('date', date);

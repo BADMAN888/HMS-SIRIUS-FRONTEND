@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -8,7 +9,7 @@ import { LegalEntityResponse } from '../models/legal-entity-response.model';
 @Injectable({ providedIn: 'root' })
 export class LegalEntityService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/legal-entities';
+  private readonly apiUrl = `${environment.apiUrl}/api/legal-entities`;
 
   getByHotelId(hotelId: number): Observable<LegalEntityResponse[]> {
     return this.http.get<LegalEntityResponse[]>(`${this.apiUrl}/hotel/${hotelId}`);

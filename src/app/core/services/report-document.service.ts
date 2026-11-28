@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -16,7 +17,7 @@ export interface ReportDocumentRequest {
 @Injectable({ providedIn: 'root' })
 export class ReportDocumentService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/reports/documents';
+  private readonly apiUrl = `${environment.apiUrl}/api/reports/documents`;
 
   generate(request: ReportDocumentRequest, format: ReportDocumentFormat): Observable<Blob> {
     const params = new HttpParams().set('format', format);

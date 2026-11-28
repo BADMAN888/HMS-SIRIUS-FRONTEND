@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -27,7 +28,7 @@ export interface SimilarProfilePair {
 })
 export class ProfileService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/profiles';
+  private readonly apiUrl = `${environment.apiUrl}/api/profiles`;
 
   getById(id: number): Observable<ProfileResponse> {
     return this.http.get<ProfileResponse>(`${this.apiUrl}/${id}`);

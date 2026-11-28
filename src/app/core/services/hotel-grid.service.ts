@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -10,7 +11,7 @@ import {HotelGridResponse} from '../models/hotel-grid/hotel-grid-response.model'
 })
 export class HotelGridService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/hotel-grid';
+  private readonly apiUrl = `${environment.apiUrl}/api/hotel-grid`;
 
   getGrid(startDate: string, endDate: string): Observable<HotelGridResponse> {
     const params = new HttpParams()

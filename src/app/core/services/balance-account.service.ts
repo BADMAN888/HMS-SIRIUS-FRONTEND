@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -12,7 +13,7 @@ import { BalanceOperationRequest } from '../models/billing/balance-operation-req
 })
 export class BalanceAccountService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/balance-accounts';
+  private readonly apiUrl = `${environment.apiUrl}/api/balance-accounts`;
 
   getByProfileAndHotel(
     profileId: number,

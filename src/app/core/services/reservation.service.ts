@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -20,7 +21,7 @@ import { ReservationHistoryResponse } from '../models/reservation/reservation-hi
 })
 export class ReservationService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/reservations';
+  private readonly apiUrl = `${environment.apiUrl}/api/reservations`;
 
   create(request: ReservationRequest): Observable<ReservationResponse> {
     return this.http.post<ReservationResponse>(this.apiUrl, request);

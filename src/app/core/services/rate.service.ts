@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -11,7 +12,7 @@ import { RateQuoteResponse } from '../models/billing/rate-quote.model';
 })
 export class RateService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/rates';
+  private readonly apiUrl = `${environment.apiUrl}/api/rates`;
 
   create(request: RateRequest): Observable<RateResponse> {
     return this.http.post<RateResponse>(this.apiUrl, request);

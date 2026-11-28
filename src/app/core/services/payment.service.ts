@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -10,7 +11,7 @@ import { PaymentRefundRequest } from '../models/billing/payment-refund-request.m
 })
 export class PaymentService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/payments';
+  private readonly apiUrl = `${environment.apiUrl}/api/payments`;
 
   create(request: PaymentRequest): Observable<PaymentResponse> {
     return this.http.post<PaymentResponse>(this.apiUrl, request);

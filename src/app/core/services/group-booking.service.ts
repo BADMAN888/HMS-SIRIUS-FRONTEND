@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -6,7 +7,7 @@ import { GroupBookingAddReservationsRequest, GroupBookingCreateRequest, GroupBoo
 @Injectable({ providedIn: 'root' })
 export class GroupBookingService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/group-bookings';
+  private readonly apiUrl = `${environment.apiUrl}/api/group-bookings`;
 
   search(query: string, from: string, to: string, page: number, hotelId: number | null, ended = false): Observable<GroupBookingPage> {
     let params = new HttpParams().set('page', page).set('size', 20);

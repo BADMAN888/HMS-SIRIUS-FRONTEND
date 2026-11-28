@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -15,7 +16,7 @@ export class AuthService {
 
   private readonly tokenKey = 'access_token';
   private readonly refreshTokenKey = 'refresh_token';
-  private readonly apiUrl = 'http://localhost:8080/auth';
+  private readonly apiUrl = `${environment.apiUrl}/auth`;
 
   readonly isAuthenticated = signal(
     this.hasValidToken()

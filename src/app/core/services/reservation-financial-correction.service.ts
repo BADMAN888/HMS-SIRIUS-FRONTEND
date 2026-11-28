@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -10,7 +11,7 @@ import { ReservationFinancialCorrectionResponse } from '../models/reservation/re
 })
 export class ReservationFinancialCorrectionService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/reservation-financial-corrections';
+  private readonly apiUrl = `${environment.apiUrl}/api/reservation-financial-corrections`;
 
   correct(
     request: ReservationFinancialCorrectionRequest

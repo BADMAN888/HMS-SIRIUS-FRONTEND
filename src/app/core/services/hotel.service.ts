@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -10,7 +11,7 @@ import { HotelResponse } from '../models/hotel/hotel-response.model';
 })
 export class HotelService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/hotels';
+  private readonly apiUrl = `${environment.apiUrl}/api/hotels`;
 
   getAll(): Observable<HotelResponse[]> {
     return this.http.get<HotelResponse[]>(this.apiUrl);

@@ -1,10 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+﻿import { Component, OnInit, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, of } from 'rxjs';
 import { HotelService } from '../../core/services/hotel.service';
 import { RoomCategoryService } from '../../core/services/room-category.service';
-import { FacilityService } from '../../core/services/ facility.service';
+import { FacilityService } from '../../core/services/facility.service';
 import { FacilityPriceService } from '../../core/services/facility-price.service';
 import { RateService } from '../../core/services/rate.service';
 import { PriceService } from '../../core/services/price.service';

@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -10,7 +11,7 @@ import { FacilityResponse } from '../models/billing/facility-response.model';
 })
 export class FacilityService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/facilities';
+  private readonly apiUrl = `${environment.apiUrl}/api/facilities`;
 
   create(request: FacilityRequest): Observable<FacilityResponse> {
     return this.http.post<FacilityResponse>(this.apiUrl, request);

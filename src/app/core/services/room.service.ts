@@ -1,3 +1,4 @@
+﻿import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -13,7 +14,7 @@ import { RoomStatus } from '../models/enums/room-status.enum';
 })
 export class RoomService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:8080/api/rooms';
+  private readonly apiUrl = `${environment.apiUrl}/api/rooms`;
 
   getById(id: number): Observable<RoomResponse> {
     return this.http.get<RoomResponse>(`${this.apiUrl}/${id}`);
