@@ -1,346 +1,849 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, EventEmitter, inject, OnInit, Output, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { Component, computed, EventEmitter, inject, OnInit, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { GroupBookingAddReservationsRequest, GroupBookingCreateRequest, GroupBookingDetails, GroupBookingRoomAddRequest, GroupBookingRoomRequest, GroupBookingSummary } from '../../../../core/models/reservation/group-booking.model';
+import {
+  GroupBookingAddReservationsRequest,
+  GroupBookingCreateRequest,
+  GroupBookingDetails,
+  GroupBookingRoomAddRequest,
+  GroupBookingRoomRequest,
+  GroupBookingSummary,
+  GroupBookingUpdateRequest,
+  GroupManager
+} from '../../../../core/models/reservation/group-booking.model';
 import { HotelResponse } from '../../../../core/models/hotel/hotel-response.model';
 import { RoomResponse } from '../../../../core/models/hotel/room-response.model';
 import { RoomCategoryResponse } from '../../../../core/models/hotel/room-category-response.model';
 import { RateResponse } from '../../../../core/models/billing/rate-response.model';
-import { ProfileResponse } from '../../../../core/models/profile/profile-response.model';
+import { CompanyResponse } from '../../../../core/models/company-response.model';
 import { RoomStatus } from '../../../../core/models/enums/room-status.enum';
+import { TaxStatus } from '../../../../core/models/enums/tax-status.enum';
 import { GroupBookingService } from '../../../../core/services/group-booking.service';
 import { HotelService } from '../../../../core/services/hotel.service';
 import { RoomService } from '../../../../core/services/room.service';
 import { RoomCategoryService } from '../../../../core/services/room-category.service';
 import { RateService } from '../../../../core/services/rate.service';
-import { ProfileService } from '../../../../core/services/profile.service';
+import { CompanyService } from '../../../../core/services/company.service';
 
-interface RoomLine {
+export interface GroupReservationItem {
+  reservationId?: number;
   roomId: number;
+  roomNumber: string;
+  categoryId: number;
+  categoryName: string;
+  paymentCategoryId: number;
+  paymentCategoryName: string;
   rateId: number;
-  primaryGuestId: number | null;
+  rateName: string;
   guestName: string;
   adults: number;
   children: number;
-  roomLocked: boolean;
-  profileSearch: string;
-  profileResults: ProfileResponse[];
-  profileSearchRevision: number;
-}
-
-interface GroupRoomDraft extends RoomLine {
   checkIn: string;
   checkOut: string;
+  taxStatus: string;
+  sourceCompanyId: number | null;
+  operatorCompanyId: number | null;
+  bookingSource: string;
+  comment?: string;
+  roomLocked: boolean;
+  primaryGuestId: number | null;
+  balance?: number;
+  status?: string;
 }
 
 @Component({
-  selector: 'app-group-card-tab', standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, RouterLink],
-  templateUrl: './group-card-tab.html', styleUrl: './group-card-tab.scss'
+  selector: 'app-group-card-tab',
+  standalone: true,
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, RouterLink],
+  templateUrl: './group-card-tab.html',
+  styleUrl: './group-card-tab.scss'
 })
 export class GroupCardTab implements OnInit {
   @Output() readonly selectedGroupChange = new EventEmitter<GroupBookingDetails | null>();
   @Output() readonly workspaceRequest = new EventEmitter<boolean>();
+
   private readonly groupsApi = inject(GroupBookingService);
   private readonly hotelApi = inject(HotelService);
   private readonly roomApi = inject(RoomService);
   private readonly categoryApi = inject(RoomCategoryService);
   private readonly rateApi = inject(RateService);
-  private readonly profileApi = inject(ProfileService);
+  private readonly companyApi = inject(CompanyService);
 
   readonly hotels = signal<HotelResponse[]>([]);
   readonly hotelId = signal<number | null>(null);
   readonly rooms = signal<RoomResponse[]>([]);
   readonly categories = signal<RoomCategoryResponse[]>([]);
   readonly rates = signal<RateResponse[]>([]);
+  readonly companies = signal<CompanyResponse[]>([]);
+  readonly managers = signal<GroupManager[]>([]);
   readonly pageContent = signal<GroupBookingSummary[]>([]);
   readonly selected = signal<GroupBookingDetails | null>(null);
+  readonly isCreateMode = signal(false);
+
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly addingBookings = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+
   readonly page = signal(0);
   readonly totalPages = signal(0);
   readonly totalElements = signal(0);
-  readonly createOpen = signal(false);
-  readonly addRoomsOpen = signal(false);
-  readonly addingRooms = signal(false);
   readonly endedGroups = signal(false);
 
+  // Group search filters
   query = '';
   fromDate = '';
   toDate = '';
+
+  // Block 1 - Group Information
   groupName = '';
-  organizerName = '';
-  contactPhone = '';
-  contactEmail = '';
   checkIn = '';
   checkOut = '';
+  readonly adults = signal(2);
+  readonly children = signal(0);
+  operatorCompanyId: number | null = null;
+  sourceCompanyId: number | null = null;
+  rateId: number | null = null;
+  managerId: number | null = null;
+  contactName = '';
+  contactPhone = '';
+  contactEmail = '';
   notes = '';
-  externalBookingNumber = '';
-  bookingSource = '';
-  roomLines: RoomLine[] = [];
-  addRoomLines: GroupRoomDraft[] = [];
-  selectedRoomId = '';
-  selectedAddRoomId = '';
 
-  get guestCount(): number {
-    return this.roomLines.reduce((sum, line) => sum + Number(line.adults || 0) + Number(line.children || 0), 0);
-  }
+  // Block 2 - Add Bookings configuration
+  readonly b2CheckIn = signal('');
+  readonly b2CheckOut = signal('');
+  readonly stayPickerOpen = signal(false);
+  readonly stayCalendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  readonly activeStayTimePicker = signal<'checkIn' | 'checkOut' | null>(null);
+  private stayDateSelection: 'checkIn' | 'checkOut' = 'checkIn';
 
-  get addedGuestCount(): number {
-    return this.addRoomLines.reduce((sum, line) => sum + Number(line.adults || 0) + Number(line.children || 0), 0);
-  }
+  readonly stayTimeHours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+  readonly stayTimeMinutes = Array.from({ length: 60 }, (_, m) => String(m).padStart(2, '0'));
+
+  readonly checkInTime = computed(() => this.b2CheckIn().slice(11, 16) || '14:00');
+  readonly checkOutTime = computed(() => this.b2CheckOut().slice(11, 16) || '12:00');
+
+  readonly stayCalendarDays = computed(() => {
+    const month = this.stayCalendarMonth();
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const start = new Date(first);
+    start.setDate(1 - ((first.getDay() + 6) % 7));
+    return Array.from({ length: 42 }, (_, index) => {
+      const day = new Date(start);
+      day.setDate(start.getDate() + index);
+      return {
+        date: day,
+        iso: this.formatIsoDate(day),
+        currentMonth: day.getMonth() === month.getMonth()
+      };
+    });
+  });
+
+  readonly stayPeriodLabel = computed(() => {
+    const start = this.b2CheckIn();
+    const end = this.b2CheckOut();
+    if (!start && !end) return 'Оберіть дати проживання';
+    return `${this.formatStayDate(start)} ${this.checkInTime()} — ${this.formatStayDate(end)} ${this.checkOutTime()}`;
+  });
+
+  b2PaymentCategoryId: number | null = null;
+  readonly b2RoomCategoryId = signal<number | null>(null);
+  b2RateId: number | null = null;
+  b2AutoAccrual = '';
+  b2OperatorCompanyId: number | null = null;
+  b2SourceCompanyId: number | null = null;
+  b2TaxStatus = 'RESIDENT';
+  b2BookingSource = 'Пряме бронювання';
+  b2Comment = '';
+  b2Adults = 1;
+  b2Children = 0;
+  b2BookingCount = 1;
+
+  // Block 3 - Created Bookings List
+  readonly bookings = signal<GroupReservationItem[]>([]);
+
+  readonly totalBookedRooms = computed(() => this.bookings().length);
+  readonly totalBookedAdults = computed(() =>
+    this.bookings().reduce((sum, item) => sum + Number(item.adults || 0), 0)
+  );
+  readonly totalBookedChildren = computed(() =>
+    this.bookings().reduce((sum, item) => sum + Number(item.children || 0), 0)
+  );
+
+  readonly adultsExceeded = computed(() => this.totalBookedAdults() > this.adults());
+  readonly childrenExceeded = computed(() => this.totalBookedChildren() > this.children());
+
+  readonly isBalanceZero = computed(() => {
+    const b = this.selected()?.group?.balance;
+    if (b === null || b === undefined) return false;
+    return Number(b) === 0;
+  });
+  readonly isCancelled = computed(() => this.selected()?.group?.status === 'CANCELLED');
+  readonly isCompleted = computed(() => this.selected()?.group?.status === 'COMPLETED');
+
+  readonly selectedHotelName = computed(() => {
+    const id = this.hotelId();
+    const h = this.hotels().find(item => item.id === id);
+    return h ? h.hotelName : 'Готель не обрано';
+  });
+
+  readonly b2Rates = computed(() => {
+    const catId = this.b2RoomCategoryId();
+    if (!catId) return this.rates();
+    return this.rates().filter(r => r.active && r.categoryId === catId);
+  });
 
   ngOnInit(): void {
     this.loading.set(true);
-    forkJoin({ hotels: this.hotelApi.getAll(), rooms: this.roomApi.getAll(), rates: this.rateApi.getAll() }).subscribe({
+    forkJoin({
+      hotels: this.hotelApi.getAll(),
+      rooms: this.roomApi.getAll(),
+      rates: this.rateApi.getAll(),
+      companies: this.companyApi.getAll()
+    }).subscribe({
       next: data => {
         const hotelList = data.hotels ?? [];
         this.hotels.set(hotelList);
         this.rooms.set(data.rooms ?? []);
         this.rates.set(data.rates ?? []);
+        this.companies.set(data.companies ?? []);
         if (hotelList.length) {
-          this.hotelId.set(hotelList[0].id);
-          this.loadHotelCategories(hotelList[0].id);
+          const firstHotelId = hotelList[0].id;
+          this.hotelId.set(firstHotelId);
+          this.loadHotelData(firstHotelId);
         }
         this.loading.set(false);
         this.loadGroups(0);
       },
-      error: err => { this.loading.set(false); this.error.set(err?.error?.message || 'Не вдалося завантажити дані вкладки груп.'); }
+      error: err => {
+        this.loading.set(false);
+        this.fail(err);
+      }
     });
   }
 
-  loadHotelCategories(id: number): void {
-    this.categoryApi.getAllByHotelId(id).subscribe({ next: items => this.categories.set(items), error: err => this.fail(err) });
+  loadHotelData(hotelId: number): void {
+    this.categoryApi.getAllByHotelId(hotelId).subscribe({
+      next: items => this.categories.set(items),
+      error: err => this.fail(err)
+    });
+    this.groupsApi.getManagers(hotelId).subscribe({
+      next: mgrs => this.managers.set(mgrs),
+      error: () => this.managers.set([])
+    });
   }
 
-  changeHotel(value: string): void {
+  changeHotel(value: string | number): void {
     const id = Number(value) || null;
     this.hotelId.set(id);
     this.categories.set([]);
-    this.selected.set(null);
-    this.selectedGroupChange.emit(null);
-    this.addRoomsOpen.set(false);
-    this.addRoomLines = [];
-    if (id) this.loadHotelCategories(id);
+    this.managers.set([]);
+    this.closeCard();
+    if (id) this.loadHotelData(id);
     this.loadGroups(0);
   }
 
   loadGroups(page: number): void {
     this.loading.set(true);
     this.groupsApi.search(this.query, this.fromDate, this.toDate, page, this.hotelId(), this.endedGroups()).subscribe({
-      next: result => { this.pageContent.set(result.content); this.page.set(result.page); this.totalPages.set(result.totalPages); this.totalElements.set(result.totalElements); this.loading.set(false); },
-      error: err => { this.loading.set(false); this.fail(err); }
+      next: result => {
+        this.pageContent.set(result.content);
+        this.page.set(result.page);
+        this.totalPages.set(result.totalPages);
+        this.totalElements.set(result.totalElements);
+        this.loading.set(false);
+      },
+      error: err => {
+        this.loading.set(false);
+        this.fail(err);
+      }
     });
   }
 
-  openDetails(group: GroupBookingSummary): void {
-    this.selected.set(null);
-    this.selectedGroupChange.emit(null);
+  openGroup(group: GroupBookingSummary): void {
     this.loading.set(true);
-    this.groupsApi.get(group.id).subscribe({ next: details => { this.selected.set(details); this.selectedGroupChange.emit(details); this.loading.set(false); }, error: err => { this.loading.set(false); this.fail(err); } });
-  }
-
-  closeDetails(): void {
-    this.selected.set(null);
-    this.selectedGroupChange.emit(null);
-  }
-
-  toggleCreateForm(): void {
-    const open = !this.createOpen();
-    this.createOpen.set(open);
-    if (open) {
-      this.selected.set(null);
-      this.selectedGroupChange.emit(null);
-      this.workspaceRequest.emit(true);
-    } else {
-      this.workspaceRequest.emit(false);
-    }
-  }
-
-  eligibleRooms(): RoomResponse[] {
-    const hotelId = this.hotelId();
-    const added = new Set(this.roomLines.map(line => line.roomId));
-    return this.rooms().filter(room => room.hotelId === hotelId && room.status === RoomStatus.AVAILABLE && room.clean && !added.has(room.id));
-  }
-
-  eligibleRoomsForGroup(): RoomResponse[] {
-    const hotelId = this.hotelId();
-    const added = new Set(this.addRoomLines.map(line => line.roomId));
-    return this.rooms().filter(room => room.hotelId === hotelId && room.status === RoomStatus.AVAILABLE && room.clean && !added.has(room.id));
-  }
-
-  roomLabel(room: RoomResponse): string {
-    const category = this.categories().find(item => item.id === room.categoryId);
-    return `№${room.roomNumber} · ${category?.name ?? 'Категорія'}`;
-  }
-
-  roomLabelById(roomId: number): string {
-    const room = this.rooms().find(item => item.id === roomId);
-    return room ? this.roomLabel(room) : `Номер №${roomId}`;
-  }
-
-  addRoom(): void {
-    const roomId = Number(this.selectedRoomId);
-    const room = this.eligibleRooms().find(item => item.id === roomId);
-    if (!room) return;
-    const rate = this.rates().find(item => item.active && item.categoryId === room.categoryId);
-    this.roomLines = [...this.roomLines, { roomId, rateId: rate?.id ?? 0, primaryGuestId: null, guestName: '', adults: 1, children: 0, roomLocked: false, profileSearch: '', profileResults: [], profileSearchRevision: 0 }];
-    this.selectedRoomId = '';
-  }
-
-  addRoomToExistingGroup(): void {
-    const roomId = Number(this.selectedAddRoomId);
-    const room = this.eligibleRoomsForGroup().find(item => item.id === roomId);
-    const group = this.selected()?.group;
-    if (!room || !group) return;
-    const rate = this.rates().find(item => item.active && item.categoryId === room.categoryId);
-    this.addRoomLines = [...this.addRoomLines, {
-      roomId, rateId: rate?.id ?? 0, primaryGuestId: null, guestName: '', adults: 1, children: 0,
-      roomLocked: false, profileSearch: '', profileResults: [], profileSearchRevision: 0,
-      checkIn: this.toDateTimeInput(group.checkIn), checkOut: this.toDateTimeInput(group.checkOut)
-    }];
-    this.selectedAddRoomId = '';
-  }
-
-  removeAddedRoom(roomId: number): void {
-    this.addRoomLines = this.addRoomLines.filter(line => line.roomId !== roomId);
-  }
-
-  submitAdditionalRooms(): void {
-    const group = this.selected()?.group;
-    if (!group || !this.addRoomLines.length) {
-      this.error.set('Додайте щонайменше один номер.');
-      return;
-    }
-    if (this.addRoomLines.some(line => !line.rateId || !line.guestName.trim() || line.adults < 1 || !line.checkIn || !line.checkOut || new Date(line.checkOut) <= new Date(line.checkIn))) {
-      this.error.set('Перевірте тариф, гостя, кількість дорослих та дати кожного номера.');
-      return;
-    }
-    const reservations: GroupBookingRoomAddRequest[] = this.addRoomLines.map(line => {
-      const guestIds = line.primaryGuestId ? [line.primaryGuestId] : [];
-      return {
-        roomId: line.roomId,
-        rateId: line.rateId,
-        paymentCategoryId: this.rooms().find(room => room.id === line.roomId)?.categoryId ?? 0,
-        primaryGuestId: line.primaryGuestId,
-        guestIds,
-        adults: Number(line.adults),
-        children: Number(line.children),
-        roomLocked: line.roomLocked,
-        guestName: line.guestName.trim(),
-        checkIn: this.toDateTime(line.checkIn),
-        checkOut: this.toDateTime(line.checkOut)
-      };
-    });
-    const request: GroupBookingAddReservationsRequest = { reservations };
-    this.addingRooms.set(true);
     this.error.set('');
     this.notice.set('');
-    this.groupsApi.addReservations(group.id, request).subscribe({
+    this.groupsApi.get(group.id).subscribe({
       next: details => {
-        this.addingRooms.set(false);
         this.selected.set(details);
+        this.isCreateMode.set(false);
         this.selectedGroupChange.emit(details);
-        this.addRoomsOpen.set(false);
-        this.addRoomLines = [];
-        this.notice.set(`До групи додано ${details.group.reservationCount - group.reservationCount} бронювань.`);
+        this.workspaceRequest.emit(true);
+        this.populateGroupFields(details);
+        this.loading.set(false);
+      },
+      error: err => {
+        this.loading.set(false);
+        this.fail(err);
+      }
+    });
+  }
+
+  startCreateGroup(): void {
+    this.selected.set(null);
+    this.selectedGroupChange.emit(null);
+    this.isCreateMode.set(true);
+    this.workspaceRequest.emit(true);
+    this.error.set('');
+    this.notice.set('');
+
+    const today = new Date();
+    const tomorrow = new Date();
+    tomorrow.setDate(today.getDate() + 1);
+
+    const todayStr = this.formatIsoDate(today);
+    const tomorrowStr = this.formatIsoDate(tomorrow);
+
+    this.groupName = '';
+    this.checkIn = todayStr;
+    this.checkOut = tomorrowStr;
+    this.adults.set(2);
+    this.children.set(0);
+    this.operatorCompanyId = null;
+    this.sourceCompanyId = null;
+    this.rateId = null;
+    this.managerId = null;
+    this.contactName = '';
+    this.contactPhone = '';
+    this.contactEmail = '';
+    this.notes = '';
+
+    this.b2CheckIn.set(`${todayStr}T14:00`);
+    this.b2CheckOut.set(`${tomorrowStr}T12:00`);
+    this.b2PaymentCategoryId = null;
+    this.b2RoomCategoryId.set(null);
+    this.b2RateId = null;
+    this.b2AutoAccrual = '';
+    this.b2OperatorCompanyId = null;
+    this.b2SourceCompanyId = null;
+    this.b2TaxStatus = 'RESIDENT';
+    this.b2BookingSource = 'Пряме бронювання';
+    this.b2Comment = '';
+    this.b2Adults = 1;
+    this.b2Children = 0;
+    this.b2BookingCount = 1;
+
+    this.bookings.set([]);
+  }
+
+  closeCard(): void {
+    this.selected.set(null);
+    this.isCreateMode.set(false);
+    this.selectedGroupChange.emit(null);
+    this.workspaceRequest.emit(false);
+    this.error.set('');
+    this.notice.set('');
+    this.loadGroups(this.page());
+  }
+
+  private populateGroupFields(details: GroupBookingDetails): void {
+    const g = details.group;
+    if (g.hotelId && g.hotelId !== this.hotelId()) {
+      this.hotelId.set(g.hotelId);
+      this.loadHotelData(g.hotelId);
+    }
+    this.groupName = g.groupName || '';
+    this.checkIn = g.checkIn ? g.checkIn.slice(0, 10) : '';
+    this.checkOut = g.checkOut ? g.checkOut.slice(0, 10) : '';
+    this.adults.set(g.adults ?? g.guestCount ?? 2);
+    this.children.set(g.children ?? 0);
+    this.operatorCompanyId = g.operatorCompanyId ?? null;
+    this.sourceCompanyId = g.sourceCompanyId ?? null;
+    this.rateId = g.rateId ?? null;
+    this.managerId = g.managerId ?? null;
+    this.contactName = g.organizerName || '';
+    this.contactPhone = g.contactPhone || '';
+    this.contactEmail = g.contactEmail || '';
+    this.notes = details.notes || '';
+
+    // Block 2 defaults synced with Block 1
+    const checkInDateTime = g.checkIn ? (g.checkIn.length >= 16 ? g.checkIn.slice(0, 16) : `${this.checkIn}T14:00`) : '';
+    const checkOutDateTime = g.checkOut ? (g.checkOut.length >= 16 ? g.checkOut.slice(0, 16) : `${this.checkOut}T12:00`) : '';
+    this.b2CheckIn.set(checkInDateTime);
+    this.b2CheckOut.set(checkOutDateTime);
+    this.b2OperatorCompanyId = this.operatorCompanyId;
+    this.b2SourceCompanyId = this.sourceCompanyId;
+    this.b2RateId = this.rateId;
+
+    // Map existing reservations to Block 3
+    const mapped: GroupReservationItem[] = (details.reservations ?? []).map(r => {
+      const roomCat = this.categories().find(c => c.id === r.reservation.room?.categoryId);
+      const payCat = this.categories().find(c => c.id === r.reservation.paymentCategoryId);
+      return {
+        reservationId: r.reservation.id,
+        roomId: r.reservation.room?.id ?? 0,
+        roomNumber: r.reservation.room?.roomNumber ?? '—',
+        categoryId: r.reservation.room?.categoryId ?? 0,
+        categoryName: roomCat?.name ?? '—',
+        paymentCategoryId: r.reservation.paymentCategoryId ?? 0,
+        paymentCategoryName: r.reservation.paymentCategoryName || payCat?.name || '—',
+        rateId: r.reservation.rate?.id ?? 0,
+        rateName: r.reservation.rate?.name ?? '—',
+        guestName: r.reservation.guestName || 'Без імені',
+        adults: r.reservation.adults,
+        children: r.reservation.children,
+        checkIn: r.reservation.checkIn,
+        checkOut: r.reservation.checkOut,
+        taxStatus: r.reservation.taxStatus || 'RESIDENT',
+        sourceCompanyId: r.reservation.sourceCompany?.id ?? null,
+        operatorCompanyId: r.reservation.operatorCompany?.id ?? null,
+        bookingSource: r.reservation.bookingSource || '—',
+        roomLocked: r.reservation.roomLocked ?? false,
+        primaryGuestId: r.reservation.primaryGuest?.id ?? null,
+        balance: r.balance,
+        status: r.reservation.status
+      };
+    });
+    this.bookings.set(mapped);
+  }
+
+  onB2CategoryChange(categoryId: number | null): void {
+    this.b2RoomCategoryId.set(categoryId);
+    if (categoryId && !this.b2PaymentCategoryId) {
+      this.b2PaymentCategoryId = categoryId;
+    }
+    const available = this.b2Rates();
+    if (available.length) {
+      this.b2RateId = available[0].id;
+    } else {
+      this.b2RateId = null;
+    }
+  }
+
+  // Block 2: Date & Stay Picker controls
+  toggleStayPicker(): void {
+    const open = !this.stayPickerOpen();
+    if (open) {
+      const current = this.b2CheckIn();
+      if (current) {
+        const [year, month] = current.slice(0, 10).split('-').map(Number);
+        this.stayCalendarMonth.set(new Date(year, month - 1, 1));
+      }
+      this.stayDateSelection = this.b2CheckIn() && !this.b2CheckOut() ? 'checkOut' : 'checkIn';
+    }
+    this.stayPickerOpen.set(open);
+  }
+
+  shiftStayMonth(offset: number): void {
+    const month = this.stayCalendarMonth();
+    this.stayCalendarMonth.set(new Date(month.getFullYear(), month.getMonth() + offset, 1));
+  }
+
+  selectStayDate(iso: string): void {
+    if (this.stayDateSelection === 'checkIn') {
+      const time = this.checkInTime();
+      this.b2CheckIn.set(`${iso}T${time}`);
+      const end = this.b2CheckOut();
+      if (end && end.slice(0, 10) <= iso) this.b2CheckOut.set('');
+      this.stayDateSelection = 'checkOut';
+      return;
+    }
+    const start = this.b2CheckIn();
+    if (start && iso < start.slice(0, 10)) {
+      this.b2CheckIn.set(`${iso}T${this.checkInTime()}`);
+      this.b2CheckOut.set('');
+      this.stayDateSelection = 'checkOut';
+      return;
+    }
+    this.b2CheckOut.set(`${iso}T${this.checkOutTime()}`);
+    this.stayDateSelection = 'checkIn';
+  }
+
+  isStayDateSelected(iso: string): boolean {
+    return iso === this.b2CheckIn().slice(0, 10) || iso === this.b2CheckOut().slice(0, 10);
+  }
+
+  isStayDateInRange(iso: string): boolean {
+    const start = this.b2CheckIn().slice(0, 10);
+    const end = this.b2CheckOut().slice(0, 10);
+    return Boolean(start && end && iso > start && iso < end);
+  }
+
+  toggleStayTimePicker(which: 'checkIn' | 'checkOut'): void {
+    const next = this.activeStayTimePicker() === which ? null : which;
+    this.activeStayTimePicker.set(next);
+  }
+
+  selectStayTimePart(which: 'checkIn' | 'checkOut', part: 'hour' | 'minute', value: string): void {
+    const current = which === 'checkIn' ? this.checkInTime() : this.checkOutTime();
+    const [hour, minute] = current.split(':');
+    this.setStayTime(which, part === 'hour' ? `${value}:${minute}` : `${hour}:${value}`);
+    if (part === 'minute') {
+      this.activeStayTimePicker.set(null);
+    }
+  }
+
+  setStayTime(which: 'checkIn' | 'checkOut', value: string): void {
+    const isCheckIn = which === 'checkIn';
+    const current = isCheckIn ? this.b2CheckIn() : this.b2CheckOut();
+    const date = current.slice(0, 10);
+    const next = date ? `${date}T${value}` : '';
+    if (isCheckIn) this.b2CheckIn.set(next);
+    else this.b2CheckOut.set(next);
+  }
+
+  // Block 2: Add Bookings to Block 3
+  addBookingsFromBlock2(): void {
+    this.error.set('');
+    this.notice.set('');
+
+    const hotelId = this.hotelId();
+    const roomCategoryId = this.b2RoomCategoryId();
+    if (!hotelId) {
+      this.error.set('Оберіть готель.');
+      return;
+    }
+    if (!roomCategoryId) {
+      this.error.set('Оберіть категорію номеру у 2 блоці.');
+      return;
+    }
+    if (!this.b2RateId) {
+      this.error.set('Оберіть прайскурант у 2 блоці.');
+      return;
+    }
+    const checkInDt = this.toDateTime(this.b2CheckIn());
+    const checkOutDt = this.toDateTime(this.b2CheckOut());
+    if (!checkInDt || !checkOutDt || new Date(checkOutDt) <= new Date(checkInDt)) {
+      this.error.set('Перевірте період та час заїзду/виїзду у 2 блоці.');
+      return;
+    }
+    const count = Math.max(1, Math.min(50, Number(this.b2BookingCount || 1)));
+    const adultsPerRoom = Math.max(1, Number(this.b2Adults || 1));
+    const childrenPerRoom = Math.max(0, Number(this.b2Children || 0));
+
+    // Capacity validation check against Block 1
+    const newTotalAdults = this.totalBookedAdults() + (count * adultsPerRoom);
+    const newTotalChildren = this.totalBookedChildren() + (count * childrenPerRoom);
+    if (newTotalAdults > this.adults()) {
+      this.error.set(`Помилка: загальна кількість дорослих (${newTotalAdults}) не може перевищувати кількість дорослих у 1 блоці (${this.adults()}).`);
+      return;
+    }
+    if (newTotalChildren > this.children()) {
+      this.error.set(`Помилка: загальна кількість дітей (${newTotalChildren}) не може перевищувати кількість дітей у 1 блоці (${this.children()}).`);
+      return;
+    }
+
+    this.addingBookings.set(true);
+    this.groupsApi.getAvailableRooms(hotelId, roomCategoryId, checkInDt, checkOutDt).subscribe({
+      next: serverRooms => {
+        this.addingBookings.set(false);
+        const overlappingUsedRoomIds = new Set(
+          this.bookings()
+            .filter(b => b.roomId > 0 && b.checkIn < checkOutDt && b.checkOut > checkInDt)
+            .map(b => b.roomId)
+        );
+        const availableRooms = (serverRooms ?? []).filter(r => !overlappingUsedRoomIds.has(r.id));
+
+        if (availableRooms.length < count) {
+          this.error.set(
+            `Недостатньо вільних номерів у вибраній категорії на цей період: доступно ${availableRooms.length}, потрібно ${count}.`
+          );
+          return;
+        }
+
+        const category = this.categories().find(c => c.id === roomCategoryId);
+        const paymentCategoryId = this.b2PaymentCategoryId || roomCategoryId;
+        const paymentCategory = this.categories().find(c => c.id === paymentCategoryId);
+        const rate = this.rates().find(r => r.id === this.b2RateId);
+
+        const newItems: GroupReservationItem[] = [];
+        for (let i = 0; i < count; i++) {
+          const room = availableRooms[i];
+          newItems.push({
+            roomId: room.id,
+            roomNumber: room.roomNumber,
+            categoryId: roomCategoryId,
+            categoryName: category?.name ?? '—',
+            paymentCategoryId,
+            paymentCategoryName: paymentCategory?.name ?? category?.name ?? '—',
+            rateId: this.b2RateId!,
+            rateName: rate ? `${rate.name} (${rate.currentPrice} ${rate.currency})` : '—',
+            guestName: this.contactName ? `${this.contactName} (Гість ${this.bookings().length + i + 1})` : `Гість ${this.bookings().length + i + 1}`,
+            adults: adultsPerRoom,
+            children: childrenPerRoom,
+            checkIn: checkInDt,
+            checkOut: checkOutDt,
+            taxStatus: this.b2TaxStatus,
+            sourceCompanyId: this.b2SourceCompanyId,
+            operatorCompanyId: this.b2OperatorCompanyId,
+            bookingSource: this.b2BookingSource,
+            comment: this.b2Comment,
+            roomLocked: false,
+            primaryGuestId: null
+          });
+        }
+
+        this.bookings.update(current => [...current, ...newItems]);
+        this.notice.set(`Додано ${newItems.length} бронювань до 3 блоку (підібрано вільні номери).`);
+      },
+      error: err => {
+        this.addingBookings.set(false);
+        this.fail(err);
+      }
+    });
+  }
+
+  removeBooking(index: number): void {
+    this.bookings.update(current => current.filter((_, i) => i !== index));
+  }
+
+  // Footer Actions
+  saveGroup(): void {
+    this.error.set('');
+    this.notice.set('');
+
+    const hotelId = this.hotelId();
+    if (!hotelId) {
+      this.error.set('Оберіть готель.');
+      return;
+    }
+    if (!this.groupName.trim()) {
+      this.error.set('Вкажіть назву групи.');
+      return;
+    }
+    if (!this.checkIn || !this.checkOut || new Date(this.checkOut) <= new Date(this.checkIn)) {
+      this.error.set('Вкажіть коректні дати заїзду та виїзду групи в 1 блоці.');
+      return;
+    }
+    if (this.adultsExceeded()) {
+      this.error.set(`Помилка: кількість дорослих у заброньованих номерах (${this.totalBookedAdults()}) перевищує вказану в 1 блоці (${this.adults()})!`);
+      return;
+    }
+    if (this.childrenExceeded()) {
+      this.error.set(`Помилка: кількість дітей у заброньованих номерах (${this.totalBookedChildren()}) перевищує вказану в 1 блоці (${this.children()})!`);
+      return;
+    }
+
+    this.saving.set(true);
+    const cleanPhone = this.contactPhone ? this.contactPhone.replace(/[\s\-()]/g, '') : '';
+
+    if (this.isCreateMode() || !this.selected()) {
+      // Create new group
+      const reservations: GroupBookingRoomRequest[] = this.bookings().map(b => ({
+        roomId: b.roomId,
+        rateId: b.rateId,
+        paymentCategoryId: b.paymentCategoryId,
+        primaryGuestId: b.primaryGuestId,
+        guestIds: b.primaryGuestId ? [b.primaryGuestId] : [],
+        adults: Number(b.adults),
+        children: Number(b.children),
+        roomLocked: b.roomLocked,
+        guestName: b.guestName.trim(),
+        checkIn: b.checkIn,
+        checkOut: b.checkOut,
+        taxStatus: b.taxStatus,
+        sourceCompanyId: b.sourceCompanyId,
+        operatorCompanyId: b.operatorCompanyId,
+        bookingSource: b.bookingSource,
+        comment: b.comment
+      }));
+
+      const request: GroupBookingCreateRequest = {
+        hotelId,
+        groupName: this.groupName.trim(),
+        organizerName: this.contactName.trim(),
+        contactPhone: cleanPhone,
+        contactEmail: this.contactEmail.trim() || null,
+        checkIn: `${this.checkIn}T14:00:00`,
+        checkOut: `${this.checkOut}T12:00:00`,
+        notes: this.notes.trim(),
+        externalBookingNumber: '',
+        bookingSource: this.b2BookingSource,
+        taxStatus: 'RESIDENT',
+        sourceCompanyId: this.sourceCompanyId,
+        operatorCompanyId: this.operatorCompanyId,
+        rateId: this.rateId,
+        managerId: this.managerId,
+        adults: Number(this.adults()),
+        children: Number(this.children()),
+        reservations
+      };
+
+      this.groupsApi.create(request).subscribe({
+        next: details => {
+          this.saving.set(false);
+          this.selected.set(details);
+          this.isCreateMode.set(false);
+          this.selectedGroupChange.emit(details);
+          this.populateGroupFields(details);
+          this.notice.set(`Групу ${details.group.groupName} (${details.group.reference}) успішно збережено.`);
+          this.loadGroups(0);
+        },
+        error: err => {
+          this.saving.set(false);
+          this.fail(err);
+        }
+      });
+    } else {
+      // Update existing group
+      const existingGroup = this.selected()!.group;
+      const updateRequest: GroupBookingUpdateRequest = {
+        groupName: this.groupName.trim(),
+        organizerName: this.contactName.trim(),
+        contactPhone: cleanPhone,
+        contactEmail: this.contactEmail.trim() || null,
+        checkIn: `${this.checkIn}T14:00:00`,
+        checkOut: `${this.checkOut}T12:00:00`,
+        notes: this.notes.trim(),
+        sourceCompanyId: this.sourceCompanyId,
+        operatorCompanyId: this.operatorCompanyId,
+        rateId: this.rateId,
+        managerId: this.managerId,
+        adults: Number(this.adults()),
+        children: Number(this.children())
+      };
+
+      const newDrafts = this.bookings().filter(b => !b.reservationId);
+
+      this.groupsApi.update(existingGroup.id, updateRequest).subscribe({
+        next: updatedDetails => {
+          if (newDrafts.length > 0) {
+            // Add new draft reservations
+            const addReq: GroupBookingAddReservationsRequest = {
+              reservations: newDrafts.map(b => ({
+                roomId: b.roomId,
+                rateId: b.rateId,
+                paymentCategoryId: b.paymentCategoryId,
+                primaryGuestId: b.primaryGuestId,
+                guestIds: b.primaryGuestId ? [b.primaryGuestId] : [],
+                adults: Number(b.adults),
+                children: Number(b.children),
+                roomLocked: b.roomLocked,
+                guestName: b.guestName.trim(),
+                checkIn: b.checkIn,
+                checkOut: b.checkOut,
+                taxStatus: b.taxStatus,
+                sourceCompanyId: b.sourceCompanyId,
+                operatorCompanyId: b.operatorCompanyId,
+                bookingSource: b.bookingSource,
+                comment: b.comment
+              }))
+            };
+            this.groupsApi.addReservations(existingGroup.id, addReq).subscribe({
+              next: finalDetails => {
+                this.saving.set(false);
+                this.selected.set(finalDetails);
+                this.selectedGroupChange.emit(finalDetails);
+                this.populateGroupFields(finalDetails);
+                this.notice.set('Зміни та нові бронювання групи успішно збережено.');
+                this.loadGroups(this.page());
+              },
+              error: err => {
+                this.saving.set(false);
+                this.fail(err);
+              }
+            });
+          } else {
+            this.saving.set(false);
+            this.selected.set(updatedDetails);
+            this.selectedGroupChange.emit(updatedDetails);
+            this.populateGroupFields(updatedDetails);
+            this.notice.set('Дані групи успішно оновлено.');
+            this.loadGroups(this.page());
+          }
+        },
+        error: err => {
+          this.saving.set(false);
+          this.fail(err);
+        }
+      });
+    }
+  }
+
+  cancelGroup(): void {
+    const details = this.selected();
+    if (!details) return;
+    if (!confirm(`Ви дійсно бажаєте анулювати групу "${details.group.groupName}" та всі її бронювання?`)) {
+      return;
+    }
+    this.saving.set(true);
+    this.error.set('');
+    this.groupsApi.cancel(details.group.id).subscribe({
+      next: result => {
+        this.saving.set(false);
+        this.selected.set(result);
+        this.selectedGroupChange.emit(result);
+        this.populateGroupFields(result);
+        this.notice.set('Групу успішно анульовано.');
         this.loadGroups(this.page());
       },
-      error: err => { this.addingRooms.set(false); this.fail(err); }
+      error: err => {
+        this.saving.set(false);
+        this.fail(err);
+      }
     });
   }
 
-  removeRoom(roomId: number): void { this.roomLines = this.roomLines.filter(line => line.roomId !== roomId); }
-
-  guestChanged(line: RoomLine, value: string): void {
-    const id = Number(value) || null;
-    line.primaryGuestId = id;
-    const profile = line.profileResults.find(item => item.id === id);
-    if (profile) {
-      line.guestName = [profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ');
-      line.profileSearch = line.guestName;
-      line.profileResults = [];
+  closeGroup(): void {
+    const details = this.selected();
+    if (!details) return;
+    if (!this.isBalanceZero()) {
+      this.error.set('Неможливо закрити групу: баланс має дорівнювати 0.00 ₴.');
+      return;
     }
-  }
-
-  searchLineProfiles(line: RoomLine): void {
-    const query = line.profileSearch.trim();
-    const revision = ++line.profileSearchRevision;
-    if (query.length < 2) { line.profileResults = []; return; }
-    const tokens = query.split(/\s+/);
-    const requests = query.includes('@')
-      ? [this.profileApi.search({ email: query }, 0)]
-      : query.replace(/\D/g, '').length >= 5
-        ? [this.profileApi.search({ phone: query }, 0)]
-        : tokens.length > 1
-          ? [this.profileApi.search({ firstName: tokens[0], lastName: tokens.slice(1).join(' ') }, 0), this.profileApi.search({ lastName: tokens[0], firstName: tokens.slice(1).join(' ') }, 0)]
-          : [this.profileApi.search({ firstName: query }, 0), this.profileApi.search({ lastName: query }, 0)];
-    forkJoin(requests).subscribe({ next: pages => {
-      if (line.profileSearchRevision !== revision) return;
-      const unique = new Map<number, ProfileResponse>();
-      pages.forEach(page => page.content.forEach(profile => unique.set(profile.id, profile)));
-      line.profileResults = [...unique.values()].slice(0, 20);
-    }, error: err => this.fail(err) });
-  }
-
-  selectLineProfile(line: RoomLine, profile: ProfileResponse): void {
-    line.primaryGuestId = profile.id;
-    line.guestName = [profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ');
-    line.profileSearch = line.guestName;
-    line.profileResults = [];
-  }
-
-  ratesForRoom(roomId: number): RateResponse[] {
-    const room = this.rooms().find(item => item.id === roomId);
-    return this.rates().filter(rate => rate.active && rate.categoryId === room?.categoryId);
-  }
-
-  submitGroup(): void {
-    const hotelId = this.hotelId();
-    if (!hotelId || !this.groupName.trim() || !this.checkIn || !this.checkOut || !this.roomLines.length) {
-      this.error.set('Заповніть назву групи, дати та додайте хоча б один номер.'); return;
+    if (!confirm(`Закрити групу "${details.group.groupName}"?`)) {
+      return;
     }
-    if (this.roomLines.some(line => !line.rateId || !line.guestName.trim() || line.adults < 1)) {
-      this.error.set('Для кожного номера виберіть тариф, вкажіть ім’я гостя й кількість дорослих.'); return;
-    }
-    const reservations: GroupBookingRoomRequest[] = this.roomLines.map(line => {
-      const guestIds = line.primaryGuestId ? [line.primaryGuestId] : [];
-      return { roomId: line.roomId, rateId: line.rateId, paymentCategoryId: this.rooms().find(room => room.id === line.roomId)?.categoryId ?? 0,
-        primaryGuestId: line.primaryGuestId, guestIds, adults: Number(line.adults), children: Number(line.children), roomLocked: line.roomLocked, guestName: line.guestName.trim() };
-    });
-    const request: GroupBookingCreateRequest = {
-      hotelId, groupName: this.groupName.trim(), organizerName: this.organizerName.trim(), contactPhone: this.contactPhone.trim(),
-      contactEmail: this.contactEmail.trim() || null, checkIn: this.toDateTime(this.checkIn), checkOut: this.toDateTime(this.checkOut), notes: this.notes.trim(),
-      externalBookingNumber: this.externalBookingNumber.trim(), bookingSource: this.bookingSource.trim(), taxStatus: 'RESIDENT', reservations
-    };
-    this.saving.set(true); this.error.set(''); this.notice.set('');
-    this.groupsApi.create(request).subscribe({
-      next: details => {
-        this.saving.set(false); this.createOpen.set(false); this.resetForm(); this.notice.set(`Групу ${details.group.reference} створено з ${details.group.reservationCount} бронювань.`);
-        this.loadGroups(0); this.selected.set(details); this.selectedGroupChange.emit(details);
+    this.saving.set(true);
+    this.error.set('');
+    this.groupsApi.close(details.group.id).subscribe({
+      next: result => {
+        this.saving.set(false);
+        this.selected.set(result);
+        this.selectedGroupChange.emit(result);
+        this.populateGroupFields(result);
+        this.notice.set('Групу успішно закрито.');
+        this.loadGroups(this.page());
       },
-      error: err => { this.saving.set(false); this.fail(err); }
+      error: err => {
+        this.saving.set(false);
+        this.fail(err);
+      }
     });
-  }
-
-  resetForm(): void {
-    this.groupName = ''; this.organizerName = ''; this.contactPhone = ''; this.contactEmail = ''; this.checkIn = ''; this.checkOut = ''; this.notes = ''; this.externalBookingNumber = ''; this.bookingSource = ''; this.roomLines = [];
-  }
-
-  pageNumbers(): number[] {
-    const total = this.totalPages(), start = Math.max(0, Math.min(this.page() - 2, total - 5));
-    return Array.from({ length: Math.min(5, total) }, (_, index) => start + index);
   }
 
   statusLabel(status: string): string {
-    return ({ CONFIRMED: 'Підтверджена', IN_HOUSE: 'Проживає', PARTIAL: 'Частково завершена', COMPLETED: 'Завершена', CANCELLED: 'Скасована' } as Record<string, string>)[status] ?? status;
+    return (
+      {
+        CONFIRMED: 'Підтверджена',
+        IN_HOUSE: 'Проживає',
+        PARTIAL: 'Частково завершена',
+        COMPLETED: 'Завершена',
+        CANCELLED: 'Скасована'
+      }[status] ?? status
+    );
   }
 
-  private toDateTime(value: string): string { return value.length === 16 ? `${value}:00` : value; }
-  private toDateTimeInput(value: string): string { return value.slice(0, 16); }
-  private fail(error: any): void { this.error.set(error?.error?.message || error?.message || 'Сталася помилка під час роботи з групою.'); }
+  pageNumbers(): number[] {
+    const total = this.totalPages();
+    const start = Math.max(0, Math.min(this.page() - 2, total - 5));
+    return Array.from({ length: Math.min(5, total) }, (_, index) => start + index);
+  }
+
+  private formatIsoDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private formatStayDate(isoString: string): string {
+    if (!isoString) return '';
+    const datePart = isoString.slice(0, 10);
+    const [year, month, day] = datePart.split('-');
+    return `${day}.${month}.${year}`;
+  }
+
+  private toDateTime(value: string): string {
+    return value.length === 16 ? `${value}:00` : value;
+  }
+
+  private fail(error: any): void {
+    this.error.set(error?.error?.message || error?.message || 'Сталася помилка.');
+  }
 }

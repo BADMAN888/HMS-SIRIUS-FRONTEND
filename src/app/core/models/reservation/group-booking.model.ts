@@ -10,6 +10,13 @@ export interface GroupBookingRoomRequest {
   children: number;
   roomLocked: boolean;
   guestName: string;
+  checkIn?: string;
+  checkOut?: string;
+  taxStatus?: string;
+  sourceCompanyId?: number | null;
+  operatorCompanyId?: number | null;
+  bookingSource?: string;
+  comment?: string;
 }
 
 export interface GroupBookingCreateRequest {
@@ -23,8 +30,30 @@ export interface GroupBookingCreateRequest {
   notes: string;
   externalBookingNumber: string;
   bookingSource: string;
-  taxStatus: 'RESIDENT';
+  taxStatus: string;
+  sourceCompanyId?: number | null;
+  operatorCompanyId?: number | null;
+  rateId?: number | null;
+  managerId?: number | null;
+  adults?: number;
+  children?: number;
   reservations: GroupBookingRoomRequest[];
+}
+
+export interface GroupBookingUpdateRequest {
+  groupName: string;
+  organizerName: string;
+  contactPhone: string;
+  contactEmail: string | null;
+  checkIn: string;
+  checkOut: string;
+  notes: string;
+  sourceCompanyId?: number | null;
+  operatorCompanyId?: number | null;
+  rateId?: number | null;
+  managerId?: number | null;
+  adults?: number;
+  children?: number;
 }
 
 export interface GroupBookingRoomAddRequest extends GroupBookingRoomRequest {
@@ -51,6 +80,15 @@ export interface GroupBookingSummary {
   totalAmount: number;
   paidAmount: number;
   balance: number;
+  hotelId?: number;
+  hotelName?: string;
+  managerId?: number | null;
+  managerName?: string | null;
+  sourceCompanyId?: number | null;
+  operatorCompanyId?: number | null;
+  rateId?: number | null;
+  adults?: number;
+  children?: number;
 }
 
 export interface GroupBookingReservation {
@@ -72,4 +110,12 @@ export interface GroupBookingPage {
   size: number;
   totalElements: number;
   totalPages: number;
+}
+
+export interface GroupManager {
+  id: number;
+  fullName: string;
+  email: string;
+  role: string;
+  hotelId: number | null;
 }

@@ -1,112 +1,632 @@
 <div class="group-card-tab">
-  @if (!selected()) {
-  <header class="page-header">
-    <div><p class="eyebrow">БРОНЮВАННЯ</p><h1>Групи</h1><p class="subtitle">Групові заїзди, розміщення та зведення рахунків</p></div>
-    <button class="primary-button" type="button" (click)="toggleCreateForm()">{{ createOpen() ? 'Назад до списку' : '+ Створити нову групу' }}</button>
-  </header>
+  @if (error()) {
+    <div class="notice error">{{ error() }}</div>
   }
-  @if (error()) { <div class="notice error">{{ error() }}</div> }
-  @if (notice()) { <div class="notice success">{{ notice() }}</div> }
+  @if (notice()) {
+    <div class="notice success">{{ notice() }}</div>
+  }
 
-  @if (createOpen()) {
-    <section class="create-card">
-      <div class="section-heading"><div><h2>Нове групове бронювання</h2><p>Для кожного номера створиться окреме бронювання</p></div></div>
-      <form (ngSubmit)="submitGroup()">
-        <div class="form-grid">
-          <label>Готель<select name="hotel" [ngModel]="hotelId()" (ngModelChange)="changeHotel($event)">@for (hotel of hotels(); track hotel.id) { <option [ngValue]="hotel.id">{{ hotel.hotelName }}</option> }</select></label>
-          <label>Назва групи<input name="groupName" [(ngModel)]="groupName" required maxlength="100" placeholder="Наприклад, Конференція Sirius" /></label>
-          <label>Організатор<input name="organizer" [(ngModel)]="organizerName" maxlength="150" placeholder="Ім’я або компанія" /></label>
-          <label>Телефон<input name="phone" [(ngModel)]="contactPhone" placeholder="+380…" /></label>
-          <label>Email<input name="email" type="email" [(ngModel)]="contactEmail" placeholder="contact@example.com" /></label>
-          <label>Заїзд<input name="checkIn" type="datetime-local" [(ngModel)]="checkIn" required /></label>
-          <label>Виїзд<input name="checkOut" type="datetime-local" [(ngModel)]="checkOut" required /></label>
-          <label>Номер бронювання групи<input name="externalBooking" [(ngModel)]="externalBookingNumber" maxlength="100" /></label>
-          <label>Джерело бронювання<input name="bookingSource" [(ngModel)]="bookingSource" maxlength="100" placeholder="Сайт, агентство…" /></label>
-          <label class="wide">Примітка<textarea name="notes" [(ngModel)]="notes" rows="2" maxlength="1000"></textarea></label>
+  <!-- INITIAL SCREEN: GROUPS LIST -->
+  @if (!isCreateMode() && !selected()) {
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">БРОНЮВАННЯ</p>
+        <h1>Групи</h1>
+        <p class="subtitle">Групові заїзди, розміщення та зведення рахунків</p>
+      </div>
+      <button class="primary-button" type="button" (click)="startCreateGroup()">
+        + Створити нову групу
+      </button>
+    </header>
+
+    <section class="list-card">
+      <div class="section-heading">
+        <div>
+          <h2>{{ endedGroups() ? 'Групи із завершеним проживанням' : 'Актуальні та заплановані групи' }}</h2>
+          <p>{{ totalElements() }} груп</p>
+        </div>
+        <button
+          class="secondary-button"
+          type="button"
+          (click)="endedGroups.update(v => !v); loadGroups(0)"
+        >
+          {{ endedGroups() ? 'До актуальних груп' : 'Переглянути завершені групи' }}
+        </button>
+        <label class="hotel-filter">
+          Готель
+          <select name="hotelFilter" [ngModel]="hotelId()" (ngModelChange)="changeHotel($event)">
+            @for (hotel of hotels(); track hotel.id) {
+              <option [ngValue]="hotel.id">{{ hotel.hotelName }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <form class="filters" (ngSubmit)="loadGroups(0)">
+        <input name="query" [(ngModel)]="query" placeholder="Назва, номер групи, контакт" />
+        <label>Від<input name="from" type="date" [(ngModel)]="fromDate" /></label>
+        <label>До<input name="to" type="date" [(ngModel)]="toDate" /></label>
+        <button class="secondary-button" type="submit">Знайти</button>
+        <button class="text-button" type="button" (click)="query=''; fromDate=''; toDate=''; loadGroups(0)">Очистити</button>
+      </form>
+
+      @if (loading()) {
+        <div class="empty-state">Завантаження груп…</div>
+      } @else if (!pageContent().length) {
+        <div class="empty-state">Групових бронювань не знайдено. Створіть першу групу.</div>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Група</th>
+                <th>Організатор</th>
+                <th>Дати</th>
+                <th>Склад</th>
+                <th>Фінанси</th>
+                <th>Статус</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (group of pageContent(); track group.id) {
+                <tr>
+                  <td>
+                    <button class="group-name-button" type="button" (click)="openGroup(group)">
+                      <strong>{{ group.groupName }}</strong>
+                      <small>{{ group.reference }}</small>
+                    </button>
+                  </td>
+                  <td>
+                    {{ group.organizerName || '—' }}
+                    <small>{{ group.contactPhone || group.contactEmail || '' }}</small>
+                  </td>
+                  <td>{{ group.checkIn | date:'dd.MM.yyyy' }} – {{ group.checkOut | date:'dd.MM.yyyy' }}</td>
+                  <td>
+                    {{ group.reservationCount }} номерів<br />
+                    <small>{{ group.guestCount }} гостей</small>
+                  </td>
+                  <td>
+                    <strong>{{ group.balance | currency:'UAH':'symbol':'1.0-2':'uk-UA' }}</strong>
+                    <small>Сплачено {{ group.paidAmount | currency:'UAH':'symbol':'1.0-2':'uk-UA' }}</small>
+                  </td>
+                  <td>
+                    <span class="status" [class]="'status ' + group.status.toLowerCase()">
+                      {{ statusLabel(group.status) }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
 
-        <div class="room-picker">
-          <div><h3>Номери та гості</h3><p>Доступність і ціни додатково перевіряються під час збереження</p></div>
-          <div class="add-room-row"><select name="roomToAdd" [(ngModel)]="selectedRoomId"><option value="">Оберіть вільний номер</option>@for (room of eligibleRooms(); track room.id) { <option [value]="room.id">{{ roomLabel(room) }}</option> }</select><button type="button" class="secondary-button" (click)="addRoom()" [disabled]="!selectedRoomId">Додати номер</button></div>
-        </div>
-        @if (roomLines.length) {
-          <div class="room-lines">
-            @for (line of roomLines; track line.roomId) {
-              <article class="room-line">
-                <div class="room-title"><strong>{{ roomLabelById(line.roomId) }}</strong><button type="button" class="remove-button" (click)="removeRoom(line.roomId)" aria-label="Видалити номер">×</button></div>
-                <div class="line-grid">
-                  <label>Тариф<select name="rate-{{line.roomId}}" [(ngModel)]="line.rateId"><option [ngValue]="0">Оберіть тариф</option>@for(rate of ratesForRoom(line.roomId);track rate.id){<option [ngValue]="rate.id">{{rate.name}} · {{rate.currentPrice | currency:rate.currency:'symbol':'1.0-2':'uk-UA'}}</option>}</select></label>
-                  <div class="profile-picker"><label>Знайти профайл гостя<input name="profileSearch-{{line.roomId}}" [(ngModel)]="line.profileSearch" (ngModelChange)="searchLineProfiles(line)" placeholder="Ім’я, телефон або email" /></label>@if(line.profileResults.length){<div class="profile-options">@for(profile of line.profileResults;track profile.id){<button type="button" (click)="selectLineProfile(line,profile)">{{profile.lastName}} {{profile.firstName}} {{profile.middleName||''}} · №{{profile.id}}</button>}</div>}</div>
-                  <label class="guest-name">Ім’я гостя<input name="guestName-{{line.roomId}}" [(ngModel)]="line.guestName" required placeholder="ПІБ гостя" /></label>
-                  <label>Дорослі<input name="adults-{{line.roomId}}" type="number" min="1" max="20" [(ngModel)]="line.adults" required /></label>
-                  <label>Діти<input name="children-{{line.roomId}}" type="number" min="0" max="20" [(ngModel)]="line.children" required /></label>
-                  <label class="checkbox-label"><input name="locked-{{line.roomId}}" type="checkbox" [(ngModel)]="line.roomLocked" /> Закріпити номер</label>
-                </div>
-              </article>
+        <nav class="pagination">
+          <button type="button" class="secondary-button" [disabled]="page() === 0" (click)="loadGroups(page() - 1)">
+            ← Назад
+          </button>
+          <div>
+            @for (number of pageNumbers(); track number) {
+              <button
+                type="button"
+                class="page-button"
+                [class.active]="number === page()"
+                (click)="loadGroups(number)"
+              >
+                {{ number + 1 }}
+              </button>
             }
           </div>
-        } @else { <div class="empty-inline">Додайте номери, щоб сформувати склад групи.</div> }
-        <div class="form-footer"><span>{{ roomLines.length }} номерів · {{ guestCount }} гостей</span><button type="submit" class="primary-button" [disabled]="saving()">{{ saving() ? 'Створення…' : 'Створити групу та бронювання' }}</button></div>
-      </form>
-    </section>
-  }
-
-  @if (!createOpen() && !selected()) {
-  <section class="list-card">
-    <div class="section-heading"><div><h2>{{ endedGroups() ? 'Групи із завершеним проживанням' : 'Актуальні та заплановані групи' }}</h2><p>{{ totalElements() }} груп</p></div>
-      <button class="secondary-button" type="button" (click)="endedGroups.update(value => !value); loadGroups(0)">{{ endedGroups() ? 'До актуальних груп' : 'Переглянути завершені групи' }}</button>
-      <label class="hotel-filter">Готель<select name="hotelFilter" [ngModel]="hotelId()" (ngModelChange)="changeHotel($event)">@for (hotel of hotels(); track hotel.id) { <option [ngValue]="hotel.id">{{ hotel.hotelName }}</option> }</select></label>
-    </div>
-    <form class="filters" (ngSubmit)="loadGroups(0)"><input name="query" [(ngModel)]="query" placeholder="Назва, номер групи, контакт" /><label>Від<input name="from" type="date" [(ngModel)]="fromDate" /></label><label>До<input name="to" type="date" [(ngModel)]="toDate" /></label><button class="secondary-button" type="submit">Знайти</button><button class="text-button" type="button" (click)="query='';fromDate='';toDate='';loadGroups(0)">Очистити</button></form>
-    @if (loading()) { <div class="empty-state">Завантаження…</div> }
-    @else if (!pageContent().length) { <div class="empty-state">Групових бронювань не знайдено. Створіть першу групу.</div> }
-    @else {
-      <div class="table-scroll"><table><thead><tr><th>Група</th><th>Організатор</th><th>Дати</th><th>Склад</th><th>Фінанси</th><th>Статус</th></tr></thead><tbody>
-        @for(group of pageContent();track group.id){<tr><td><button class="group-name-button" type="button" (click)="openDetails(group)"><strong>{{group.groupName}}</strong><small>{{group.reference}}</small></button></td><td>{{group.organizerName||'—'}}<small>{{group.contactPhone||group.contactEmail||''}}</small></td><td>{{group.checkIn|date:'dd.MM.yyyy'}} – {{group.checkOut|date:'dd.MM.yyyy'}}</td><td>{{group.reservationCount}} номерів<br /><small>{{group.guestCount}} гостей</small></td><td><strong>{{group.balance|currency:'UAH':'symbol':'1.0-2':'uk-UA'}}</strong><small>Сплачено {{group.paidAmount|currency:'UAH':'symbol':'1.0-2':'uk-UA'}}</small></td><td><span class="status" [class]="'status '+group.status.toLowerCase()">{{statusLabel(group.status)}}</span></td></tr>}
-      </tbody></table></div>
-      <nav class="pagination"><button type="button" class="secondary-button" [disabled]="page()===0" (click)="loadGroups(page()-1)">← Назад</button><div>@for(number of pageNumbers();track number){<button type="button" class="page-button" [class.active]="number===page()" (click)="loadGroups(number)">{{number+1}}</button>}</div><button type="button" class="secondary-button" [disabled]="page()+1>=totalPages()" (click)="loadGroups(page()+1)">Далі →</button></nav>
-    }
-  </section>
-  }
-
-  @if (selected(); as details) {
-    <section class="details-card">
-      <div class="section-heading"><div><p class="eyebrow">{{details.group.reference}}</p><h2>{{details.group.groupName}}</h2><p>{{details.group.organizerName||'Організатор не вказаний'}} · {{details.group.contactPhone||details.group.contactEmail||'Контакт не вказаний'}}</p></div><button type="button" class="text-button" (click)="closeDetails()">Закрити</button></div>
-      <div class="group-actions"><button type="button" class="primary-button" (click)="addRoomsOpen.set(!addRoomsOpen()); addRoomLines=[]">{{addRoomsOpen() ? 'Закрити додавання' : '+ Додати номери та гостей'}}</button></div>
-      @if (addRoomsOpen()) {
-        <section class="add-rooms-panel">
-          <div class="section-heading"><div><h3>Додати бронювання до групи</h3><p>Дати кожного номера можна налаштувати окремо. Період групи оновиться автоматично.</p></div></div>
-          <div class="add-room-row"><select name="existingGroupRoom" [(ngModel)]="selectedAddRoomId"><option value="">Оберіть доступний номер</option>@for(room of eligibleRoomsForGroup();track room.id){<option [value]="room.id">{{roomLabel(room)}}</option>}</select><button type="button" class="secondary-button" (click)="addRoomToExistingGroup()" [disabled]="!selectedAddRoomId">Додати в список</button></div>
-          @if (addRoomLines.length) {
-            <div class="room-lines">
-              @for (line of addRoomLines; track line.roomId) {
-                <article class="room-line">
-                  <div class="room-title"><strong>{{roomLabelById(line.roomId)}}</strong><button type="button" class="remove-button" (click)="removeAddedRoom(line.roomId)" aria-label="Видалити номер зі списку">×</button></div>
-                  <div class="line-grid add-line-grid">
-                    <label>Заїзд<input name="add-checkin-{{line.roomId}}" type="datetime-local" [(ngModel)]="line.checkIn" required /></label>
-                    <label>Виїзд<input name="add-checkout-{{line.roomId}}" type="datetime-local" [(ngModel)]="line.checkOut" required /></label>
-                    <label>Тариф<select name="add-rate-{{line.roomId}}" [(ngModel)]="line.rateId"><option [ngValue]="0">Оберіть тариф</option>@for(rate of ratesForRoom(line.roomId);track rate.id){<option [ngValue]="rate.id">{{rate.name}} · {{rate.currentPrice | currency:rate.currency:'symbol':'1.0-2':'uk-UA'}}</option>}</select></label>
-                    <div class="profile-picker"><label>Головний гість<input name="add-profileSearch-{{line.roomId}}" [(ngModel)]="line.profileSearch" (ngModelChange)="searchLineProfiles(line)" placeholder="Ім’я, телефон або email" /></label>@if(line.profileResults.length){<div class="profile-options">@for(profile of line.profileResults;track profile.id){<button type="button" (click)="selectLineProfile(line,profile)">{{profile.lastName}} {{profile.firstName}} {{profile.middleName||''}} · №{{profile.id}}</button>}</div>}</div>
-                    <label>Ім’я гостя<input name="add-guestName-{{line.roomId}}" [(ngModel)]="line.guestName" required placeholder="ПІБ гостя" /></label>
-                    <label>Дорослі<input name="add-adults-{{line.roomId}}" type="number" min="1" max="20" [(ngModel)]="line.adults" required /></label>
-                    <label>Діти<input name="add-children-{{line.roomId}}" type="number" min="0" max="20" [(ngModel)]="line.children" required /></label>
-                    <label class="checkbox-label"><input name="add-locked-{{line.roomId}}" type="checkbox" [(ngModel)]="line.roomLocked" /> Закріпити номер</label>
-                  </div>
-                </article>
-              }
-            </div>
-          } @else { <div class="empty-inline">Оберіть доступні номери для додавання.</div> }
-          <div class="form-footer"><span>{{addRoomLines.length}} номерів · {{addedGuestCount}} гостей</span><button type="button" class="primary-button" (click)="submitAdditionalRooms()" [disabled]="addingRooms() || !addRoomLines.length">{{addingRooms() ? 'Збереження…' : 'Зберегти бронювання'}}</button></div>
-        </section>
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="page() + 1 >= totalPages()"
+            (click)="loadGroups(page() + 1)"
+          >
+            Далі →
+          </button>
+        </nav>
       }
-      <div class="summary-grid"><div><span>Період</span><strong>{{details.group.checkIn|date:'dd.MM.yyyy HH:mm'}} – {{details.group.checkOut|date:'dd.MM.yyyy HH:mm'}}</strong></div><div><span>Номерів / гостей</span><strong>{{details.group.reservationCount}} / {{details.group.guestCount}}</strong></div><div><span>Нараховано</span><strong>{{details.group.totalAmount|currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</strong></div><div><span>Сплачено</span><strong>{{details.group.paidAmount|currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</strong></div><div><span>Залишок</span><strong>{{details.group.balance|currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</strong></div></div>
-      @if(details.notes){<p class="group-notes">{{details.notes}}</p>}
-      <h3>Бронювання в групі</h3>
-      <div class="table-scroll"><table><thead><tr><th>Номер</th><th>Гість</th><th>Тариф</th><th>Дати</th><th>Статус</th><th>Залишок</th><th></th></tr></thead><tbody>
-        @for(item of details.reservations;track item.reservation.id){<tr><td>№{{item.reservation.room.roomNumber}}</td><td>{{item.reservation.guestName||'—'}}<small>{{item.reservation.confirmationNumber}}</small></td><td>{{item.reservation.rate.name}}</td><td>{{item.reservation.checkIn|date:'dd.MM.yyyy'}} – {{item.reservation.checkOut|date:'dd.MM.yyyy'}}</td><td>{{item.reservation.status}}</td><td>{{item.balance|currency:'UAH':'symbol':'1.0-2':'uk-UA'}}</td><td><a [routerLink]="['/reservations',item.reservation.id]">Картка бронювання</a></td></tr>}
-      </tbody></table></div>
     </section>
   }
 
+  <!-- GROUP CARD VIEW: HEADER + 3 BLOCKS + ACTIONS -->
+  @if (isCreateMode() || selected()) {
+    <div class="group-workspace">
 
+      <!-- TOP INFO BAR -->
+      <section class="top-info-bar">
+        <div class="info-pill">
+          <span class="pill-label">ID групи</span>
+          <strong>{{ selected() ? ('#' + selected()!.group.id + (selected()!.group.reference ? ' · ' + selected()!.group.reference : '')) : 'Нова група' }}</strong>
+        </div>
+        <div class="info-pill">
+          <span class="pill-label">Готель</span>
+          <strong>{{ selectedHotelName() }}</strong>
+        </div>
+        <div class="info-pill group-title-pill">
+          <span class="pill-label">Назва групи</span>
+          <strong>{{ groupName || selected()?.group?.groupName || 'Нова група' }}</strong>
+        </div>
+        <div class="info-pill">
+          <span class="pill-label">Статус групи</span>
+          <span class="status" [class]="'status ' + (selected()?.group?.status?.toLowerCase() || 'confirmed')">
+            {{ statusLabel(selected()?.group?.status || 'CONFIRMED') }}
+          </span>
+        </div>
+        <div class="info-pill balance-pill" [class.has-debt]="(selected()?.group?.balance ?? 0) > 0">
+          <span class="pill-label">Баланс</span>
+          <strong>{{ (selected()?.group?.balance ?? 0) | currency:'UAH':'symbol':'1.2-2':'uk-UA' }}</strong>
+        </div>
+      </section>
+
+      <!-- 1 БЛОК: ЗАГАЛЬНА ІНФОРМАЦІЯ ПРО ГРУПУ -->
+      <section class="card-block block-1">
+        <div class="form-grid">
+          <label>
+            Назва групи *
+            <input [(ngModel)]="groupName" required placeholder="Наприклад, Конференція Sirius" />
+          </label>
+
+          <label>
+            Заїзд *
+            <input type="date" [(ngModel)]="checkIn" required />
+          </label>
+
+          <label>
+            Виїзд *
+            <input type="date" [(ngModel)]="checkOut" required />
+          </label>
+
+          <label>
+            Кількість дорослих *
+            <input type="number" min="1" max="500" [ngModel]="adults()" (ngModelChange)="adults.set(+$event || 0)" required />
+          </label>
+
+          <label>
+            Кількість дітей *
+            <input type="number" min="0" max="500" [ngModel]="children()" (ngModelChange)="children.set(+$event || 0)" required />
+          </label>
+
+          <label>
+            Компанія оператор
+            <select [(ngModel)]="operatorCompanyId">
+              <option [ngValue]="null">Без компанії-оператора</option>
+              @for (c of companies(); track c.id) {
+                <option [ngValue]="c.id">{{ c.shortName || c.fullName }} · {{ c.edrpou }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Компанія джерело
+            <select [(ngModel)]="sourceCompanyId">
+              <option [ngValue]="null">Без компанії-джерела</option>
+              @for (c of companies(); track c.id) {
+                <option [ngValue]="c.id">{{ c.shortName || c.fullName }} · {{ c.edrpou }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Прайскурант
+            <select [(ngModel)]="rateId">
+              <option [ngValue]="null">Оберіть прайскурант</option>
+              @for (r of rates(); track r.id) {
+                <option [ngValue]="r.id">{{ r.name }} · {{ r.currentPrice | number:'1.2-2' }} {{ r.currency }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Менеджер відповідаючий за групу
+            <select [(ngModel)]="managerId">
+              <option [ngValue]="null">Оберіть менеджера</option>
+              @for (m of managers(); track m.id) {
+                <option [ngValue]="m.id">{{ m.fullName }} ({{ m.email }})</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Контактна особа (ім'я)
+            <input [(ngModel)]="contactName" placeholder="ПІБ контактної особи" />
+          </label>
+
+          <label>
+            Контактна особа (телефон)
+            <input [(ngModel)]="contactPhone" placeholder="+380…" />
+          </label>
+
+          <label>
+            Контактний Email
+            <input type="email" [(ngModel)]="contactEmail" placeholder="contact@example.com" />
+          </label>
+
+          <label class="wide">
+            Примітки
+            <textarea [(ngModel)]="notes" rows="2" placeholder="Додаткові примітки щодо групи…"></textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- 2 БЛОК: СТВОРЕННЯ БРОНЮВАНЬ ДЛЯ ГРУПИ -->
+      <section class="card-block block-2">
+        <div class="form-grid">
+          <!-- Stay period with calendar & time pickers (like reservation-tab) -->
+          <div class="stay-period-field">
+            <span class="field-label">Заїзд / виїзд (з часом) *</span>
+            <button
+              class="stay-period-input"
+              type="button"
+              (click)="toggleStayPicker()"
+              [attr.aria-expanded]="stayPickerOpen()"
+            >
+              <span aria-hidden="true">▦</span>
+              <span>{{ stayPeriodLabel() }}</span>
+              <span class="stay-period-chevron">{{ stayPickerOpen() ? '⌃' : '⌄' }}</span>
+            </button>
+
+            @if (stayPickerOpen()) {
+              <div class="stay-picker" role="dialog">
+                <div class="stay-time-controls">
+                  <!-- Check-in time -->
+                  <div class="stay-time-field">
+                    <span class="stay-time-label">Час заїзду</span>
+                    <button
+                      class="stay-time-input"
+                      type="button"
+                      [class.open]="activeStayTimePicker() === 'checkIn'"
+                      (click)="toggleStayTimePicker('checkIn')"
+                    >
+                      <span>🕒</span><strong>{{ checkInTime() }}</strong>
+                    </button>
+                    @if (activeStayTimePicker() === 'checkIn') {
+                      <div class="stay-time-picker">
+                        <div class="stay-time-picker-heading">Час заїзду: <strong>{{ checkInTime() }}</strong></div>
+                        <div class="stay-time-wheel-labels"><span>ГОД</span><span>ХВ</span></div>
+                        <div class="stay-time-wheels">
+                          <div class="stay-time-wheel">
+                            @for (h of stayTimeHours; track h) {
+                              <button
+                                type="button"
+                                [class.selected]="checkInTime().slice(0, 2) === h"
+                                (click)="selectStayTimePart('checkIn', 'hour', h)"
+                              >{{ h }}</button>
+                            }
+                          </div>
+                          <div class="stay-time-wheel">
+                            @for (m of stayTimeMinutes; track m) {
+                              <button
+                                type="button"
+                                [class.selected]="checkInTime().slice(3, 5) === m"
+                                (click)="selectStayTimePart('checkIn', 'minute', m)"
+                              >{{ m }}</button>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Check-out time -->
+                  <div class="stay-time-field">
+                    <span class="stay-time-label">Час виїзду</span>
+                    <button
+                      class="stay-time-input"
+                      type="button"
+                      [class.open]="activeStayTimePicker() === 'checkOut'"
+                      (click)="toggleStayTimePicker('checkOut')"
+                    >
+                      <span>🕒</span><strong>{{ checkOutTime() }}</strong>
+                    </button>
+                    @if (activeStayTimePicker() === 'checkOut') {
+                      <div class="stay-time-picker">
+                        <div class="stay-time-picker-heading">Час виїзду: <strong>{{ checkOutTime() }}</strong></div>
+                        <div class="stay-time-wheel-labels"><span>ГОД</span><span>ХВ</span></div>
+                        <div class="stay-time-wheels">
+                          <div class="stay-time-wheel">
+                            @for (h of stayTimeHours; track h) {
+                              <button
+                                type="button"
+                                [class.selected]="checkOutTime().slice(0, 2) === h"
+                                (click)="selectStayTimePart('checkOut', 'hour', h)"
+                              >{{ h }}</button>
+                            }
+                          </div>
+                          <div class="stay-time-wheel">
+                            @for (m of stayTimeMinutes; track m) {
+                              <button
+                                type="button"
+                                [class.selected]="checkOutTime().slice(3, 5) === m"
+                                (click)="selectStayTimePart('checkOut', 'minute', m)"
+                              >{{ m }}</button>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <!-- Calendar month navigation & days -->
+                <div class="stay-calendar-header">
+                  <button type="button" (click)="shiftStayMonth(-1)">‹</button>
+                  <strong>{{ stayCalendarMonth() | date:'LLLL yyyy':'':'uk' }}</strong>
+                  <button type="button" (click)="shiftStayMonth(1)">›</button>
+                </div>
+                <div class="stay-calendar-grid">
+                  @for (w of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track w) {
+                    <span class="stay-weekday">{{ w }}</span>
+                  }
+                  @for (day of stayCalendarDays(); track day.iso) {
+                    <button
+                      type="button"
+                      class="stay-day"
+                      [class.other-month]="!day.currentMonth"
+                      [class.selected]="isStayDateSelected(day.iso)"
+                      [class.in-range]="isStayDateInRange(day.iso)"
+                      (click)="selectStayDate(day.iso)"
+                    >
+                      {{ day.date | date:'d' }}
+                    </button>
+                  }
+                </div>
+                <div class="stay-picker-hint">Оберіть дату заїзду, потім дату виїзду</div>
+                <button class="stay-picker-done" type="button" (click)="stayPickerOpen.set(false)">Готово</button>
+              </div>
+            }
+          </div>
+
+          <label>
+            Категорія оплати
+            <select [(ngModel)]="b2PaymentCategoryId">
+              <option [ngValue]="null">Як категорія номеру</option>
+              @for (cat of categories(); track cat.id) {
+                <option [ngValue]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Категорія номеру *
+            <select [ngModel]="b2RoomCategoryId()" (ngModelChange)="onB2CategoryChange(+$event)">
+              <option [ngValue]="null" disabled>Оберіть категорію номеру</option>
+              @for (cat of categories(); track cat.id) {
+                <option [ngValue]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Прайскурант *
+            <select [(ngModel)]="b2RateId">
+              <option [ngValue]="null" disabled>Оберіть прайскурант</option>
+              @for (r of b2Rates(); track r.id) {
+                <option [ngValue]="r.id">{{ r.name }} · {{ r.currentPrice | number:'1.2-2' }} {{ r.currency }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Автонарахування
+            <input [(ngModel)]="b2AutoAccrual" placeholder="Автонарахування (налаштовується в тарифі / послугах)" />
+          </label>
+
+          <label>
+            Компанія оператор
+            <select [(ngModel)]="b2OperatorCompanyId">
+              <option [ngValue]="null">Без компанії-оператора</option>
+              @for (c of companies(); track c.id) {
+                <option [ngValue]="c.id">{{ c.shortName || c.fullName }} · {{ c.edrpou }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Компанія джерело
+            <select [(ngModel)]="b2SourceCompanyId">
+              <option [ngValue]="null">Без компанії-джерела</option>
+              @for (c of companies(); track c.id) {
+                <option [ngValue]="c.id">{{ c.shortName || c.fullName }} · {{ c.edrpou }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Статус туристичного збору
+            <select [(ngModel)]="b2TaxStatus">
+              <option value="RESIDENT">Резидент</option>
+              <option value="NON_RESIDENT">Нерезидент</option>
+              <option value="EXEMPT">Звільнений від збору</option>
+            </select>
+          </label>
+
+          <label>
+            Джерело бронювання
+            <input [(ngModel)]="b2BookingSource" placeholder="Наприклад, walk-in, сайт" />
+          </label>
+
+          <label>
+            Коментар
+            <input [(ngModel)]="b2Comment" placeholder="Коментар до бронювань" />
+          </label>
+
+          <label>
+            Дорослих (на номер) *
+            <input type="number" min="1" max="20" [(ngModel)]="b2Adults" />
+          </label>
+
+          <label>
+            Дітей (на номер) *
+            <input type="number" min="0" max="20" [(ngModel)]="b2Children" />
+          </label>
+
+          <label>
+            Кількість бронювань *
+            <input type="number" min="1" max="50" [(ngModel)]="b2BookingCount" />
+          </label>
+
+          <div class="add-button-col">
+            <button
+              type="button"
+              class="primary-button add-action-button"
+              [disabled]="addingBookings()"
+              (click)="addBookingsFromBlock2()"
+            >
+              {{ addingBookings() ? 'Підбір номерів…' : '+ Додати' }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 БЛОК: СПИСОК СТВОРЕНИХ БРОНЮВАНЬ ТА ПІДСУМОК -->
+      <section class="card-block block-3">
+        @if (!bookings().length) {
+          <div class="empty-inline">
+            Ще не додано жодного бронювання. Використайте 2 блок, щоб сформувати номери для групи.
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>№</th>
+                  <th>Номер</th>
+                  <th>Категорія</th>
+                  <th>Категорія оплати</th>
+                  <th>Тариф</th>
+                  <th>Гість</th>
+                  <th>Заїзд – Виїзд</th>
+                  <th>Склад</th>
+                  <th>Дії</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of bookings(); track $index) {
+                  <tr>
+                    <td>{{ $index + 1 }}</td>
+                    <td>
+                      <strong>{{ item.roomNumber }}</strong>
+                      @if (item.reservationId) {
+                        <small class="text-success">Збережено</small>
+                      } @else if (item.roomId) {
+                        <small class="text-warning">Чернетка</small>
+                      }
+                    </td>
+                    <td>{{ item.categoryName }}</td>
+                    <td>{{ item.paymentCategoryName }}</td>
+                    <td>{{ item.rateName }}</td>
+                    <td>
+                      @if (item.reservationId) {
+                        {{ item.guestName }}
+                      } @else {
+                        <input class="table-inline-input" [(ngModel)]="item.guestName" placeholder="ПІБ гостя" />
+                      }
+                    </td>
+                    <td>
+                      {{ item.checkIn | date:'dd.MM.yyyy HH:mm' }} –<br />
+                      {{ item.checkOut | date:'dd.MM.yyyy HH:mm' }}
+                    </td>
+                    <td>
+                      <span class="guest-composition">
+                        {{ item.adults }} дор.@if (item.children > 0) {, {{ item.children }} діт.}
+                      </span>
+                    </td>
+                    <td>
+                      @if (item.reservationId) {
+                        <a class="text-button" [routerLink]="['/reservations', item.reservationId]">Картка</a>
+                      } @else {
+                        <button
+                          type="button"
+                          class="remove-button"
+                          title="Видалити бронювання"
+                          (click)="removeBooking($index)"
+                        >×</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- CAPACITY SUMMARY & VALIDATION -->
+        <div class="block-summary-bar">
+          <div class="summary-stat">
+            <span class="stat-label">Заброньовано номерів:</span>
+            <strong>{{ totalBookedRooms() }}</strong>
+          </div>
+
+          <div class="summary-stat" [class.stat-exceeded]="adultsExceeded()">
+            <span class="stat-label">Кількість дорослих:</span>
+            <strong>{{ totalBookedAdults() }} / {{ adults() }}</strong>
+            @if (adultsExceeded()) {
+              <span class="stat-warning">Перевищено!</span>
+            }
+          </div>
+
+          <div class="summary-stat" [class.stat-exceeded]="childrenExceeded()">
+            <span class="stat-label">Кількість дітей:</span>
+            <strong>{{ totalBookedChildren() }} / {{ children() }}</strong>
+            @if (childrenExceeded()) {
+              <span class="stat-warning">Перевищено!</span>
+            }
+          </div>
+        </div>
+
+        @if (adultsExceeded()) {
+          <div class="notice error">
+            ⚠️ Помилка: кількість дорослих у заброньованих номерах ({{ totalBookedAdults() }}) не може бути більшою, ніж вказано у 1 блоці ({{ adults() }}).
+          </div>
+        }
+        @if (childrenExceeded()) {
+          <div class="notice error">
+            ⚠️ Помилка: кількість дітей у заброньованих номерах ({{ totalBookedChildren() }}) не може бути більшою, ніж вказано у 1 блоці ({{ children() }}).
+          </div>
+        }
+      </section>
+
+      <!-- В САМОМУ НИЗУ КНОПКИ (FOOTER ACTIONS) -->
+      <footer class="group-footer-actions">
+        <button
+          class="primary-button save-button"
+          type="button"
+          [disabled]="saving() || adultsExceeded() || childrenExceeded()"
+          (click)="saveGroup()"
+        >
+          {{ saving() ? 'Збереження…' : 'Зберегти' }}
+        </button>
+
+        @if (selected()) {
+          <button
+            class="danger-button"
+            type="button"
+            [disabled]="saving() || isCancelled() || isCompleted()"
+            (click)="cancelGroup()"
+          >
+            {{ isCancelled() ? 'Групу анульовано' : 'Анулювати групу' }}
+          </button>
+
+          <button
+            class="secondary-button close-group-button"
+            type="button"
+            [disabled]="saving() || !isBalanceZero() || isCompleted()"
+            [title]="!isBalanceZero() ? 'Неможливо закрити групу: баланс не дорівнює 0' : (isCompleted() ? 'Групу вже закрито' : 'Закрити групу')"
+            (click)="closeGroup()"
+          >
+            {{ isCompleted() ? 'Групу закрито' : 'Закрити групу (якщо баланс 0)' }}
+          </button>
+        }
+
+        <button
+          class="secondary-button"
+          type="button"
+          (click)="closeCard()"
+        >
+          Закрити
+        </button>
+      </footer>
+    </div>
+  }
 </div>

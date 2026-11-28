@@ -2,7 +2,15 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { GroupBookingAddReservationsRequest, GroupBookingCreateRequest, GroupBookingDetails, GroupBookingPage } from '../models/reservation/group-booking.model';
+import {
+  GroupBookingAddReservationsRequest,
+  GroupBookingCreateRequest,
+  GroupBookingDetails,
+  GroupBookingPage,
+  GroupBookingUpdateRequest,
+  GroupManager
+} from '../models/reservation/group-booking.model';
+import { RoomResponse } from '../models/hotel/room-response.model';
 
 @Injectable({ providedIn: 'root' })
 export class GroupBookingService {
@@ -23,11 +31,40 @@ export class GroupBookingService {
     return this.http.get<GroupBookingDetails>(`${this.apiUrl}/${id}`);
   }
 
+  getManagers(hotelId?: number | null): Observable<GroupManager[]> {
+    let params = new HttpParams();
+    if (hotelId !== null && hotelId !== undefined) {
+      params = params.set('hotelId', hotelId);
+    }
+    return this.http.get<GroupManager[]>(`${this.apiUrl}/managers`, { params });
+  }
+
+  getAvailableRooms(hotelId: number, categoryId: number, checkIn: string, checkOut: string): Observable<RoomResponse[]> {
+    const params = new HttpParams()
+      .set('hotelId', hotelId)
+      .set('categoryId', categoryId)
+      .set('checkIn', checkIn)
+      .set('checkOut', checkOut);
+    return this.http.get<RoomResponse[]>(`${this.apiUrl}/available-rooms`, { params });
+  }
+
   create(request: GroupBookingCreateRequest): Observable<GroupBookingDetails> {
     return this.http.post<GroupBookingDetails>(this.apiUrl, request);
   }
 
+  update(id: number, request: GroupBookingUpdateRequest): Observable<GroupBookingDetails> {
+    return this.http.put<GroupBookingDetails>(`${this.apiUrl}/${id}`, request);
+  }
+
   addReservations(groupId: number, request: GroupBookingAddReservationsRequest): Observable<GroupBookingDetails> {
     return this.http.post<GroupBookingDetails>(`${this.apiUrl}/${groupId}/reservations`, request);
+  }
+
+  cancel(id: number, reason?: string): Observable<GroupBookingDetails> {
+    return this.http.post<GroupBookingDetails>(`${this.apiUrl}/${id}/cancel`, { reason: reason || 'Скасування групи' });
+  }
+
+  close(id: number): Observable<GroupBookingDetails> {
+    return this.http.post<GroupBookingDetails>(`${this.apiUrl}/${id}/close`, {});
   }
 }
