@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import {
   RouterLink,
   RouterLinkActive,
@@ -6,6 +6,8 @@ import {
 } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
+import { HotelService } from '../../core/services/hotel.service';
+import { HotelResponse } from '../../core/models/hotel/hotel-response.model';
 
 interface NavItem {
   label: string;
@@ -25,8 +27,45 @@ interface NavItem {
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss'
 })
-export class MainLayout {
+export class MainLayout implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly hotelService = inject(HotelService);
+  protected readonly hotels = signal<HotelResponse[]>([]);
+  protected readonly selectedHotelId = signal<number | null>(null);
+  protected readonly hotelMenuOpen = signal(false);
+  private readonly selectedHotelKey = 'selected_hotel_id';
+
+  protected get selectedHotelName(): string {
+    return this.hotels().find(hotel => hotel.id === this.selectedHotelId())?.hotelName ?? 'Оберіть готель';
+  }
+
+  ngOnInit(): void {
+    const savedHotelId = Number(localStorage.getItem(this.selectedHotelKey));
+    this.selectedHotelId.set(Number.isInteger(savedHotelId) && savedHotelId > 0 ? savedHotelId : null);
+    this.hotelService.getAll().subscribe({
+      next: hotels => {
+        this.hotels.set(hotels ?? []);
+        const selectedExists = hotels.some(hotel => hotel.id === this.selectedHotelId());
+        if (!selectedExists && hotels.length) this.selectHotel(hotels[0].id);
+      }
+    });
+  }
+
+  protected selectHotel(value: string | number): void {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0) return;
+    this.selectedHotelId.set(id);
+    localStorage.setItem(this.selectedHotelKey, String(id));
+    this.hotelMenuOpen.set(false);
+  }
+
+  protected toggleHotelMenu(): void {
+    this.hotelMenuOpen.update(open => !open);
+  }
+
+  protected closeHotelMenu(): void {
+    this.hotelMenuOpen.set(false);
+  }
 
   protected readonly navItems: NavItem[] = [
     {
@@ -75,7 +114,7 @@ export class MainLayout {
       route: '/guests'
     },
     {
-      label: 'Групи',
+      label: 'Groops',
       icon: 'groups',
       route: '/groups'
     },

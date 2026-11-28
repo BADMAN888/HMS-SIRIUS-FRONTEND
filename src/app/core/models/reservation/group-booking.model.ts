@@ -27,6 +27,15 @@ export interface GroupBookingCreateRequest {
   reservations: GroupBookingRoomRequest[];
 }
 
+export interface GroupBookingRoomAddRequest extends GroupBookingRoomRequest {
+  checkIn: string;
+  checkOut: string;
+}
+
+export interface GroupBookingAddReservationsRequest {
+  reservations: GroupBookingRoomAddRequest[];
+}
+
 export interface GroupBookingSummary {
   id: number;
   reference: string;

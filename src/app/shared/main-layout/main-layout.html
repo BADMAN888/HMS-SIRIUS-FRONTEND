@@ -29,6 +29,37 @@
     </nav>
 
     <div class="sidebar-footer">
+      @if (hotels().length > 0) {
+        <div class="hotel-switcher">
+          <button
+            type="button"
+            class="hotel-current"
+            aria-label="Обрати готель для роботи"
+            aria-haspopup="listbox"
+            [attr.aria-expanded]="hotelMenuOpen()"
+            (click)="toggleHotelMenu()"
+          >
+            <span class="hotel-current-name">{{ selectedHotelName }}</span>
+            <mat-icon class="hotel-chevron">{{ hotelMenuOpen() ? 'expand_more' : 'unfold_more' }}</mat-icon>
+          </button>
+          @if (hotelMenuOpen()) {
+            <div class="hotel-options" role="listbox" aria-label="Доступні готелі">
+              @for (hotel of hotels(); track hotel.id) {
+                <button
+                  type="button"
+                  role="option"
+                  class="hotel-option"
+                  [class.selected]="hotel.id === selectedHotelId()"
+                  [attr.aria-selected]="hotel.id === selectedHotelId()"
+                  (click)="selectHotel(hotel.id)"
+                >
+                  {{ hotel.hotelName }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
       <button
         type="button"
         class="nav-item logout-button"

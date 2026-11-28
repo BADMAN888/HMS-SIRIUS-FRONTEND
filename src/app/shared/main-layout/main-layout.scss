@@ -140,6 +140,88 @@ $active-color: #7cc4ff;
   padding: 14px 12px;
   border-top: 1px solid $sidebar-border;
 
+  .hotel-switcher {
+    position: relative;
+    margin: 0 0 10px;
+
+    .hotel-current {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      min-height: 42px;
+      padding: 0 10px 0 14px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 7px;
+      background: #102d49;
+      color: $text-color;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid $active-color;
+        outline-offset: 2px;
+      }
+    }
+
+    .hotel-current-name {
+      overflow: hidden;
+      font-size: 13px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hotel-chevron {
+      flex: 0 0 20px;
+      width: 20px;
+      height: 20px;
+      color: $text-muted;
+      font-size: 20px;
+    }
+
+    .hotel-options {
+      position: absolute;
+      z-index: 5;
+      right: 0;
+      bottom: calc(100% + 6px);
+      left: 0;
+      display: grid;
+      max-height: 240px;
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      background: #102d49;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .hotel-option {
+      overflow: hidden;
+      min-height: 38px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: $text-muted;
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:hover,
+      &.selected {
+        background: $active-bg;
+        color: $active-color;
+      }
+    }
+  }
+
   .logout-button {
     color: #c0ccda;
 
@@ -193,6 +275,20 @@ $active-color: #7cc4ff;
 
   .sidebar-footer {
     padding: 12px 8px;
+
+    .hotel-switcher .hotel-current {
+      justify-content: center;
+      padding: 0 4px;
+    }
+
+    .hotel-switcher .hotel-current-name {
+      display: none;
+    }
+
+    .hotel-switcher .hotel-chevron {
+      flex-basis: 22px;
+      width: 22px;
+    }
   }
 }
 
