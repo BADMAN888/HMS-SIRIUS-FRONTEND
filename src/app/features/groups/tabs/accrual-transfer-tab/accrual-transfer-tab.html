@@ -1,1 +1,196 @@
-<app-group-tab-placeholder title="Accrual Transfer" [group]="group" />
+<div class="accrual-transfer-page">
+  @if (error()) {
+    <div class="notice error">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="notice success">{{ notice() }}</div>
+  }
+
+  <!-- SCENARIOS HEADER -->
+  <section class="scenario-panel">
+    <div class="scenario-heading">
+      <h3>Швидкі сценарії нарахувань</h3>
+      <span class="scenario-subtitle">Оберіть готовий шаблон для автоматичного виділення нарахувань</span>
+    </div>
+    <div class="scenario-buttons">
+      <button type="button" class="scenario-btn primary" (click)="selectScenarioAll()">
+        ⚡ Перенести всі нарахування на групу
+      </button>
+      <button type="button" class="scenario-btn accent" (click)="selectScenarioPrimary()">
+        🏨 Тільки проживання та турзбір (RO/BB)
+      </button>
+      <button type="button" class="scenario-btn secondary" (click)="selectScenarioPrimaryAndMinibar()">
+        🍸 Проживання, турзбір та мінібар
+      </button>
+      <button type="button" class="scenario-btn outline" (click)="clearSelection()" [disabled]="selectedCount() === 0">
+        ✕ Скинути вибір
+      </button>
+    </div>
+  </section>
+
+  <!-- FILTER & SEARCH BAR -->
+  <section class="filter-bar">
+    <div class="search-box">
+      <input
+        type="search"
+        [(ngModel)]="searchQuery"
+        placeholder="Пошук за номером кімнати, гостем чи послугою…"
+      />
+    </div>
+    <div class="status-filters">
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="filterStatus() === 'all'"
+        (click)="filterStatus.set('all')"
+      >
+        Всі ({{ accruals().length }})
+      </button>
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="filterStatus() === 'guest'"
+        (click)="filterStatus.set('guest')"
+      >
+        На індивідуальному гості
+      </button>
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="filterStatus() === 'group'"
+        (click)="filterStatus.set('group')"
+      >
+        На рахунку групи
+      </button>
+    </div>
+  </section>
+
+  <!-- LIST OF ACCRUALS GROUPED BY ROOM -->
+  @if (loading()) {
+    <div class="state-message">Завантаження нарахувань групи…</div>
+  } @else if (!roomGroups().length) {
+    <div class="empty-state">
+      Нарахувань не знайдено за заданими критеріями пошуку.
+    </div>
+  } @else {
+    <div class="rooms-container">
+      @for (group of roomGroups(); track group.roomNumber + group.reservationId) {
+        <section class="room-group-card">
+          <header class="room-group-header">
+            <label class="group-select-label">
+              <input
+                type="checkbox"
+                [checked]="isRoomGroupSelected(group)"
+                (change)="toggleRoomGroup(group)"
+              />
+              <span class="room-title">
+                Номер <strong>{{ group.roomNumber }}</strong>
+                <span class="guest-name">· {{ group.guestName }}</span>
+              </span>
+            </label>
+            <span class="room-accrual-count">{{ group.items.length }} послуг</span>
+          </header>
+
+          <div class="table-scroll">
+            <table class="accrual-table">
+              <thead>
+                <tr>
+                  <th class="checkbox-col"></th>
+                  <th>Послуга / Нарахування</th>
+                  <th>Дата послуги</th>
+                  <th>Ціна</th>
+                  <th>К-сть</th>
+                  <th>Сума</th>
+                  <th>Поточне призначення</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of group.items; track item.id) {
+                  <tr [class.selected]="isAccrualSelected(item.id)">
+                    <td class="checkbox-col">
+                      <input
+                        type="checkbox"
+                        [checked]="isAccrualSelected(item.id)"
+                        (change)="toggleAccrual(item.id)"
+                      />
+                    </td>
+                    <td>
+                      <div class="accrual-item-name">
+                        <strong>{{ item.name }}</strong>
+                        @if (item.isAccommodation) {
+                          <span class="tag tag-accomm">Проживання</span>
+                        }
+                        @if (item.isTouristTax) {
+                          <span class="tag tag-tax">Турзбір</span>
+                        }
+                        @if (item.isMinibar) {
+                          <span class="tag tag-minibar">Мінібар</span>
+                        }
+                      </div>
+                    </td>
+                    <td>{{ item.serviceDate | date:'dd.MM.yyyy' }}</td>
+                    <td>{{ item.unitPrice | currency:'UAH':'symbol':'1.2-2':'uk-UA' }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td><strong>{{ item.amount | currency:'UAH':'symbol':'1.2-2':'uk-UA' }}</strong></td>
+                    <td>
+                      @if (item.isGroupFolio) {
+                        <span class="status-badge on-group">
+                          🏢 На рахунку групи (№{{ item.folioId }})
+                        </span>
+                      } @else {
+                        <span class="status-badge on-guest">
+                          👤 На гості
+                        </span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </div>
+  }
+
+  <!-- BOTTOM ACTION BAR -->
+  <footer class="transfer-action-bar">
+    <div class="selection-summary">
+      <span class="summary-label">Вибрано для дії:</span>
+      <strong>{{ selectedCount() }} нарахувань</strong>
+      <span class="summary-total">на суму {{ selectedTotal() | currency:'UAH':'symbol':'1.2-2':'uk-UA' }}</span>
+    </div>
+
+    <div class="action-controls">
+      @if (folios().length > 1) {
+        <label class="target-folio-label">
+          Цільовий рахунок:
+          <select [ngModel]="selectedFolioId()" (ngModelChange)="selectedFolioId.set(+$event)">
+            @for (f of folios(); track f.id) {
+              <option [value]="f.id">Рахунок №{{ f.id }} ({{ f.status }})</option>
+            }
+          </select>
+        </label>
+      }
+
+      <button
+        type="button"
+        class="primary-button"
+        [disabled]="saving() || selectedCount() === 0"
+        (click)="transferToGroup()"
+      >
+        {{ saving() ? 'Обробка…' : '➡ Перенести на рахунок групи' }}
+      </button>
+
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="saving() || selectedCount() === 0 || !hasGroupSelected()"
+        (click)="returnToGuest()"
+        title="Повернути вибрані групові нарахування назад на рахунок гостя"
+      >
+        ↩ Повернути на гостя
+      </button>
+    </div>
+  </footer>
+</div>

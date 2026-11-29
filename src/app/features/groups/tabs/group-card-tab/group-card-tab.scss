@@ -455,6 +455,81 @@ textarea {
   font-size: 12px;
 }
 
+.room-cell-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #122842;
+  border: 1px solid #284c72;
+  border-radius: 6px;
+  color: #eff6ff;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: #1c3c63;
+    border-color: #4b8bc7;
+  }
+
+  strong {
+    color: #eff6ff;
+  }
+
+  .room-dropdown-icon {
+    font-size: 10px;
+    color: #7fa4ca;
+  }
+}
+
+.table-inline-select {
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 12px;
+  background: #0d2238;
+  color: #eef6ff;
+  border: 1px solid #3c6e9e;
+  border-radius: 6px;
+  outline: none;
+}
+
+.guest-name-text {
+  display: inline-block;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px dashed transparent;
+  transition: all 0.15s ease;
+  font-weight: 500;
+  color: #e4f0fd;
+
+  &:hover {
+    background: #153250;
+    border-color: #2e5984;
+    color: #69b9ff;
+  }
+}
+
+.guest-edit-input {
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 12px;
+  background: #0d2238;
+  color: #eef6ff;
+  border: 1px solid #5aa9e5;
+  border-radius: 6px;
+  width: 100%;
+  max-width: 220px;
+}
+
+.room-loading {
+  font-size: 11px;
+  color: #7fa4ca;
+  font-style: italic;
+}
+
 .guest-composition {
   font-size: 12px;
   font-weight: 650;

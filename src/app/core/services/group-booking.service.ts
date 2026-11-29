@@ -3,6 +3,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  GroupAccrualItem,
+  GroupAccrualTransferRequest,
   GroupBookingAddReservationsRequest,
   GroupBookingCreateRequest,
   GroupBookingDetails,
@@ -10,6 +12,7 @@ import {
   GroupBookingUpdateRequest,
   GroupManager
 } from '../models/reservation/group-booking.model';
+import { FolioResponse } from '../models/billing/folio-response.model';
 import { RoomResponse } from '../models/hotel/room-response.model';
 
 @Injectable({ providedIn: 'root' })
@@ -66,5 +69,21 @@ export class GroupBookingService {
 
   close(id: number): Observable<GroupBookingDetails> {
     return this.http.post<GroupBookingDetails>(`${this.apiUrl}/${id}/close`, {});
+  }
+
+  getGroupFolios(groupId: number): Observable<FolioResponse[]> {
+    return this.http.get<FolioResponse[]>(`${this.apiUrl}/${groupId}/folios`);
+  }
+
+  createGroupFolio(groupId: number): Observable<FolioResponse> {
+    return this.http.post<FolioResponse>(`${this.apiUrl}/${groupId}/folios`, {});
+  }
+
+  getGroupAccruals(groupId: number): Observable<GroupAccrualItem[]> {
+    return this.http.get<GroupAccrualItem[]>(`${this.apiUrl}/${groupId}/accruals`);
+  }
+
+  transferAccruals(groupId: number, request: GroupAccrualTransferRequest): Observable<GroupBookingDetails> {
+    return this.http.post<GroupBookingDetails>(`${this.apiUrl}/${groupId}/accrual-transfers`, request);
   }
 }

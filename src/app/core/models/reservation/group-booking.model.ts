@@ -119,3 +119,27 @@ export interface GroupManager {
   role: string;
   hotelId: number | null;
 }
+
+export interface GroupAccrualItem {
+  id: number;
+  reservationId: number | null;
+  roomNumber: string;
+  guestName: string;
+  folioId: number | null;
+  isGroupFolio: boolean;
+  facilityId: number | null;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  amount: number;
+  serviceDate: string;
+  isAccommodation: boolean;
+  isTouristTax: boolean;
+  isMinibar: boolean;
+}
+
+export interface GroupAccrualTransferRequest {
+  accrualIds: number[];
+  targetFolioId?: number | null;
+  returnToGuest?: boolean;
+}

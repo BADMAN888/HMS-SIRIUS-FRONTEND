@@ -150,7 +150,6 @@ export class GroupCardTab implements OnInit {
     return `${this.formatStayDate(start)} ${this.checkInTime()} — ${this.formatStayDate(end)} ${this.checkOutTime()}`;
   });
 
-  b2PaymentCategoryId: number | null = null;
   readonly b2RoomCategoryId = signal<number | null>(null);
   b2RateId: number | null = null;
   b2AutoAccrual = '';
@@ -165,6 +164,10 @@ export class GroupCardTab implements OnInit {
 
   // Block 3 - Created Bookings List
   readonly bookings = signal<GroupReservationItem[]>([]);
+  readonly editingGuestIndex = signal<number | null>(null);
+  readonly editingRoomIndex = signal<number | null>(null);
+  readonly rowAvailableRooms = signal<RoomResponse[]>([]);
+  readonly loadingRowRooms = signal(false);
 
   readonly totalBookedRooms = computed(() => this.bookings().length);
   readonly totalBookedAdults = computed(() =>
@@ -315,7 +318,6 @@ export class GroupCardTab implements OnInit {
 
     this.b2CheckIn.set(`${todayStr}T14:00`);
     this.b2CheckOut.set(`${tomorrowStr}T12:00`);
-    this.b2PaymentCategoryId = null;
     this.b2RoomCategoryId.set(null);
     this.b2RateId = null;
     this.b2AutoAccrual = '';
@@ -404,9 +406,6 @@ export class GroupCardTab implements OnInit {
 
   onB2CategoryChange(categoryId: number | null): void {
     this.b2RoomCategoryId.set(categoryId);
-    if (categoryId && !this.b2PaymentCategoryId) {
-      this.b2PaymentCategoryId = categoryId;
-    }
     const available = this.b2Rates();
     if (available.length) {
       this.b2RateId = available[0].id;
@@ -547,8 +546,7 @@ export class GroupCardTab implements OnInit {
         }
 
         const category = this.categories().find(c => c.id === roomCategoryId);
-        const paymentCategoryId = this.b2PaymentCategoryId || roomCategoryId;
-        const paymentCategory = this.categories().find(c => c.id === paymentCategoryId);
+        const paymentCategoryId = roomCategoryId;
         const rate = this.rates().find(r => r.id === this.b2RateId);
 
         const newItems: GroupReservationItem[] = [];
@@ -560,7 +558,7 @@ export class GroupCardTab implements OnInit {
             categoryId: roomCategoryId,
             categoryName: category?.name ?? '—',
             paymentCategoryId,
-            paymentCategoryName: paymentCategory?.name ?? category?.name ?? '—',
+            paymentCategoryName: category?.name ?? '—',
             rateId: this.b2RateId!,
             rateName: rate ? `${rate.name} (${rate.currentPrice} ${rate.currency})` : '—',
             guestName: this.contactName ? `${this.contactName} (Гість ${this.bookings().length + i + 1})` : `Гість ${this.bookings().length + i + 1}`,
@@ -590,6 +588,86 @@ export class GroupCardTab implements OnInit {
 
   removeBooking(index: number): void {
     this.bookings.update(current => current.filter((_, i) => i !== index));
+    if (this.editingGuestIndex() === index) this.editingGuestIndex.set(null);
+    if (this.editingRoomIndex() === index) this.editingRoomIndex.set(null);
+  }
+
+  startEditGuest(index: number): void {
+    this.editingGuestIndex.set(index);
+    setTimeout(() => {
+      const input = document.querySelector('.guest-edit-input') as HTMLInputElement;
+      input?.focus();
+      input?.select();
+    }, 50);
+  }
+
+  stopEditGuest(): void {
+    this.editingGuestIndex.set(null);
+  }
+
+  openRoomSelector(index: number): void {
+    const item = this.bookings()[index];
+    if (!item) return;
+
+    const hotelId = this.hotelId();
+    if (!hotelId || !item.categoryId) return;
+
+    if (this.editingRoomIndex() === index) {
+      this.editingRoomIndex.set(null);
+      return;
+    }
+
+    this.editingRoomIndex.set(index);
+    this.loadingRowRooms.set(true);
+
+    this.groupsApi.getAvailableRooms(hotelId, item.categoryId, item.checkIn, item.checkOut).subscribe({
+      next: serverRooms => {
+        this.loadingRowRooms.set(false);
+        const otherAssignedRoomIds = new Set(
+          this.bookings()
+            .filter((b, i) => i !== index && b.roomId > 0 && b.checkIn < item.checkOut && b.checkOut > item.checkIn)
+            .map(b => b.roomId)
+        );
+
+        const available = (serverRooms ?? []).filter(r => !otherAssignedRoomIds.has(r.id));
+
+        if (item.roomId && !available.some(r => r.id === item.roomId)) {
+          available.unshift({
+            id: item.roomId,
+            roomNumber: item.roomNumber,
+            categoryId: item.categoryId,
+            categoryName: item.categoryName,
+            status: RoomStatus.AVAILABLE
+          } as any);
+        }
+
+        this.rowAvailableRooms.set(available);
+      },
+      error: err => {
+        this.loadingRowRooms.set(false);
+        this.fail(err);
+      }
+    });
+  }
+
+  onRoomSelected(index: number, newRoomId: number): void {
+    const room = this.rowAvailableRooms().find(r => r.id === Number(newRoomId));
+    if (room) {
+      this.bookings.update(list => {
+        const updated = [...list];
+        updated[index] = {
+          ...updated[index],
+          roomId: room.id,
+          roomNumber: room.roomNumber
+        };
+        return updated;
+      });
+    }
+    this.editingRoomIndex.set(null);
+  }
+
+  closeRoomSelector(): void {
+    this.editingRoomIndex.set(null);
   }
 
   // Footer Actions

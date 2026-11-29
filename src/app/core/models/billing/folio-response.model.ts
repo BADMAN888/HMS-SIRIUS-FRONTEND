@@ -6,6 +6,7 @@ export interface FolioResponse {
   id: number;
   hotelId: number;
   reservationId: number | null;
+  groupBookingId?: number | null;
   recipientId: number | null;
   payerId: number | null;
   serviceProviderId: number | null;

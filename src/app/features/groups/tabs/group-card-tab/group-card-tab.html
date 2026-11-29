@@ -378,16 +378,6 @@
           </div>
 
           <label>
-            Категорія оплати
-            <select [(ngModel)]="b2PaymentCategoryId">
-              <option [ngValue]="null">Як категорія номеру</option>
-              @for (cat of categories(); track cat.id) {
-                <option [ngValue]="cat.id">{{ cat.name }}</option>
-              }
-            </select>
-          </label>
-
-          <label>
             Категорія номеру *
             <select [ngModel]="b2RoomCategoryId()" (ngModelChange)="onB2CategoryChange(+$event)">
               <option [ngValue]="null" disabled>Оберіть категорію номеру</option>
@@ -492,12 +482,10 @@
                 <tr>
                   <th>№</th>
                   <th>Номер</th>
-                  <th>Категорія</th>
-                  <th>Категорія оплати</th>
-                  <th>Тариф</th>
                   <th>Гість</th>
+                  <th>Категорія</th>
+                  <th>Тариф</th>
                   <th>Заїзд – Виїзд</th>
-                  <th>Склад</th>
                   <th>Дії</th>
                 </tr>
               </thead>
@@ -505,32 +493,67 @@
                 @for (item of bookings(); track $index) {
                   <tr>
                     <td>{{ $index + 1 }}</td>
-                    <td>
-                      <strong>{{ item.roomNumber }}</strong>
-                      @if (item.reservationId) {
-                        <small class="text-success">Збережено</small>
-                      } @else if (item.roomId) {
-                        <small class="text-warning">Чернетка</small>
+                    <td class="room-cell">
+                      @if (editingRoomIndex() === $index) {
+                        @if (loadingRowRooms()) {
+                          <span class="room-loading">Завантаження номерів…</span>
+                        } @else {
+                          <select
+                            class="table-inline-select"
+                            [ngModel]="item.roomId"
+                            (ngModelChange)="onRoomSelected($index, +$event)"
+                            (blur)="closeRoomSelector()"
+                          >
+                            @for (r of rowAvailableRooms(); track r.id) {
+                              <option [value]="r.id">{{ r.roomNumber }}</option>
+                            }
+                            @empty {
+                              <option [value]="item.roomId" disabled>Немає вільних номерів</option>
+                            }
+                          </select>
+                        }
+                      } @else {
+                        <button
+                          type="button"
+                          class="room-cell-btn"
+                          (click)="openRoomSelector($index)"
+                          title="Натисніть для вибору доступного номера"
+                        >
+                          <strong>{{ item.roomNumber }}</strong>
+                          <span class="room-dropdown-icon">▾</span>
+                        </button>
+                        @if (item.reservationId) {
+                          <small class="text-success">Збережено</small>
+                        } @else if (item.roomId) {
+                          <small class="text-warning">Чернетка</small>
+                        }
+                      }
+                    </td>
+                    <td class="guest-cell">
+                      @if (editingGuestIndex() === $index) {
+                        <input
+                          class="table-inline-input guest-edit-input"
+                          [(ngModel)]="item.guestName"
+                          (blur)="stopEditGuest()"
+                          (keydown.enter)="stopEditGuest()"
+                          (keydown.escape)="stopEditGuest()"
+                          placeholder="Прізвище та ім'я"
+                        />
+                      } @else {
+                        <span
+                          class="guest-name-text"
+                          (dblclick)="startEditGuest($index)"
+                          title="Подвійний клік, щоб змінити Прізвище та ім'я"
+                        >
+                          {{ item.guestName || 'Без імені' }}
+                        </span>
                       }
                     </td>
                     <td>{{ item.categoryName }}</td>
-                    <td>{{ item.paymentCategoryName }}</td>
                     <td>{{ item.rateName }}</td>
-                    <td>
-                      @if (item.reservationId) {
-                        {{ item.guestName }}
-                      } @else {
-                        <input class="table-inline-input" [(ngModel)]="item.guestName" placeholder="ПІБ гостя" />
-                      }
-                    </td>
                     <td>
                       {{ item.checkIn | date:'dd.MM.yyyy HH:mm' }} –<br />
                       {{ item.checkOut | date:'dd.MM.yyyy HH:mm' }}
-                    </td>
-                    <td>
-                      <span class="guest-composition">
-                        {{ item.adults }} дор.@if (item.children > 0) {, {{ item.children }} діт.}
-                      </span>
                     </td>
                     <td>
                       @if (item.reservationId) {
