@@ -1,8 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, of, throwError } from 'rxjs';
-import { HotelResponse } from '../../core/models/hotel/hotel-response.model';
 import { RoomResponse } from '../../core/models/hotel/room-response.model';
 import { ReservationResponse } from '../../core/models/reservation/reservation-response.model';
 import { RoomUnavailabilityResponse } from '../../core/models/hotel/room-unavailability-response.model';
@@ -13,7 +12,8 @@ import { HousekeepingTaskStatus } from '../../core/models/housekeeping/housekeep
 import { HousekeepingTaskType } from '../../core/models/housekeeping/housekeeping-task-type.enum';
 import { HousekeepingPlanResponse } from '../../core/models/housekeeping/housekeeping-plan-response.model';
 import { HousekeepingTaskResponse } from '../../core/models/housekeeping/housekeeping-task-response.model';
-import { HotelService } from '../../core/services/hotel.service';
+import { HotelContextService } from '../../core/services/hotel-context.service';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { RoomUnavailabilityService } from '../../core/services/room-unavailability.service';
@@ -29,14 +29,14 @@ type HousekeepingSection = 'day' | 'repairs';
   styleUrl: './housekeeping.scss'
 })
 export class Housekeeping implements OnInit {
-  private readonly hotelApi = inject(HotelService);
+  private readonly hotelContext = inject(HotelContextService);
   private readonly roomApi = inject(RoomService);
   private readonly reservationApi = inject(ReservationService);
   private readonly repairApi = inject(RoomUnavailabilityService);
   private readonly housekeepingApi = inject(HousekeepingService);
 
-  readonly hotels = signal<HotelResponse[]>([]);
-  readonly hotelId = signal<number | null>(null);
+  readonly hotels = this.hotelContext.hotels;
+  readonly hotelId = this.hotelContext.selectedHotelId;
   readonly date = signal(this.localDate(new Date()));
   readonly rooms = signal<RoomResponse[]>([]);
   readonly reservations = signal<ReservationResponse[]>([]);
@@ -59,6 +59,20 @@ export class Housekeeping implements OnInit {
   repairEndAt = `${this.localDate(this.addDays(new Date(), 1))}T18:00`;
   repairStatus = RoomUnavailabilityStatus.OUT_OF_SERVICE;
   repairReason = '';
+  private lastLoadedHotelId: number | null | undefined;
+  private dayRequestVersion = 0;
+  private repairRequestVersion = 0;
+
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotelId;
+      this.clearHotelData();
+      if (hotelId !== null) this.loadDay();
+    });
+  }
 
   readonly floors = computed(() => [...new Set(this.rooms().map(room => room.floor).filter((floor): floor is number => floor !== null))].sort((a,b)=>a-b));
   readonly filteredRooms = computed(() => this.rooms().filter(room =>
@@ -81,25 +95,11 @@ export class Housekeeping implements OnInit {
 
   ngOnInit(): void {
     this.loading.set(true);
-    this.hotelApi.getAll().subscribe({
-      next: hotels => {
-        this.hotels.set(hotels ?? []);
-        const firstHotel = hotels?.[0];
-        if (firstHotel) {
-          this.hotelId.set(firstHotel.id);
-          this.loadDay();
-        } else {
-          this.loading.set(false);
-        }
-      },
-      error: error => this.fail(error)
-    });
+    this.hotelContext.loadHotels().subscribe({ error: error => this.fail(error) });
   }
 
   selectHotel(id: number | string): void {
-    this.hotelId.set(Number(id));
-    this.repairRoomIds.set([]);
-    this.loadDay();
+    this.hotelContext.selectHotel(Number(id));
   }
 
   changeDate(value: string): void {
@@ -116,7 +116,8 @@ export class Housekeeping implements OnInit {
 
   loadDay(preserveNotice = false): void {
     const hotelId = this.hotelId();
-    if (!hotelId) return;
+    if (hotelId === null) return;
+    const requestVersion = ++this.dayRequestVersion;
     const date = this.date();
     const startAt = `${date}T00:00:00`;
     const endAt = `${this.localDate(this.addDays(new Date(`${date}T12:00:00`), 1))}T00:00:00`;
@@ -130,6 +131,7 @@ export class Housekeeping implements OnInit {
       plan: this.housekeepingApi.getPlan(hotelId, date).pipe(catchError(error => error?.status === 404 ? of(null) : throwError(() => error)))
     }).subscribe({
       next: data => {
+        if (requestVersion !== this.dayRequestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         this.rooms.set(data.rooms ?? []);
         this.reservations.set((data.reservations ?? []).filter(reservation => reservation.room.hotelId === hotelId && reservation.status !== ReservationStatus.CANCELLED && reservation.status !== ReservationStatus.NO_SHOW));
         this.repairs.set(data.repairs ?? []);
@@ -137,7 +139,7 @@ export class Housekeeping implements OnInit {
         if (data.plan) this.attendantCount = data.plan.attendantCount;
         this.loading.set(false);
       },
-      error: error => this.fail(error)
+      error: error => { if (requestVersion === this.dayRequestVersion && this.hotelContext.selectedHotelId() === hotelId) this.fail(error); }
     });
   }
 
@@ -314,15 +316,28 @@ export class Housekeeping implements OnInit {
   private loadRepairs(): void {
     const hotelId = this.hotelId();
     if (!hotelId) return;
+    const requestVersion = ++this.repairRequestVersion;
     this.repairApi.getByHotelAndPeriod(hotelId, `${this.date()}T00:00:00`, `${this.localDate(this.addDays(new Date(`${this.date()}T12:00:00`), 1))}T00:00:00`).subscribe({
-      next: repairs => this.repairs.set(repairs ?? []),
-      error: error => this.fail(error)
+      next: repairs => { if (requestVersion === this.repairRequestVersion && this.hotelContext.selectedHotelId() === hotelId) this.repairs.set(repairs ?? []); },
+      error: error => { if (requestVersion === this.repairRequestVersion && this.hotelContext.selectedHotelId() === hotelId) this.fail(error); }
     });
   }
 
+  private clearHotelData(): void {
+    this.rooms.set([]);
+    this.reservations.set([]);
+    this.repairs.set([]);
+    this.plan.set(null);
+    this.repairRoomIds.set([]);
+    this.error.set('');
+    this.notice.set('');
+    this.loading.set(false);
+    this.dayRequestVersion++;
+    this.repairRequestVersion++;
+  }
+
   private fail(error: unknown): void {
-    const response = error as { error?: { message?: string }; message?: string };
-    this.error.set(response?.error?.message ?? response?.message ?? 'Не вдалося виконати операцію. Перевірте дані та доступ до сервера.');
+    this.error.set(apiErrorMessage(error, 'Не вдалося виконати операцію. Перевірте дані та доступ до сервера.'));
     this.loading.set(false);
     this.saving.set(false);
   }

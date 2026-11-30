@@ -6,8 +6,7 @@ import {
 } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
-import { HotelService } from '../../core/services/hotel.service';
-import { HotelResponse } from '../../core/models/hotel/hotel-response.model';
+import { HotelContextService } from '../../core/services/hotel-context.service';
 
 interface NavItem {
   label: string;
@@ -29,33 +28,22 @@ interface NavItem {
 })
 export class MainLayout implements OnInit {
   private readonly authService = inject(AuthService);
-  private readonly hotelService = inject(HotelService);
-  protected readonly hotels = signal<HotelResponse[]>([]);
-  protected readonly selectedHotelId = signal<number | null>(null);
+  private readonly hotelContext = inject(HotelContextService);
+  protected readonly hotels = this.hotelContext.hotels;
+  protected readonly selectedHotelId = this.hotelContext.selectedHotelId;
   protected readonly hotelMenuOpen = signal(false);
-  private readonly selectedHotelKey = 'selected_hotel_id';
 
   protected get selectedHotelName(): string {
-    return this.hotels().find(hotel => hotel.id === this.selectedHotelId())?.hotelName ?? 'Оберіть готель';
+    return this.hotelContext.selectedHotel()?.hotelName ?? 'Оберіть готель';
   }
 
   ngOnInit(): void {
-    const savedHotelId = Number(localStorage.getItem(this.selectedHotelKey));
-    this.selectedHotelId.set(Number.isInteger(savedHotelId) && savedHotelId > 0 ? savedHotelId : null);
-    this.hotelService.getAll().subscribe({
-      next: hotels => {
-        this.hotels.set(hotels ?? []);
-        const selectedExists = hotels.some(hotel => hotel.id === this.selectedHotelId());
-        if (!selectedExists && hotels.length) this.selectHotel(hotels[0].id);
-      }
-    });
+    this.hotelContext.loadHotels().subscribe({ error: () => undefined });
   }
 
   protected selectHotel(value: string | number): void {
     const id = Number(value);
-    if (!Number.isInteger(id) || id <= 0) return;
-    this.selectedHotelId.set(id);
-    localStorage.setItem(this.selectedHotelKey, String(id));
+    if (!this.hotelContext.selectHotel(id)) return;
     this.hotelMenuOpen.set(false);
   }
 
@@ -127,11 +115,6 @@ export class MainLayout implements OnInit {
       label: 'Pricing',
       icon: 'sell',
       route: '/pricing'
-    },
-    {
-      label: 'Settings',
-      icon: 'settings',
-      route: '/settings'
     }
   ];
 

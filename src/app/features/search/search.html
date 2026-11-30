@@ -52,7 +52,7 @@
   @else if (results().length === 0) { <div class="state-container"><mat-icon>search_off</mat-icon><h2>Бронювань не знайдено</h2><p>Змініть критерії пошуку або очистіть фільтри.</p></div> }
   @else {
     <div class="table-wrapper"><table><thead><tr><th>Підтвердження</th><th>Кімната</th><th>Гість</th><th>Тариф</th><th>Заїзд</th><th>Виїзд</th><th>Статус</th><th>Джерело</th></tr></thead><tbody>
-      @for (r of results(); track r.id) { <tr (click)="openReservation(r.id)"><td class="confirmation">{{ r.confirmationNumber }}</td><td>{{ r.room?.roomNumber || '—' }}</td><td>{{ guestName(r) }}</td><td>{{ r.rate?.name || '—' }}</td><td>{{ r.checkIn | date:'dd.MM.yyyy HH:mm' }}</td><td>{{ r.checkOut | date:'dd.MM.yyyy HH:mm' }}</td><td><span class="status">{{ r.status }}</span></td><td>{{ r.bookingSource || '—' }}</td></tr> }
+      @for (r of results(); track r.id) { <tr (click)="openReservation(r.id)"><td class="confirmation">{{ r.confirmationNumber }}</td><td>{{ r.room.roomNumber || '—' }}</td><td>{{ guestName(r) }}</td><td>{{ r.rate.name || '—' }}</td><td>{{ r.checkIn | date:'dd.MM.yyyy HH:mm' }}</td><td>{{ r.checkOut | date:'dd.MM.yyyy HH:mm' }}</td><td><span class="status">{{ r.status }}</span></td><td>{{ r.bookingSource || '—' }}</td></tr> }
     </tbody></table></div>
   }
 </section>

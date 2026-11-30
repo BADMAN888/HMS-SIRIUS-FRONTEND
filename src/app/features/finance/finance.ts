@@ -1,28 +1,29 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { HotelResponse } from '../../core/models/hotel/hotel-response.model';
 import { CashLegalEntityTotals, CashOperation, CashRegister, CashRegisterReport, CashShift } from '../../core/models/billing/cash-register.model';
 import { CashRegisterService } from '../../core/services/cash-register.service';
-import { HotelService } from '../../core/services/hotel.service';
+import { HotelContextService } from '../../core/services/hotel-context.service';
 import { LegalEntityService } from '../../core/services/legal-entity.service';
 import { LegalEntityResponse } from '../../core/models/legal-entity-response.model';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 
 @Component({
   selector: 'app-finance', standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, RouterLink],
+  imports: [A11yModule, FormsModule, CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './finance.html', styleUrl: './finance.scss'
 })
 export class Finance implements OnInit {
-  private readonly hotelsApi = inject(HotelService);
+  private readonly hotelContext = inject(HotelContextService);
   private readonly legalApi = inject(LegalEntityService);
   private readonly cashApi = inject(CashRegisterService);
-  readonly hotels = signal<HotelResponse[]>([]);
+  readonly hotels = this.hotelContext.hotels;
   readonly legalEntities = signal<LegalEntityResponse[]>([]);
   readonly registers = signal<CashRegister[]>([]);
-  readonly selectedHotelId = signal<number | null>(null);
+  readonly selectedHotelId = this.hotelContext.selectedHotelId;
   readonly selectedRegisterId = signal<number | null>(null);
   readonly shift = signal<CashShift | null>(null);
   readonly operations = signal<CashOperation[]>([]);
@@ -45,6 +46,18 @@ export class Finance implements OnInit {
   selectedType = '';
   selectedMethod = '';
   sortAscending = false;
+  private lastLoadedHotelId: number | null | undefined;
+
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotelId;
+      this.clearHotelData();
+      if (hotelId !== null) this.loadHotel(hotelId);
+    });
+  }
 
   get filteredOperations(): CashOperation[] {
     const query=this.searchText.trim().toLocaleLowerCase('uk');
@@ -53,9 +66,9 @@ export class Finance implements OnInit {
   toggleSort(): void { this.sortAscending=!this.sortAscending; }
 
   ngOnInit(): void {
-    this.hotelsApi.getAll().subscribe({ next: hotels => { this.hotels.set(hotels); const id = hotels[0]?.id ?? null; this.selectedHotelId.set(id); if (id) this.loadHotel(id); }, error: e => this.fail(e) });
+    this.hotelContext.loadHotels().subscribe({ error: e => this.fail(e) });
   }
-  selectHotel(value: string): void { const id = Number(value) || null; this.selectedHotelId.set(id); this.selectedRegisterId.set(null); this.shift.set(null); this.operations.set([]); if (id) this.loadHotel(id); }
+  selectHotel(value: string): void { const id = Number(value) || null; if (this.hotelContext.selectHotel(id)) this.reportMode = false; }
   selectRegister(value: string): void { const id = Number(value) || null; this.selectedRegisterId.set(id); this.shift.set(null); this.operations.set([]); if (id) this.refreshShift(); }
   createRegister(legalEntityId: number): void {
     const legal = this.legalEntities().find(item => item.id === legalEntityId); const hotelId = this.selectedHotelId();
@@ -72,15 +85,16 @@ export class Finance implements OnInit {
   }
   closeShift(): void { const id=this.selectedRegisterId(), shift=this.shift(); if(!id||!shift||!this.isValidNonNegativeAmount(this.closeActual))return; this.run(this.cashApi.closeShift(id,shift.id,Number(this.closeActual)), response => { this.notice.set(`Z-звіт сформовано. Різниця: ${this.money(response.shift.difference ?? 0)}.`); this.closeModal.set(false); this.shift.set(response.shift); this.cashApi.operations(id,shift.id).subscribe({next:ops=>this.operations.set(ops),error:e=>this.fail(e)}); }); }
   showXReport(): void { const id=this.selectedRegisterId(), shift=this.shift(); if(!id||!shift||shift.status!=='OPEN')return; this.run(this.cashApi.xReport(id,shift.id), result => { this.xReportData.set(result); this.notice.set('X-звіт сформовано. Зміну не закрито.'); }); }
-  loadReport(): void { const hotel=this.selectedHotelId(); if(!hotel)return; const from=`${this.fromDate}T00:00:00`; const end=new Date(`${this.toDate}T00:00:00`);end.setDate(end.getDate()+1);const to=`${this.dateInput(end)}T00:00:00`; this.run(this.cashApi.report(hotel,from,to), data=>{this.operations.set(data.operations);this.totals.set(data.totalsByLegalEntity);this.reportMode=true;}); }
+  loadReport(): void { const hotel=this.selectedHotelId(); if(!hotel)return; const from=`${this.fromDate}T00:00:00`; const end=new Date(`${this.toDate}T00:00:00`);end.setDate(end.getDate()+1);const to=`${this.dateInput(end)}T00:00:00`; this.run(this.cashApi.report(hotel,from,to), data=>{if(this.selectedHotelId()!==hotel)return;this.operations.set(data.operations);this.totals.set(data.totalsByLegalEntity);this.reportMode=true;}); }
   showCurrentOperations(): void { this.reportMode=false; this.totals.set([]); this.refreshShift(); }
   private loadHotel(id:number):void {
-    this.legalApi.getByHotelId(id).subscribe({next: list=>this.legalEntities.set(list.filter(item=>item.active)),error:e=>this.fail(e)});
-    this.cashApi.list(id).subscribe({next:list=>{this.registers.set(list); if(!this.selectedRegisterId()&&list.length)this.selectedRegisterId.set(list[0].id); if(this.selectedRegisterId())this.refreshShift();},error:e=>this.fail(e)});
+    this.legalApi.getByHotelId(id).subscribe({next: list=>{if(this.hotelContext.selectedHotelId()===id)this.legalEntities.set(list.filter(item=>item.active));},error:e=>{if(this.hotelContext.selectedHotelId()===id)this.fail(e);}});
+    this.cashApi.list(id).subscribe({next:list=>{if(this.hotelContext.selectedHotelId()!==id)return;this.registers.set(list); if(!this.selectedRegisterId()&&list.length)this.selectedRegisterId.set(list[0].id); if(this.selectedRegisterId())this.refreshShift();},error:e=>{if(this.hotelContext.selectedHotelId()===id)this.fail(e);}});
   }
-  private refreshShift():void { const id=this.selectedRegisterId(); if(!id)return; this.cashApi.currentShift(id).subscribe({next:shift=>{this.shift.set(shift); if(shift)this.cashApi.operations(id,shift.id).subscribe({next:ops=>this.operations.set(ops),error:e=>this.fail(e)}); else this.operations.set([]);},error:e=>this.fail(e)}); }
+  private clearHotelData():void { this.legalEntities.set([]);this.registers.set([]);this.selectedRegisterId.set(null);this.shift.set(null);this.operations.set([]);this.totals.set([]);this.xReportData.set(null);this.reportMode=false;this.error.set('');this.notice.set(''); }
+  private refreshShift():void { const id=this.selectedRegisterId(),hotel=this.selectedHotelId(); if(!id||!hotel)return; this.cashApi.currentShift(id).subscribe({next:shift=>{if(this.selectedHotelId()!==hotel||this.selectedRegisterId()!==id)return;this.shift.set(shift); if(shift)this.cashApi.operations(id,shift.id).subscribe({next:ops=>{if(this.selectedHotelId()===hotel&&this.selectedRegisterId()===id)this.operations.set(ops);},error:e=>{if(this.selectedHotelId()===hotel)this.fail(e);}}); else this.operations.set([]);},error:e=>{if(this.selectedHotelId()===hotel)this.fail(e);}}); }
   private run<T>(request:Observable<T>, done:(value:T)=>void):void { this.busy.set(true);this.error.set('');request.subscribe({next:value=>{this.busy.set(false);done(value);},error:e=>{this.busy.set(false);this.fail(e);}}); }
-  private fail(error:unknown):void { const candidate=error as {error?:{message?:string};message?:string};this.error.set(candidate?.error?.message??candidate?.message??'Не вдалося виконати запит до касового журналу.'); }
+  private fail(error:unknown):void { this.error.set(apiErrorMessage(error, 'Не вдалося виконати запит до касового журналу.')); }
   money(value:number):string{return new Intl.NumberFormat('uk-UA',{style:'currency',currency:'UAH'}).format(value??0);}
   isValidPositiveAmount(value:number):boolean{return Number.isFinite(Number(value))&&Number(value)>0;}
   isValidNonNegativeAmount(value:number):boolean{return Number.isFinite(Number(value))&&Number(value)>=0;}

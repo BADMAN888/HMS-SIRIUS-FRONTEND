@@ -21,66 +21,14 @@
             </select>
           </label>
         }
-        <div class="calculator-field full-field period-field">
-          <span>Період проживання</span>
-          <button class="period-trigger" type="button" (click)="togglePeriodPicker()" [attr.aria-expanded]="periodPickerOpen()">
-            <span class="period-icon" aria-hidden="true">▦</span><strong>{{ periodLabel() }}</strong><span class="period-chevron">{{ periodPickerOpen() ? '⌃' : '⌄' }}</span>
-          </button>
-          @if (periodPickerOpen()) {
-            <div class="period-picker">
-              <div class="period-time-controls">
-                <div class="period-time-field">
-                  <span>Час заїзду</span>
-                  <button class="period-time-input" type="button" [class.open]="activeTimePicker() === 'checkIn'" (click)="toggleTimePicker('checkIn')" [attr.aria-expanded]="activeTimePicker() === 'checkIn'"><span class="period-clock" aria-hidden="true"></span><strong>{{ checkInTime() }}</strong></button>
-                  @if (activeTimePicker() === 'checkIn') {
-                    <div class="period-time-picker" role="dialog" aria-label="Час заїзду">
-                      <div class="period-time-picker-title">Заїзд <strong>{{ checkInTime() }}</strong></div>
-                      <div class="period-time-headings"><span>ГОД</span><span>ХВ</span></div>
-                      <div class="period-time-wheels">
-                        <div class="period-time-wheel" aria-label="Година заїзду">
-                          @for (hour of timeHours; track hour) { <button type="button" [id]="'calc-time-checkIn-hour-' + hour" [class.selected]="checkInTime().slice(0, 2) === hour" (click)="selectTimePart('checkIn', 'hour', hour)">{{ hour }}</button> }
-                        </div>
-                        <div class="period-time-wheel" aria-label="Хвилина заїзду">
-                          @for (minute of timeMinutes; track minute) { <button type="button" [id]="'calc-time-checkIn-minute-' + minute" [class.selected]="checkInTime().slice(3, 5) === minute" (click)="selectTimePart('checkIn', 'minute', minute)">{{ minute }}</button> }
-                        </div>
-                      </div>
-                    </div>
-                  }
-                </div>
-                <div class="period-time-field">
-                  <span>Час виїзду</span>
-                  <button class="period-time-input" type="button" [class.open]="activeTimePicker() === 'checkOut'" (click)="toggleTimePicker('checkOut')" [attr.aria-expanded]="activeTimePicker() === 'checkOut'"><span class="period-clock" aria-hidden="true"></span><strong>{{ checkOutTime() }}</strong></button>
-                  @if (activeTimePicker() === 'checkOut') {
-                    <div class="period-time-picker period-time-picker-right" role="dialog" aria-label="Час виїзду">
-                      <div class="period-time-picker-title">Виїзд <strong>{{ checkOutTime() }}</strong></div>
-                      <div class="period-time-headings"><span>ГОД</span><span>ХВ</span></div>
-                      <div class="period-time-wheels">
-                        <div class="period-time-wheel" aria-label="Година виїзду">
-                          @for (hour of timeHours; track hour) { <button type="button" [id]="'calc-time-checkOut-hour-' + hour" [class.selected]="checkOutTime().slice(0, 2) === hour" (click)="selectTimePart('checkOut', 'hour', hour)">{{ hour }}</button> }
-                        </div>
-                        <div class="period-time-wheel" aria-label="Хвилина виїзду">
-                          @for (minute of timeMinutes; track minute) { <button type="button" [id]="'calc-time-checkOut-minute-' + minute" [class.selected]="checkOutTime().slice(3, 5) === minute" (click)="selectTimePart('checkOut', 'minute', minute)">{{ minute }}</button> }
-                        </div>
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-              <div class="calculator-calendar-header">
-                <button type="button" aria-label="Попередній місяць" (click)="shiftCalendarMonth(-1)">‹</button>
-                <strong>{{ calendarMonth() | date:'LLLL yyyy':'':'uk' }}</strong>
-                <button type="button" aria-label="Наступний місяць" (click)="shiftCalendarMonth(1)">›</button>
-              </div>
-              <div class="calculator-calendar-grid">
-                @for (weekday of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track weekday) { <span>{{ weekday }}</span> }
-                @for (day of calendarDays(); track day.iso) {
-                  <button type="button" [class.other-month]="!day.currentMonth" [class.selected]="isDateSelected(day.iso)" [class.in-range]="isDateInRange(day.iso)" (click)="selectDate(day.iso)">{{ day.date | date:'d' }}</button>
-                }
-              </div>
-              <p class="period-picker-hint">Оберіть дату заїзду, потім дату виїзду. Час можна змінити окремо.</p>
-            </div>
-          }
-        </div>
+        <app-stay-period-picker
+          label="Період проживання"
+          [initiallyOpen]="true"
+          [checkIn]="checkInDateTime()"
+          [checkOut]="checkOutDateTime()"
+          (checkInChange)="updateCheckIn($event)"
+          (checkOutChange)="updateCheckOut($event)"
+        />
         <div class="calculator-field guest-field">
           <span>Кількість гостей</span>
           <div class="guest-counter" role="group" aria-label="Кількість гостей">

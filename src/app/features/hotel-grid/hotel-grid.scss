@@ -33,26 +33,6 @@
   font-size: 13px;
 }
 
-.room-cleanliness-legend { display:flex; gap:14px; margin-top:10px; color:#90a6bf; font-size:11px; }
-.room-cleanliness-legend span { display:inline-flex; align-items:center; gap:6px; }
-.room-cleanliness-legend i { width:8px; height:8px; border-radius:50%; }
-.clean-indicator { background:#39bd84; box-shadow:0 0 0 3px rgba(57,189,132,.12); }
-.dirty-indicator { background:#e35a6a; box-shadow:0 0 0 3px rgba(227,90,106,.12); }
-
-.grid-period {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 10px 16px;
-  border: 1px solid #1b304b;
-  border-radius: 8px;
-  background: #0c1d32;
-  color: #b9c8d9;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
 .period-controls {
   display: flex;
   align-items: flex-end;
@@ -86,8 +66,7 @@
 }
 
 .period-controls button:focus-visible,
-.period-controls input:focus-visible,
-.new-booking-button:focus-visible {
+.period-controls input:focus-visible {
   outline: 2px solid #4ba3e8;
   outline-offset: 2px;
 }
@@ -141,60 +120,6 @@
   color: #e3f4ff;
 }
 
-.date-input {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.date-input label {
-  color: #8295ad;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.date-input input {
-  width: 145px;
-  padding: 0 8px;
-  color-scheme: dark;
-  font-family: inherit;
-  font-size: 12px;
-}
-
-.calendar-control { position: relative; }
-.period-controls .calendar-trigger { min-width: 160px; font-size: 12px; }
-.grid-calendar { position: absolute; top: calc(100% + 8px); left: 0; z-index: 50; width: 280px; padding: 12px; border: 1px solid #1b304b; border-radius: 9px; background: #0c1d32; box-shadow: 0 12px 28px rgba(0,0,0,.4); }
-.grid-calendar-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-.grid-calendar-header strong { color:#dce8f6; font-size:13px; text-transform:capitalize; }
-.period-controls .grid-calendar-header button { min-width:30px; width:30px; height:30px; padding:0; }
-.grid-calendar-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
-.grid-calendar-days span { padding:5px 0; color:#8295ad; font-size:10px; text-align:center; }
-.period-controls .grid-calendar-days button { min-width:0; height:32px; padding:0; border:0; background:transparent; font-size:12px; }
-.period-controls .grid-calendar-days button:hover { background:#12395c; }
-.period-controls .grid-calendar-days button.selected { background:#176b9f; color:white; font-weight:700; }
-.period-controls .grid-calendar-days button.other-month { color:#536a82; }
-
-.new-booking-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  padding: 0 12px;
-  box-sizing: border-box;
-  border: 1px solid #2684c4;
-  border-radius: 7px;
-  background: #176b9f;
-  color: #f2f8ff;
-  text-decoration: none;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background 0.15s ease;
-}
-
-.new-booking-button:hover {
-  background: #2082bd;
-}
 
 .grid-wrapper {
   width: 100%;
@@ -359,19 +284,12 @@
 }
 
 .room-heading { position:relative; display:flex; align-items:center; justify-content:center; width:100%; }
-.room-number.room-status-badge { border:0; cursor:context-menu; text-align:center; font-size:18px; }
+.room-number.room-status-badge { border:0; cursor:pointer; text-align:center; font-size:18px; font-family:inherit; }
+.room-number.room-status-badge:focus-visible { outline:2px solid #9dc8ff; outline-offset:2px; }
 .room-status-menu { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); z-index:100; display:flex; min-width:150px; flex-direction:column; padding:5px; border:1px solid #29415e; border-radius:8px; background:#0c1d32; box-shadow:0 8px 20px rgba(0,0,0,.4); }
 .room-status-menu button { padding:8px 10px; border:0; border-radius:5px; background:transparent; color:#dce8f6; font:inherit; font-size:12px; text-align:left; cursor:pointer; }
 .room-status-menu button:hover, .room-status-menu button.current { background:#17304c; }
 .room-status-menu button:disabled { opacity:.55; cursor:wait; }
-
-.room-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: #71879f;
-  font-size: 10px;
-}
 
 .room-days {
   position: relative;
@@ -426,6 +344,7 @@
 }
 
 .reservation:active { cursor: grabbing; }
+.reservation:focus-visible { outline: 2px solid #fff; outline-offset: 2px; z-index: 11; }
 
 .reservation:hover {
   z-index: 10;
@@ -489,17 +408,6 @@
   overflow: hidden;
 }
 
-.reservation-guest-name,
-.reservation-name {
-  font-size: 11px;
-  font-weight: 600;
-  color: #ffffff;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .reservation-phone {
   overflow: hidden;
   color: #c5d9eb;
@@ -508,28 +416,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0.85;
-}
-
-.reservation-dates {
-  overflow: hidden;
-  color: #c5d9eb;
-  font-size: 8px;
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.75;
-}
-
-.reservation-status {
-  margin-top: auto;
-  overflow: hidden;
-  color: #d8e8f5;
-  font-size: 8px;
-  font-weight: 600;
-  line-height: 1;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .state-message {
@@ -568,7 +454,6 @@
     width: 100%;
   }
 
-  .new-booking-button { align-self: flex-end; }
 }
 
 @media (max-width: 700px) {
@@ -580,32 +465,13 @@
     font-size: 21px;
   }
 
-  .grid-period {
-    width: 100%;
-    box-sizing: border-box;
-    justify-content: center;
-  }
-
   .period-controls {
     align-items: stretch;
     gap: 8px;
-  }
-
-  .date-input {
-    flex: 1 1 130px;
-    min-width: 0;
-  }
-
-  .date-input input {
-    width: 100%;
-    min-width: 0;
   }
 
   .period-controls > button {
     align-self: flex-end;
   }
 
-  .new-booking-button {
-    align-self: flex-start;
-  }
 }

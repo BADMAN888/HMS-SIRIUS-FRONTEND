@@ -1,12 +1,12 @@
 <main class="finance-page">
   <header class="page-heading"><div><span class="eyebrow">ФІНАНСИ</span><h1>Касовий журнал</h1><p>Зміни, рух коштів та операції за юридичними особами</p></div></header>
-  @if (error()) { <div class="alert error">{{ error() }}</div> }
-  @if (notice()) { <div class="alert success">{{ notice() }}</div> }
+  @if (error()) { <div class="alert error" role="alert" aria-live="assertive">{{ error() }}</div> }
+  @if (notice()) { <div class="alert success" role="status" aria-live="polite">{{ notice() }}</div> }
   <section class="panel selection-panel">
     <label>Готель<select [ngModel]="selectedHotelId()" (ngModelChange)="selectHotel($event)"><option [ngValue]="null">Оберіть готель</option>@for (hotel of hotels(); track hotel.id) {<option [ngValue]="hotel.id">{{ hotel.hotelName }}</option>}</select></label>
     @if (selectedHotelId()) {
       <label>Каса<select [ngModel]="selectedRegisterId()" (ngModelChange)="selectRegister($event)"><option [ngValue]="null">Оберіть касу</option>@for (register of registers(); track register.id) {<option [ngValue]="register.id">{{ register.name }} · {{ register.legalEntityShortName }}</option>}</select></label>
-      <div class="register-actions">@for (legal of legalEntities(); track legal.id) {@if (!registers().some(register => register.legalEntityId === legal.id)) {<button class="button secondary" (click)="createRegister(legal.id)">Створити касу · {{ legal.shortName }}</button>}}</div>
+      <div class="register-actions">@for (legal of legalEntities(); track legal.id) {@if (!registers().some(register => register.legalEntityId === legal.id)) {<button type="button" class="button secondary" [disabled]="busy()" (click)="createRegister(legal.id)">Створити касу · {{ legal.shortName }}</button>}}</div>
     }
   </section>
   @if (selectedRegisterId()) {
@@ -48,11 +48,11 @@
 </main>
 @if (serviceModal(); as modal) {
   <div class="modal-backdrop" (click)="serviceModal.set(null)">
-    <section class="service-modal" role="dialog" aria-modal="true" [attr.aria-label]="modal === 'IN' ? 'Службове внесення' : 'Службова видача'" (click)="$event.stopPropagation()">
-      <button class="modal-close" aria-label="Закрити" (click)="serviceModal.set(null)">×</button>
+    <section class="service-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" [attr.aria-label]="modal === 'IN' ? 'Службове внесення' : 'Службова видача'" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" aria-label="Закрити" (click)="serviceModal.set(null)">×</button>
       <span class="eyebrow">КАСОВА ЗМІНА #{{shift()?.id}}</span><h2>{{modal === 'IN' ? 'Службове внесення' : 'Службова видача'}}</h2>
       <p>Юридична особа: {{registers().find(item => item.id === selectedRegisterId())?.legalEntityShortName}}</p>
-      <label>Сума<input type="number" min="0.01" step="0.01" [(ngModel)]="serviceAmount" placeholder="0,00"></label>
+      <label>Сума<input cdkFocusInitial type="number" min="0.01" step="0.01" [(ngModel)]="serviceAmount" placeholder="0,00"></label>
       <label>Призначення операції · необов’язково<textarea maxlength="500" [(ngModel)]="serviceDescription" placeholder="Можна додати коментар"></textarea></label>
       @if (modal === 'OUT') {<small>Доступно готівкою: {{shift()?.currentCash | currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</small>}
       <div class="modal-actions"><button class="button secondary" (click)="serviceModal.set(null)">Скасувати</button><button class="button primary" [disabled]="busy() || !isValidPositiveAmount(serviceAmount)" (click)="addService(modal === 'IN')">Підтвердити</button></div>
@@ -61,11 +61,11 @@
 }
 @if (closeModal()) {
   <div class="modal-backdrop" (click)="closeModal.set(false)">
-    <section class="service-modal" role="dialog" aria-modal="true" aria-label="Закриття касової зміни" (click)="$event.stopPropagation()">
-      <button class="modal-close" aria-label="Закрити" (click)="closeModal.set(false)">×</button>
+    <section class="service-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="Закриття касової зміни" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" aria-label="Закрити" (click)="closeModal.set(false)">×</button>
       <span class="eyebrow">ФІНАЛЬНИЙ ЗВІТ</span><h2>Z-звіт і закриття зміни</h2>
       <p>Очікуваний залишок готівки: <strong>{{shift()?.currentCash | currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</strong></p>
-      <label>Фактична готівка після перерахунку<input type="number" min="0" step="0.01" [(ngModel)]="closeActual"></label>
+      <label>Фактична готівка після перерахунку<input cdkFocusInitial type="number" min="0" step="0.01" [(ngModel)]="closeActual"></label>
       <small>Після підтвердження зміна закриється, а звіт зафіксує фактичний залишок і різницю.</small>
       <div class="modal-actions"><button class="button secondary" (click)="closeModal.set(false)">Назад</button><button class="button primary" [disabled]="busy() || !isValidNonNegativeAmount(closeActual)" (click)="closeShift()">Підтвердити закриття</button></div>
     </section>
@@ -73,8 +73,8 @@
 }
 @if (xReportData(); as report) {
   <div class="modal-backdrop report-backdrop" (click)="xReportData.set(null)">
-    <section class="service-modal x-report-modal" role="dialog" aria-modal="true" aria-label="X-звіт касової зміни" (click)="$event.stopPropagation()">
-      <button class="modal-close" aria-label="Закрити звіт" (click)="xReportData.set(null)">×</button>
+    <section class="service-modal x-report-modal" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="X-звіт касової зміни" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" aria-label="Закрити звіт" (click)="xReportData.set(null)">×</button>
       <span class="eyebrow">ПРОМІЖНИЙ ЗВІТ · ЗМІНА #{{report.shift.id}}</span><h2>X-звіт</h2>
       <p>{{report.cashRegister.hotelName}} · {{report.cashRegister.legalEntityShortName}} · ЄДРПОУ {{report.cashRegister.edrpou}}</p>
       <p>Каса: {{report.cashRegister.name}} · Касир: {{report.shift.openedByEmail}} · Відкрито {{report.shift.openedAt | date:'dd.MM.yyyy HH:mm'}}</p>

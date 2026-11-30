@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
+import { HotelContextService } from '../../core/services/hotel-context.service';
 import { HotelService } from '../../core/services/hotel.service';
 import { RoomService } from '../../core/services/room.service';
 import { RoomCategoryService } from '../../core/services/room-category.service';
@@ -12,6 +13,7 @@ import { HotelResponse } from '../../core/models/hotel/hotel-response.model';
 import { RoomResponse } from '../../core/models/hotel/room-response.model';
 import { RoomCategoryResponse } from '../../core/models/hotel/room-category-response.model';
 import { LegalEntityResponse } from '../../core/models/legal-entity-response.model';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 import { RoomRequest } from '../../core/models/hotel/room-request.model';
 import { RoomCategoryRequest } from '../../core/models/hotel/room-category-request.model';
 import { RoomUnavailabilityRequest } from '../../core/models/hotel/room-unavailability-request.model';
@@ -23,10 +25,10 @@ import { RoomUnavailabilityStatus } from '../../core/models/enums/room-unavailab
 
 @Component({ selector: 'app-hotel-admin', standalone: true, imports: [FormsModule, DatePipe], templateUrl: './hotel-admin.html', styleUrl: './hotel-admin.scss' })
 export class HotelAdmin implements OnInit {
-  private readonly hotelsApi = inject(HotelService); private readonly roomsApi = inject(RoomService);
+  private readonly hotelContext = inject(HotelContextService); private readonly hotelsApi = inject(HotelService); private readonly roomsApi = inject(RoomService);
   private readonly categoriesApi = inject(RoomCategoryService); private readonly unavailabilityApi = inject(RoomUnavailabilityService);
   private readonly legalApi = inject(LegalEntityService);
-  readonly hotels = signal<HotelResponse[]>([]); readonly hotel = signal<HotelResponse | null>(null);
+  readonly hotels = this.hotelContext.hotels; readonly hotel = this.hotelContext.selectedHotel;
   readonly categories = signal<RoomCategoryResponse[]>([]); readonly rooms = signal<RoomResponse[]>([]);
   readonly legalEntities = signal<LegalEntityResponse[]>([]); readonly unavailable = signal<RoomUnavailabilityResponse[]>([]);
   readonly section = signal<'information'|'rooms'>('information'); readonly busy = signal(false); readonly error = signal(''); readonly notice = signal('');
@@ -36,22 +38,31 @@ export class HotelAdmin implements OnInit {
   editingCategory: number | null = null; editingRoom: number | null = null; selectedRoomId: number | null = null;
   unavailabilityForm: RoomUnavailabilityRequest = { roomId: 0, status: RoomUnavailabilityStatus.OUT_OF_SERVICE, startAt: '', endAt: '', reason: '' };
   legalIds = new Set<number>();
-  ngOnInit(): void { this.loadHotels(); }
+  private lastLoadedHotelId: number | null | undefined;
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotel = this.hotelContext.selectedHotel();
+      if (hotel?.id === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotel?.id ?? null;
+      this.clearHotelData();
+      if (hotel) this.applyHotel(hotel);
+    });
+  }
+  ngOnInit(): void { this.busy.set(true); this.hotelContext.loadHotels().subscribe({ next: hotels => { if (!hotels.length) this.busy.set(false); }, error: e => this.fail(e) }); }
   private emptyHotel(): HotelRequest { return { hotelName: '', description: '', address: '', email: '', phone: '', checkInTime: '', earlyCheckInTime: '', checkOutTime: '', lateCheckOutTime: '' }; }
   private emptyCategory(): RoomCategoryRequest { return { name: '', description: '', countOfBeds: 1, hotelId: this.hotel()?.id ?? 0 }; }
   private emptyRoom(): RoomRequest { return { roomNumber: '', floor: 1, status: RoomStatus.AVAILABLE, roomView: RoomView.CITY, hotelId: this.hotel()?.id ?? 0, categoryId: 0 }; }
-  loadHotels(): void {
-    this.busy.set(true); this.error.set('');
-    this.hotelsApi.getAll().subscribe({ next: list => { this.hotels.set(list ?? []); const current = list?.[0]; if (current) this.selectHotel(current); else { this.hotel.set(null); this.busy.set(false); } }, error: e => this.fail(e) });
-  }
-  selectHotel(hotel: HotelResponse): void {
-    this.hotel.set(hotel); this.hotelForm = { hotelName: hotel.hotelName, description: hotel.description ?? '', phone: hotel.phone ?? '', email: hotel.email ?? '', address: hotel.address ?? '', checkInTime: hotel.checkInTime ?? '', earlyCheckInTime: hotel.earlyCheckInTime ?? '', checkOutTime: hotel.checkOutTime ?? '', lateCheckOutTime: hotel.lateCheckOutTime ?? '' };
+  selectHotel(hotel: HotelResponse): void { this.hotelContext.selectHotel(hotel.id); }
+  private applyHotel(hotel: HotelResponse): void {
+    this.hotelForm = { hotelName: hotel.hotelName, description: hotel.description ?? '', phone: hotel.phone ?? '', email: hotel.email ?? '', address: hotel.address ?? '', checkInTime: hotel.checkInTime ?? '', earlyCheckInTime: hotel.earlyCheckInTime ?? '', checkOutTime: hotel.checkOutTime ?? '', lateCheckOutTime: hotel.lateCheckOutTime ?? '' };
     this.legalIds = new Set((hotel.legalEntities ?? []).map(item => item.id)); this.categoryForm = { ...this.emptyCategory(), hotelId: hotel.id }; this.roomForm = { ...this.emptyRoom(), hotelId: hotel.id };
-    this.busy.set(true); forkJoin({ cats: this.categoriesApi.getAllByHotelId(hotel.id), rooms: this.roomsApi.getAllByHotelId(hotel.id), legal: this.legalApi.getAll() }).subscribe({ next: x => { this.categories.set(x.cats ?? []); this.rooms.set(x.rooms ?? []); this.legalEntities.set((x.legal ?? []).filter(item => item.active)); this.busy.set(false); }, error: e => this.fail(e) });
+    this.busy.set(true); forkJoin({ cats: this.categoriesApi.getAllByHotelId(hotel.id), rooms: this.roomsApi.getAllByHotelId(hotel.id), legal: this.legalApi.getAll() }).subscribe({ next: x => { if (this.hotelContext.selectedHotelId() !== hotel.id) return; this.categories.set(x.cats ?? []); this.rooms.set(x.rooms ?? []); this.legalEntities.set((x.legal ?? []).filter(item => item.active)); this.busy.set(false); }, error: e => { if (this.hotelContext.selectedHotelId() === hotel.id) this.fail(e); } });
   }
-  saveHotel(): void { const h = this.hotel(); if (!h) return; this.run(this.hotelsApi.updateHotel(h.id, this.hotelForm), updated => { this.hotel.set(updated); this.notice.set('Інформацію про готель збережено.'); }); }
+  private clearHotelData(): void { this.categories.set([]); this.rooms.set([]); this.legalEntities.set([]); this.unavailable.set([]); this.selectedRoomId = null; this.legalIds.clear(); this.error.set(''); this.notice.set(''); this.busy.set(false); }
+  saveHotel(): void { const h = this.hotel(); if (!h) return; this.run(this.hotelsApi.updateHotel(h.id, this.hotelForm), updated => { this.hotelContext.updateHotel(updated); this.notice.set('Інформацію про готель збережено.'); }); }
   toggleLegal(id: number, checked: boolean): void { checked ? this.legalIds.add(id) : this.legalIds.delete(id); }
-  saveLegalEntities(): void { const h=this.hotel(); if (!h) return; this.run(this.hotelsApi.setLegalEntities(h.id, [...this.legalIds]), updated => { this.hotel.set(updated); this.notice.set('Юридичні особи оновлено.'); }); }
+  saveLegalEntities(): void { const h=this.hotel(); if (!h) return; this.run(this.hotelsApi.setLegalEntities(h.id, [...this.legalIds]), updated => { this.hotelContext.updateHotel(updated); this.notice.set('Юридичні особи оновлено.'); }); }
   saveCategory(): void { const h=this.hotel(); if (!h || !this.categoryForm.name.trim() || this.categoryForm.countOfBeds < 1) return; const req={...this.categoryForm, hotelId:h.id}; const op=this.editingCategory ? this.categoriesApi.update(this.editingCategory,req) : this.categoriesApi.create(req); this.run(op,()=>{ this.categoryForm=this.emptyCategory(); this.editingCategory=null; this.loadHotelData(h.id); this.notice.set('Категорію збережено.'); }); }
   editCategory(c: RoomCategoryResponse): void { this.editingCategory=c.id; this.categoryForm={name:c.name,description:c.description,countOfBeds:c.countOfBeds,hotelId:c.hotelId}; }
   cancelCategory(): void { this.editingCategory=null; this.categoryForm=this.emptyCategory(); }
@@ -70,5 +81,5 @@ export class HotelAdmin implements OnInit {
   private loadHotelData(id:number):void { forkJoin({cats:this.categoriesApi.getAllByHotelId(id),rooms:this.roomsApi.getAllByHotelId(id)}).subscribe({next:x=>{this.categories.set(x.cats??[]);this.rooms.set(x.rooms??[]);},error:e=>this.fail(e)}); }
   categoryName(id:number|null):string { return this.categories().find(c=>c.id===id)?.name ?? '—'; }
   private run<T>(source: import('rxjs').Observable<T>, success:(value:T)=>void):void { this.busy.set(true);this.error.set('');this.notice.set('');source.subscribe({next:value=>{this.busy.set(false);success(value);},error:e=>this.fail(e)}); }
-  private fail(e:unknown):void { this.busy.set(false);const x=e as {error?:{message?:string}};this.error.set(x?.error?.message ?? 'Операція не вдалася. Перевірте дані та доступ до API.'); }
+  private fail(e:unknown):void { this.busy.set(false);this.error.set(apiErrorMessage(e, 'Операція не вдалася. Перевірте дані та доступ до API.')); }
 }

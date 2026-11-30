@@ -1,6 +1,7 @@
 ﻿import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
@@ -32,16 +33,18 @@ import { BalanceAccountService } from '../../../../core/services/balance-account
 import { ReservationService } from '../../../../core/services/reservation.service';
 import {FacilityService} from '../../../../core/services/facility.service';
 import { FolioDetails } from '../../../../shared/folio-details/folio-details';
+import { AccrualBillingPanels } from './accrual-billing-panels';
 import { catchError, concatMap, forkJoin, from, of, tap, toArray } from 'rxjs';
 
 @Component({
   selector: 'app-accrual-tab',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, FolioDetails],
+  imports: [FormsModule, CurrencyPipe, DatePipe, FolioDetails, AccrualBillingPanels],
   templateUrl: './accrual-tab.html',
   styleUrl: './accrual-tab.scss'
 })
 export class AccrualTab implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly reservationService = inject(ReservationService);
   private readonly facilityService = inject(FacilityService);
@@ -223,9 +226,12 @@ export class AccrualTab implements OnInit {
   );
 
   quantity = 1;
+  private routeRequestVersion = 0;
+  private guestAccountsRequestVersion = 0;
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe(params => {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const requestVersion = ++this.routeRequestVersion;
       const id = Number(params.get('id'));
 
       if (!Number.isInteger(id) || id <= 0) {
@@ -235,23 +241,24 @@ export class AccrualTab implements OnInit {
       }
 
       this.reservationId.set(id);
-      this.loadReservation(id);
+      this.loadReservation(id, requestVersion);
     });
   }
 
-  private loadReservation(reservationId: number): void {
+  private loadReservation(reservationId: number, requestVersion: number): void {
     this.loading.set(true);
     this.error.set('');
 
     this.reservationService.getById(reservationId).subscribe({
       next: reservation => {
+        if (requestVersion !== this.routeRequestVersion) return;
         const hotelId = reservation.room?.hotelId;
         this.primaryGuestId.set(reservation.primaryGuest?.id ?? null);
         this.primaryGuest.set(reservation.primaryGuest ?? null);
         this.reservations.set([reservation]);
         this.profileService.getAll().subscribe({
-          next: profiles => this.profiles.set(profiles ?? []),
-          error: () => this.profiles.set(reservation.primaryGuest ? [reservation.primaryGuest] : [])
+          next: profiles => { if (requestVersion === this.routeRequestVersion) this.profiles.set(profiles ?? []); },
+          error: () => { if (requestVersion === this.routeRequestVersion) this.profiles.set(reservation.primaryGuest ? [reservation.primaryGuest] : []); }
         });
 
         if (hotelId === null || hotelId === undefined) {
@@ -263,22 +270,24 @@ export class AccrualTab implements OnInit {
         }
 
         this.hotelId.set(hotelId);
-        this.loadGuestBalanceAccounts(reservation.primaryGuest?.id ?? null, hotelId);
+        this.loadGuestBalanceAccounts(reservation.primaryGuest?.id ?? null, hotelId, requestVersion);
         this.reservationService.getAll().subscribe({
           next: reservations => {
+            if (requestVersion !== this.routeRequestVersion) return;
             const sameHotel = (reservations ?? []).filter(item => item.room?.hotelId === hotelId);
             if (!sameHotel.some(item => item.id === reservation.id)) sameHotel.push(reservation);
             this.reservations.set(sameHotel);
           },
-          error: () => this.reservations.set([reservation])
+          error: () => { if (requestVersion === this.routeRequestVersion) this.reservations.set([reservation]); }
         });
         this.legalEntityService.getByHotelId(hotelId).subscribe({
-          next: entities => this.legalEntities.set(entities ?? []),
-          error: () => this.legalEntities.set([])
+          next: entities => { if (requestVersion === this.routeRequestVersion) this.legalEntities.set(entities ?? []); },
+          error: () => { if (requestVersion === this.routeRequestVersion) this.legalEntities.set([]); }
         });
-        this.loadFacilities(hotelId, reservationId);
+        this.loadFacilities(hotelId, reservationId, requestVersion);
       },
       error: () => {
+        if (requestVersion !== this.routeRequestVersion) return;
         this.error.set('Не вдалося завантажити дані бронювання.');
         this.loading.set(false);
       }
@@ -287,10 +296,12 @@ export class AccrualTab implements OnInit {
 
   private loadFacilities(
     hotelId: number,
-    reservationId: number
+    reservationId: number,
+    requestVersion: number
   ): void {
     this.facilityService.getActiveByHotelId(hotelId).subscribe({
       next: facilities => {
+        if (requestVersion !== this.routeRequestVersion) return;
         // The endpoint already returns every active facility for this hotel.
         // Keep all types available here, including breakfast, check-in/out,
         // and tourist-tax services.
@@ -310,35 +321,38 @@ export class AccrualTab implements OnInit {
           );
         }
 
-        this.loadFolios(reservationId);
+        this.loadFolios(reservationId, requestVersion);
       },
       error: () => {
+        if (requestVersion !== this.routeRequestVersion) return;
         this.facilities.set([]);
         this.selectedFacilityId.set(null);
         this.facilityPrice.set(null);
         this.priceError.set('Не вдалося завантажити список послуг.');
-        this.loadFolios(reservationId);
+        this.loadFolios(reservationId, requestVersion);
       }
     });
   }
 
-  private loadFolios(reservationId: number): void {
+  private loadFolios(reservationId: number, requestVersion: number): void {
     this.unassignedError.set('');
     forkJoin({
       folios: this.folioService.getByReservationId(reservationId),
       unassigned: this.accrualService
         .getUnassignedByReservationId(reservationId)
         .pipe(catchError(() => {
-          this.unassignedError.set('Не вдалося завантажити нарахування, ще не прив’язані до рахунку.');
+          if (requestVersion === this.routeRequestVersion) this.unassignedError.set('Не вдалося завантажити нарахування, ще не прив’язані до рахунку.');
           return of([] as AccrualResponse[]);
         }))
     }).subscribe({
       next: data => {
+        if (requestVersion !== this.routeRequestVersion) return;
         this.setFolioData(data.folios ?? []);
         this.unassignedAccruals.set(data.unassigned ?? []);
         this.loading.set(false);
       },
       error: () => {
+        if (requestVersion !== this.routeRequestVersion) return;
         this.folios.set([]);
         this.selectedFolioId.set(null);
         this.error.set(
@@ -863,14 +877,19 @@ export class AccrualTab implements OnInit {
     });
   }
 
-  private loadGuestBalanceAccounts(profileId: number | null, hotelId: number | null): void {
+  private loadGuestBalanceAccounts(profileId: number | null, hotelId: number | null, routeRequestVersion?: number): void {
+    const requestVersion = ++this.guestAccountsRequestVersion;
     if (profileId === null || hotelId === null) {
       this.guestBalanceAccounts.set([]);
       return;
     }
     this.balanceAccountService.getAllByProfileAndHotel(profileId, hotelId).pipe(
       catchError(() => of([] as BalanceAccountResponse[]))
-    ).subscribe(accounts => this.guestBalanceAccounts.set(accounts ?? []));
+    ).subscribe(accounts => {
+      if (requestVersion !== this.guestAccountsRequestVersion) return;
+      if (routeRequestVersion !== undefined && routeRequestVersion !== this.routeRequestVersion) return;
+      this.guestBalanceAccounts.set(accounts ?? []);
+    });
   }
 
   trackAccrual(_: number, accrual: AccrualResponse): number {

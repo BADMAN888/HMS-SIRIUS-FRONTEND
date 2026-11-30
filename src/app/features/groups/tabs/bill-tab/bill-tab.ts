@@ -13,13 +13,15 @@ import { FacilityPriceService } from '../../../../core/services/facility-price.s
 import { AccrualService } from '../../../../core/services/accrual.service';
 import { PaymentService } from '../../../../core/services/payment.service';
 import { FolioService } from '../../../../core/services/folio.service';
+import { PaymentModal } from './payment-modal';
+import { PaymentHistory } from './payment-history';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 @Component({
   selector: 'app-bill-tab',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, CurrencyPipe, DatePipe, PaymentModal, PaymentHistory],
   templateUrl: './bill-tab.html',
   styleUrl: './bill-tab.scss'
 })
@@ -85,7 +87,6 @@ export class BillTab implements OnInit, OnChanges {
   // Payment Form Modal / Section
   readonly paymentModalOpen = signal(false);
   paymentMethod: PaymentMethod = PaymentMethod.BANK_TRANSFER;
-  readonly paymentMethods = [PaymentMethod.BANK_TRANSFER, PaymentMethod.CASH, PaymentMethod.CARD];
   paymentAmount: number | null = null;
   paymentDescription = '';
 

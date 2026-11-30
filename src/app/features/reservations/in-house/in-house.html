@@ -1,4 +1,4 @@
-<section class="page">
+<section class="page" [attr.aria-busy]="loading()">
   <header class="page-header">
     <div>
       <h1>Гості в готелі</h1>
@@ -9,36 +9,49 @@
       mat-flat-button
       type="button"
       (click)="loadGuests()"
-      [disabled]="loading()"
+      [disabled]="loading() || !contextReady() || selectedHotelId() === null"
     >
       <mat-icon>refresh</mat-icon>
       Оновити
     </button>
   </header>
 
-  @if (loading()) {
-    <div class="state-container">
-      <mat-spinner diameter="40" />
-      <p>Завантаження гостей...</p>
-    </div>
-  } @else if (error()) {
-    <div class="state-container error-state">
+  @if (amountError()) {
+    <p class="financial-error" role="alert">
+      Не вдалося завантажити рахунки або ненараховані платежі. Суми приховано; натисніть «Оновити», щоб спробувати ще раз.
+    </p>
+  }
+
+  @if (error()) {
+    <div class="state-container error-state" role="alert" aria-live="assertive">
       <mat-icon>error_outline</mat-icon>
       <p>{{ error() }}</p>
 
-      <button
-        mat-stroked-button
-        type="button"
-        (click)="loadGuests()"
-      >
+      <button mat-stroked-button type="button" (click)="loadGuests()">
         Спробувати ще раз
       </button>
+    </div>
+  } @else if (!contextReady()) {
+    <div class="state-container">
+      <mat-spinner diameter="40" />
+      <p>Завантаження доступних готелів...</p>
+    </div>
+  } @else if (selectedHotelId() === null) {
+    <div class="state-container" role="status" aria-live="polite">
+      <mat-icon>hotel</mat-icon>
+      <h2>Не вибрано готель</h2>
+      <p>Виберіть готель у верхній панелі, щоб переглянути гостей.</p>
+    </div>
+  } @else if (loading()) {
+    <div class="state-container" role="status" aria-live="polite">
+      <mat-spinner diameter="40" />
+      <p>Завантаження гостей...</p>
     </div>
   } @else if (guests().length === 0) {
     <div class="state-container">
       <mat-icon>hotel</mat-icon>
       <h2>Немає заселених гостей</h2>
-      <p>Зараз у готелі немає гостей зі статусом IN_HOUSE.</p>
+      <p>Зараз у готелі немає гостей зі статусом «проживає».</p>
     </div>
   } @else {
     <div class="table-wrapper">
@@ -58,9 +71,9 @@
           @for (reservation of guests(); track reservation.id) {
             <tr class="guest-row" (click)="openReservation(reservation.id)">
               <td>
-                <span class="room-number room-status-badge" [class.available]="reservation.room.status === 'AVAILABLE' && reservation.room.clean" [class.occupied]="reservation.room.status === 'OCCUPIED'" [class.cleaning]="reservation.room.status === 'CLEANING'" [class.dirty]="reservation.room.status === 'DIRTY' || (reservation.room.status === 'AVAILABLE' && !reservation.room.clean)">
+                <a class="room-number room-status-badge reservation-room-link" [routerLink]="['/reservations', reservation.id]" (click)="$event.stopPropagation()" [attr.aria-label]="'Відкрити бронювання ' + reservation.confirmationNumber + ', номер ' + reservation.room.roomNumber" [class.available]="reservation.room.status === 'AVAILABLE' && reservation.room.clean" [class.occupied]="reservation.room.status === 'OCCUPIED'" [class.cleaning]="reservation.room.status === 'CLEANING'" [class.dirty]="reservation.room.status === 'DIRTY' || (reservation.room.status === 'AVAILABLE' && !reservation.room.clean)">
                   {{ reservation.room.roomNumber }}
-                </span>
+                </a>
               </td>
               <td>{{ getGuestName(reservation) }}</td>
               <td>
@@ -75,7 +88,7 @@
                   <span>{{ reservation.checkOut | date:'HH:mm' }}</span>
                 </div>
               </td>
-              <td><span class="amount" [class.amount-unavailable]="amountError()" [title]="amountError() ? 'Не вдалося завантажити дані рахунків і нарахувань.' : ''">{{ amountError() ? '—' : (getReservationTotal(reservation.id) | number:'1.2-2') + ' ₴' }}</span></td>
+              <td><span class="amount" [class.amount-unavailable]="amountError()">{{ amountError() ? '—' : (getReservationTotal(reservation.id) | number:'1.2-2') + ' ₴' }}</span></td>
               <td><span class="reservation-status-badge in-house">{{ reservation.status }}</span></td>
               <td><span class="comments">{{ getCommentText(reservation) }}</span></td>
             </tr>

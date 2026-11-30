@@ -32,7 +32,7 @@
         </mat-form-field>
 
         @if (errorMessage) {
-          <div class="error">
+          <div class="error" role="alert" aria-live="assertive">
             {{ errorMessage }}
           </div>
         }

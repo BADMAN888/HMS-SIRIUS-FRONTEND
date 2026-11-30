@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { ReservationService } from '../../../core/services/reservation.service';
@@ -12,6 +12,8 @@ import { AccrualService } from '../../../core/services/accrual.service';
 import { FolioResponse } from '../../../core/models/billing/folio-response.model';
 import { AccrualResponse } from '../../../core/models/billing/accrual-response.model';
 import { FolioStatus } from '../../../core/models/enums/folio-status.enum';
+import { HotelContextService } from '../../../core/services/hotel-context.service';
+import { apiErrorMessage } from '../../../core/utils/api-error-message';
 
 @Component({
   selector: 'app-check-out',
@@ -26,6 +28,7 @@ export class CheckOut implements OnInit {
   private readonly roomService = inject(RoomService);
   private readonly folioService = inject(FolioService);
   private readonly accrualService = inject(AccrualService);
+  private readonly hotelContext = inject(HotelContextService);
 
   readonly reservations = signal<ReservationCheckOutResponse[]>([]);
   readonly selectedDate = signal(this.formatDate(new Date()));
@@ -37,6 +40,25 @@ export class CheckOut implements OnInit {
   readonly amountError = signal(false);
   readonly showDeparted = signal(false);
   readonly showPending = signal(true);
+  private lastLoadedHotelId: number | null | undefined;
+  private requestVersion = 0;
+
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotelId;
+      this.requestVersion++;
+      this.loading.set(false);
+      this.error.set('');
+      this.reservations.set([]);
+      this.rooms.set([]);
+      this.totalsByReservationId.set({});
+      this.amountError.set(false);
+      if (hotelId !== null) this.loadCheckOuts();
+    });
+  }
 
   readonly pendingCheckOuts = computed(() =>
     this.reservations().filter(
@@ -66,7 +88,7 @@ export class CheckOut implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadCheckOuts();
+    this.hotelContext.loadHotels().subscribe({ error: error => this.error.set(error?.error?.message ?? 'Не вдалося завантажити доступні готелі.') });
   }
 
   onDateChange(event: Event): void {
@@ -85,6 +107,9 @@ export class CheckOut implements OnInit {
   }
 
   private loadCheckOuts(): void {
+    const hotelId = this.hotelContext.selectedHotelId();
+    if (hotelId === null) { this.requestVersion++; this.reservations.set([]); this.rooms.set([]); this.totalsByReservationId.set({}); this.amountError.set(false); this.loading.set(false); return; }
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true);
     this.error.set('');
     this.amountError.set(false);
@@ -93,36 +118,37 @@ export class CheckOut implements OnInit {
       reservations: this.reservationService.getByCheckOutDate(
         this.selectedDate()
       ),
-      rooms: this.roomService.getAll().pipe(
+      rooms: this.roomService.getAllByHotelId(hotelId).pipe(
         catchError(() => of([] as RoomResponse[]))
       ),
-      folios: this.folioService.getAll().pipe(catchError(() => {
-        this.amountError.set(true);
+      folios: this.folioService.getByHotelId(hotelId).pipe(catchError(() => {
+        if (requestVersion === this.requestVersion) this.amountError.set(true);
         return of([] as FolioResponse[]);
       })),
       accruals: this.accrualService.getAll().pipe(catchError(() => {
-        this.amountError.set(true);
+        if (requestVersion === this.requestVersion) this.amountError.set(true);
         return of([] as AccrualResponse[]);
       }))
     })
       .pipe(
-        finalize(() => this.loading.set(false))
+        finalize(() => {
+          if (requestVersion === this.requestVersion) this.loading.set(false);
+        })
       )
       .subscribe({
         next: data => {
-          this.reservations.set(data.reservations);
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
+          const allowedRoomIds = new Set(data.rooms.filter(room => room.hotelId === hotelId).map(room => room.id));
+          this.reservations.set(data.reservations.filter(item => allowedRoomIds.has(item.roomId)));
           this.rooms.set(data.rooms);
-          this.totalsByReservationId.set(this.calculateTotals(data.folios, data.accruals));
+          this.totalsByReservationId.set(this.calculateTotals(data.folios, data.accruals.filter(accrual => accrual.hotelId === hotelId)));
         },
         error: error => {
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
           this.reservations.set([]);
           this.totalsByReservationId.set({});
 
-          this.error.set(
-            error?.error?.message ||
-            error?.message ||
-            `Не вдалося завантажити список виїздів. Код відповіді: ${error?.status || 'невідомий'}`
-          );
+          this.error.set(apiErrorMessage(error, 'Не вдалося завантажити список виїздів.'));
         }
       });
   }

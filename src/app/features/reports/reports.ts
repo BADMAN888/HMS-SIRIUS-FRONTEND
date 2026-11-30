@@ -1,9 +1,8 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { catchError, forkJoin, of, throwError } from 'rxjs';
-import { HotelResponse } from '../../core/models/hotel/hotel-response.model';
 import { RoomResponse } from '../../core/models/hotel/room-response.model';
 import { ReservationResponse } from '../../core/models/reservation/reservation-response.model';
 import { ReservationIncludedBreakfastResponse } from '../../core/models/reservation/reservation-included-breakfast-response.model';
@@ -14,7 +13,7 @@ import { RoomUnavailabilityResponse } from '../../core/models/hotel/room-unavail
 import { HousekeepingPlanResponse } from '../../core/models/housekeeping/housekeeping-plan-response.model';
 import { HousekeepingTaskStatus } from '../../core/models/housekeeping/housekeeping-task-status.enum';
 import { ReservationStatus } from '../../core/models/enums/reservation-status.enum';
-import { HotelService } from '../../core/services/hotel.service';
+import { HotelContextService } from '../../core/services/hotel-context.service';
 import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { RoomUnavailabilityService } from '../../core/services/room-unavailability.service';
@@ -22,6 +21,7 @@ import { HousekeepingService } from '../../core/services/housekeeping.service';
 import { FolioService } from '../../core/services/folio.service';
 import { AccrualService } from '../../core/services/accrual.service';
 import { CashRegisterService } from '../../core/services/cash-register.service';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 import { ReportDocumentFormat, ReportDocumentRequest, ReportDocumentService } from '../../core/services/report-document.service';
 
 interface ReportDefinition { id: string; category: string; title: string; description: string; }
@@ -32,7 +32,7 @@ type ReportRow = (string | number)[];
   templateUrl: './reports.html', styleUrl: './reports.scss'
 })
 export class Reports implements OnInit, OnDestroy {
-  private readonly hotelApi = inject(HotelService);
+  private readonly hotelContext = inject(HotelContextService);
   private readonly roomApi = inject(RoomService);
   private readonly reservationApi = inject(ReservationService);
   private readonly repairApi = inject(RoomUnavailabilityService);
@@ -60,8 +60,8 @@ export class Reports implements OnInit, OnDestroy {
     { id: 'repairs', category: 'Операційні', title: 'Ремонти та недоступні номери', description: 'Номери, статус недоступності, причина й період ремонту.' }
   ];
 
-  readonly hotels = signal<HotelResponse[]>([]);
-  readonly hotelId = signal<number | null>(null);
+  readonly hotels = this.hotelContext.hotels;
+  readonly hotelId = this.hotelContext.selectedHotelId;
   readonly fromDate = signal(this.monthStart());
   readonly toDate = signal(this.localDate(new Date()));
   readonly selectedReportId = signal('manager');
@@ -84,16 +84,28 @@ export class Reports implements OnInit, OnDestroy {
   readonly selectedReport = computed(() => this.reports.find(report => report.id === this.selectedReportId()) ?? this.reports[0]);
   private previewObjectUrl: string | null = null;
   private lastRequest: ReportDocumentRequest | null = null;
+  private lastContextHotelId: number | null | undefined;
+  private generationVersion = 0;
 
-  ngOnInit(): void {
-    this.loading.set(true);
-    this.hotelApi.getAll().subscribe({
-      next: hotels => { this.hotels.set(hotels ?? []); this.hotelId.set(hotels?.[0]?.id ?? null); this.loading.set(false); },
-      error: error => this.fail(error)
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastContextHotelId) return;
+      this.lastContextHotelId = hotelId;
+      this.generationVersion++;
+      this.invalidateDocument();
+      this.loading.set(false);
+      this.error.set('');
     });
   }
 
-  selectHotel(id: number | string): void { this.hotelId.set(Number(id)); this.invalidateDocument(); }
+  ngOnInit(): void {
+    this.loading.set(true);
+    this.hotelContext.loadHotels().subscribe({ next: () => this.loading.set(false), error: error => this.fail(error) });
+  }
+
+  selectHotel(id: number | string): void { this.hotelContext.selectHotel(Number(id)); this.invalidateDocument(); }
   changeFromDate(value: string): void { this.fromDate.set(value); this.invalidateDocument(); }
   changeToDate(value: string): void { this.toDate.set(value); this.invalidateDocument(); }
 
@@ -108,6 +120,7 @@ export class Reports implements OnInit, OnDestroy {
     const endExclusive = this.shiftDate(this.toDate(), 1);
     const from = `${this.fromDate()}T00:00:00`; const to = `${endExclusive}T00:00:00`;
     const selectedId = this.selectedReportId();
+    const generationVersion = ++this.generationVersion;
     this.invalidateDocument(); this.loading.set(true); this.error.set('');
     const needReservations = ['manager','bookings-created','cancellations','no-shows','arrivals','departures','in-house','breakfasts','occupancy'].includes(selectedId);
     const needRooms = ['manager','occupancy'].includes(selectedId);
@@ -127,6 +140,7 @@ export class Reports implements OnInit, OnDestroy {
       plans: plans$
     }).subscribe({
       next: data => {
+        if (generationVersion !== this.generationVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         const reservations = data.reservations.filter(reservation => reservation.room.hotelId === hotelId);
         const scoped = {
           reservations, rooms: data.rooms, repairs: data.repairs, folios: data.folios,
@@ -137,7 +151,7 @@ export class Reports implements OnInit, OnDestroy {
         if (selectedId === 'breakfasts') this.loadBreakfastReport(hotelId, reservations, scoped);
         else this.finishGeneration(this.makeReportRows(selectedId, scoped), selectedId);
       },
-      error: error => this.fail(error)
+      error: error => { if (generationVersion === this.generationVersion) this.fail(error); }
     });
   }
 
@@ -175,13 +189,15 @@ export class Reports implements OnInit, OnDestroy {
   }
 
   private loadBreakfastReport(hotelId: number, reservations: ReservationResponse[], scoped: any): void {
+    const generationVersion = this.generationVersion;
     const active = reservations.filter(reservation => reservation.status !== ReservationStatus.CANCELLED && reservation.status !== ReservationStatus.NO_SHOW && this.overlaps(reservation.checkIn, reservation.checkOut));
     const requests = active.map(reservation => this.reservationApi.getIncludedBreakfasts(reservation.id).pipe(catchError(error => error?.status === 404 ? of([]) : throwError(() => error))));
     (requests.length ? forkJoin(requests) : of([])).subscribe({
       next: data => {
+        if (generationVersion !== this.generationVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         const breakfasts = data.flat().filter(item => item.serviceDate >= this.fromDate() && item.serviceDate <= this.toDate());
         this.finishGeneration(this.makeReportRows('breakfasts', scoped, breakfasts), 'breakfasts');
-      }, error: error => this.fail(error)
+      }, error: error => { if (generationVersion === this.generationVersion) this.fail(error); }
     });
   }
 
@@ -251,11 +267,12 @@ export class Reports implements OnInit, OnDestroy {
   private finishGeneration(rows: ReportRow[], id: string): void {
     const hotelId=this.hotelId();const hotel=this.hotels().find(item=>item.id===hotelId);const title=this.reports.find(report=>report.id===id)?.title??'Звіт';
     if(!hotelId||!hotel||!rows.length){this.loading.set(false);this.error.set('Немає даних для формування звіту.');return;}
+    const generationVersion=this.generationVersion;
     const request={hotelId,hotelName:hotel.hotelName,title,fromDate:this.fromDate(),toDate:this.toDate(),columns:rows[0].map(value=>String(value??'')),rows:rows.slice(1).map(row=>row.map(value=>String(value??'')))};
     this.clearPreview();this.lastRequest=request;this.loading.set(false);this.error.set('');this.notice.set('Формуємо попередній перегляд…');this.loadingPreview.set(true);
     this.reportDocumentApi.preview(request).subscribe({
-      next: blob=>{this.previewObjectUrl=URL.createObjectURL(blob);this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl));this.loadingPreview.set(false);this.fileName.set(title);this.notice.set('Попередній перегляд готовий. Оберіть формат і завантажте файл.');},
-      error: error=>{this.loadingPreview.set(false);this.fail(error);}
+      next: blob=>{if(generationVersion!==this.generationVersion||this.hotelContext.selectedHotelId()!==hotelId)return;this.previewObjectUrl=URL.createObjectURL(blob);this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl));this.loadingPreview.set(false);this.fileName.set(title);this.notice.set('Попередній перегляд готовий. Оберіть формат і завантажте файл.');},
+      error: error=>{if(generationVersion===this.generationVersion){this.loadingPreview.set(false);this.fail(error);}}
     });
   }
 
@@ -269,5 +286,5 @@ export class Reports implements OnInit, OnDestroy {
   private shiftDate(value:string,amount:number):string { const date=new Date(`${value}T12:00:00`);date.setDate(date.getDate()+amount);return this.localDate(date); }
   private localDate(date:Date):string { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
   private monthStart():string { const date=new Date();return this.localDate(new Date(date.getFullYear(),date.getMonth(),1,12)); }
-  private fail(error:any):void { this.loading.set(false);this.error.set(error?.error?.message??error?.message??'Не вдалося сформувати звіт. Перевірте підключення до сервера.'); }
+  private fail(error:unknown):void { this.loading.set(false);this.error.set(apiErrorMessage(error, 'Не вдалося сформувати звіт. Перевірте підключення до сервера.')); }
 }

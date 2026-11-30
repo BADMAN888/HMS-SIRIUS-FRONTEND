@@ -1,4 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { DatePipe } from '@angular/common';
@@ -43,6 +44,7 @@ type ReservationDetailsTab =
 export class ReservationDetails implements OnInit {
   readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly guestProfileWorkflow = inject(GuestProfileWorkflowService);
   private readonly reservationService = inject(ReservationService);
   private currentReservationId: string | null = null;
@@ -53,10 +55,14 @@ export class ReservationDetails implements OnInit {
   readonly historyLoading = signal(false);
   readonly historyError = signal(false);
   readonly history = signal<ReservationHistoryResponse[]>([]);
+  private historyRequestVersion = 0;
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe(params => {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const reservationId = params.get('id');
+      this.historyRequestVersion++;
+      this.historyLoading.set(false);
+      this.historyError.set(false);
       if (this.currentReservationId !== null && reservationId !== this.currentReservationId) {
         this.activeTab.set('reservation');
         this.profileToSelect.set(null);
@@ -69,12 +75,21 @@ export class ReservationDetails implements OnInit {
   openHistory(): void {
     const id = Number(this.currentReservationId);
     if (!Number.isInteger(id) || id <= 0) return;
+    const requestVersion = ++this.historyRequestVersion;
     this.historyOpen.set(true);
     this.historyLoading.set(true);
     this.historyError.set(false);
     this.reservationService.getHistory(id).subscribe({
-      next: items => { this.history.set(items); this.historyLoading.set(false); },
-      error: () => { this.historyError.set(true); this.historyLoading.set(false); }
+      next: items => {
+        if (requestVersion !== this.historyRequestVersion || id !== Number(this.currentReservationId)) return;
+        this.history.set(items);
+        this.historyLoading.set(false);
+      },
+      error: () => {
+        if (requestVersion !== this.historyRequestVersion || id !== Number(this.currentReservationId)) return;
+        this.historyError.set(true);
+        this.historyLoading.set(false);
+      }
     });
   }
 

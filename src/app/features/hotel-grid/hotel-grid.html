@@ -7,26 +7,7 @@
         aria-label="На 10 днів назад"
       >‹</button>
 
-      <div class="calendar-control">
-        <button type="button" class="calendar-trigger" (click)="toggleCalendar()" [attr.aria-expanded]="calendarOpen">
-          ▦ {{ startDateValue | date:'dd MMM yyyy':'':'uk' }}
-        </button>
-        @if (calendarOpen) {
-          <div class="grid-calendar">
-            <div class="grid-calendar-header">
-              <button type="button" aria-label="Попередній місяць" (click)="shiftCalendarMonth(-1)">‹</button>
-              <strong>{{ calendarMonth | date:'LLLL yyyy':'':'uk' }}</strong>
-              <button type="button" aria-label="Наступний місяць" (click)="shiftCalendarMonth(1)">›</button>
-            </div>
-            <div class="grid-calendar-days">
-              @for (weekday of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track weekday) { <span>{{ weekday }}</span> }
-              @for (day of calendarDays; track day.iso) {
-                <button type="button" [class.other-month]="!day.currentMonth" [class.selected]="day.iso === startDateValue" (click)="selectCalendarDate(day.iso)">{{ day.date | date:'d' }}</button>
-              }
-            </div>
-          </div>
-        }
-      </div>
+      <app-grid-date-picker [date]="startDateValue" (dateChange)="selectStartDate($event)" />
 
       <button
         type="button"
@@ -45,19 +26,19 @@
       </button>
 
     </div>
-    <a class="new-booking-button" routerLink="/reservations/new">Нове бронювання</a>
+    <app-new-booking-link />
   </div>
 
   @if (calculatorOpen) {
-    <app-booking-calculator [hotels]="calculatorHotels" (closed)="calculatorOpen = false" />
+    <app-booking-calculator [hotels]="calculatorHotels()" (closed)="calculatorOpen = false" />
   }
 
   @if (loading) {
-    <div class="state-message">
+    <div class="state-message" role="status" aria-live="polite">
       Завантаження шахматки...
     </div>
   } @else if (error) {
-    <div class="state-message error">
+    <div class="state-message error" role="alert" aria-live="assertive">
       {{ error }}
     </div>
   } @else {
@@ -66,14 +47,14 @@
         class="hotel-grid"
         [style.--day-width.px]="dayWidth"
         [style.--room-column-width.px]="roomColumnWidth"
-        [style.--number-of-days]="numberOfDays"
+        [style.--number-of-days]="numberOfDays()"
       >
         <div class="grid-header-row">
           <div class="corner-cell">
-            <span>ROOM</span>
+            <span>Номер</span>
           </div>
 
-          @for (day of days; track day.getTime()) {
+          @for (day of days(); track day.getTime()) {
             <div class="day-header" [class.today]="isToday(day)">
               <span class="weekday">{{ day | date:'EEE':'':'uk' }}</span>
               <span class="day-number">{{ day | date:'dd' }}</span>
@@ -82,17 +63,17 @@
           }
         </div>
 
-        @for (group of roomGroups; track group.categoryId) {
+        @for (group of roomGroups(); track group.categoryId) {
           <div class="category-heading">{{ group.categoryName }}</div>
           @for (room of group.rooms; track room.id) {
           <div class="room-row" [attr.data-room-id]="room.id">
             <div class="room-cell" [class.status-menu-open]="roomStatusMenuRoomId === room.id">
               <div class="room-heading">
-                <div class="room-number room-status-badge" [class.available]="room.status === roomStatus.AVAILABLE && room.clean" [class.occupied]="room.status === roomStatus.OCCUPIED" [class.cleaning]="room.status === roomStatus.CLEANING" [class.dirty]="room.status === roomStatus.DIRTY || (room.status === roomStatus.AVAILABLE && !room.clean)" [attr.title]="'Поточний статус: ' + room.status + '. Натисніть правою кнопкою, щоб змінити.'" (contextmenu)="openRoomStatusMenu($event, room)">
+                <button type="button" class="room-number room-status-badge" [class.available]="room.status === roomStatus.AVAILABLE && room.clean" [class.occupied]="room.status === roomStatus.OCCUPIED" [class.cleaning]="room.status === roomStatus.CLEANING" [class.dirty]="room.status === roomStatus.DIRTY || (room.status === roomStatus.AVAILABLE && !room.clean)" [attr.aria-label]="'Номер ' + room.roomNumber + ', статус ' + room.status + '. Змінити статус'" aria-haspopup="menu" [attr.aria-expanded]="roomStatusMenuRoomId === room.id" [attr.aria-controls]="'room-status-menu-' + room.id" (click)="toggleRoomStatusMenu($event, room)" (contextmenu)="openRoomStatusMenu($event, room)">
                   {{ room.roomNumber }}
-                </div>
+                </button>
                 @if (roomStatusMenuRoomId === room.id) {
-                  <div class="room-status-menu" role="menu" (click)="$event.stopPropagation()">
+                  <div class="room-status-menu" [id]="'room-status-menu-' + room.id" role="menu" [attr.aria-label]="'Статус номера ' + room.roomNumber" (keydown.escape)="closeRoomStatusMenu(); $event.stopPropagation()" (click)="$event.stopPropagation()">
                     @for (option of roomStatusOptions; track option.status) {
                       <button type="button" role="menuitem" [class.current]="room.status === option.status" [disabled]="updatingRoomStatus.has(room.id)" (click)="setRoomStatus(room, option.status)">{{ option.label }}</button>
                     }
@@ -102,7 +83,7 @@
             </div>
 
             <div class="room-days">
-              @for (day of days; track day.getTime(); let dayIndex = $index) {
+              @for (day of days(); track day.getTime(); let dayIndex = $index) {
                 <div
                   class="room-day"
                   [class.selected]="isCellSelected(room.id, dayIndex)"
@@ -116,8 +97,10 @@
                   class="reservation"
                   role="link"
                   tabindex="0"
+                  [attr.aria-label]="getReservationLabel(reservation) + (reservation.roomLocked ? ' · Номер закріплений' : '') + ' · Відкрити бронювання'"
                   (pointerdown)="startReservationMove($event, reservation, room)"
                   (click)="openReservation(reservation)"
+                  (keydown.enter)="openReservation(reservation)"
                   [class.reserved]="reservation.status === 'RESERVED'"
                   [class.in-house]="reservation.status === 'IN_HOUSE'"
                   [class.completed]="reservation.status === 'COMPLETED'"
@@ -146,7 +129,7 @@
           }
         }
 
-        @if (rooms.length === 0) {
+        @if (rooms().length === 0) {
           <div class="empty-state">
             Номерів не знайдено.
           </div>

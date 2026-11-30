@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, EventEmitter, inject, OnInit, Output, signal } from '@angular/core';
+import { Component, computed, effect, EventEmitter, inject, OnInit, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -13,7 +13,6 @@ import {
   GroupBookingUpdateRequest,
   GroupManager
 } from '../../../../core/models/reservation/group-booking.model';
-import { HotelResponse } from '../../../../core/models/hotel/hotel-response.model';
 import { RoomResponse } from '../../../../core/models/hotel/room-response.model';
 import { RoomCategoryResponse } from '../../../../core/models/hotel/room-category-response.model';
 import { RateResponse } from '../../../../core/models/billing/rate-response.model';
@@ -21,11 +20,13 @@ import { CompanyResponse } from '../../../../core/models/company-response.model'
 import { RoomStatus } from '../../../../core/models/enums/room-status.enum';
 import { TaxStatus } from '../../../../core/models/enums/tax-status.enum';
 import { GroupBookingService } from '../../../../core/services/group-booking.service';
-import { HotelService } from '../../../../core/services/hotel.service';
+import { HotelContextService } from '../../../../core/services/hotel-context.service';
 import { RoomService } from '../../../../core/services/room.service';
 import { RoomCategoryService } from '../../../../core/services/room-category.service';
 import { RateService } from '../../../../core/services/rate.service';
 import { CompanyService } from '../../../../core/services/company.service';
+import { apiErrorMessage } from '../../../../core/utils/api-error-message';
+import { StayPeriodPicker } from '../../../../shared/stay-period-picker/stay-period-picker';
 
 export interface GroupReservationItem {
   reservationId?: number;
@@ -56,7 +57,7 @@ export interface GroupReservationItem {
 @Component({
   selector: 'app-group-card-tab',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, RouterLink],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, RouterLink, StayPeriodPicker],
   templateUrl: './group-card-tab.html',
   styleUrl: './group-card-tab.scss'
 })
@@ -65,14 +66,14 @@ export class GroupCardTab implements OnInit {
   @Output() readonly workspaceRequest = new EventEmitter<boolean>();
 
   private readonly groupsApi = inject(GroupBookingService);
-  private readonly hotelApi = inject(HotelService);
+  private readonly hotelContext = inject(HotelContextService);
   private readonly roomApi = inject(RoomService);
   private readonly categoryApi = inject(RoomCategoryService);
   private readonly rateApi = inject(RateService);
   private readonly companyApi = inject(CompanyService);
 
-  readonly hotels = signal<HotelResponse[]>([]);
-  readonly hotelId = signal<number | null>(null);
+  readonly hotels = this.hotelContext.hotels;
+  readonly hotelId = this.hotelContext.selectedHotelId;
   readonly rooms = signal<RoomResponse[]>([]);
   readonly categories = signal<RoomCategoryResponse[]>([]);
   readonly rates = signal<RateResponse[]>([]);
@@ -116,39 +117,6 @@ export class GroupCardTab implements OnInit {
   // Block 2 - Add Bookings configuration
   readonly b2CheckIn = signal('');
   readonly b2CheckOut = signal('');
-  readonly stayPickerOpen = signal(false);
-  readonly stayCalendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  readonly activeStayTimePicker = signal<'checkIn' | 'checkOut' | null>(null);
-  private stayDateSelection: 'checkIn' | 'checkOut' = 'checkIn';
-
-  readonly stayTimeHours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
-  readonly stayTimeMinutes = Array.from({ length: 60 }, (_, m) => String(m).padStart(2, '0'));
-
-  readonly checkInTime = computed(() => this.b2CheckIn().slice(11, 16) || '14:00');
-  readonly checkOutTime = computed(() => this.b2CheckOut().slice(11, 16) || '12:00');
-
-  readonly stayCalendarDays = computed(() => {
-    const month = this.stayCalendarMonth();
-    const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const start = new Date(first);
-    start.setDate(1 - ((first.getDay() + 6) % 7));
-    return Array.from({ length: 42 }, (_, index) => {
-      const day = new Date(start);
-      day.setDate(start.getDate() + index);
-      return {
-        date: day,
-        iso: this.formatIsoDate(day),
-        currentMonth: day.getMonth() === month.getMonth()
-      };
-    });
-  });
-
-  readonly stayPeriodLabel = computed(() => {
-    const start = this.b2CheckIn();
-    const end = this.b2CheckOut();
-    if (!start && !end) return 'Оберіть дати проживання';
-    return `${this.formatStayDate(start)} ${this.checkInTime()} — ${this.formatStayDate(end)} ${this.checkOutTime()}`;
-  });
 
   readonly b2RoomCategoryId = signal<number | null>(null);
   b2RateId: number | null = null;
@@ -193,6 +161,27 @@ export class GroupCardTab implements OnInit {
     const h = this.hotels().find(item => item.id === id);
     return h ? h.hotelName : 'Готель не обрано';
   });
+  private lastLoadedHotelId: number | null | undefined;
+  private groupRequestVersion = 0;
+  private preserveGroupForHotelId: number | null = null;
+
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotelId;
+      this.groupRequestVersion++;
+      this.categories.set([]);
+      this.managers.set([]);
+      this.pageContent.set([]);
+      if (this.preserveGroupForHotelId === hotelId) this.preserveGroupForHotelId = null;
+      else this.closeCard();
+      if (hotelId !== null) this.loadHotelData(hotelId);
+      else { this.page.set(0); this.totalPages.set(0); this.totalElements.set(0); }
+      this.loadGroups(0);
+    });
+  }
 
   readonly b2Rates = computed(() => {
     const catId = this.b2RoomCategoryId();
@@ -203,24 +192,16 @@ export class GroupCardTab implements OnInit {
   ngOnInit(): void {
     this.loading.set(true);
     forkJoin({
-      hotels: this.hotelApi.getAll(),
+      hotels: this.hotelContext.loadHotels(),
       rooms: this.roomApi.getAll(),
       rates: this.rateApi.getAll(),
       companies: this.companyApi.getAll()
     }).subscribe({
       next: data => {
-        const hotelList = data.hotels ?? [];
-        this.hotels.set(hotelList);
         this.rooms.set(data.rooms ?? []);
         this.rates.set(data.rates ?? []);
         this.companies.set(data.companies ?? []);
-        if (hotelList.length) {
-          const firstHotelId = hotelList[0].id;
-          this.hotelId.set(firstHotelId);
-          this.loadHotelData(firstHotelId);
-        }
         this.loading.set(false);
-        this.loadGroups(0);
       },
       error: err => {
         this.loading.set(false);
@@ -231,29 +212,28 @@ export class GroupCardTab implements OnInit {
 
   loadHotelData(hotelId: number): void {
     this.categoryApi.getAllByHotelId(hotelId).subscribe({
-      next: items => this.categories.set(items),
-      error: err => this.fail(err)
+      next: items => { if (this.hotelContext.selectedHotelId() === hotelId) this.categories.set(items); },
+      error: err => { if (this.hotelContext.selectedHotelId() === hotelId) this.fail(err); }
     });
     this.groupsApi.getManagers(hotelId).subscribe({
-      next: mgrs => this.managers.set(mgrs),
-      error: () => this.managers.set([])
+      next: mgrs => { if (this.hotelContext.selectedHotelId() === hotelId) this.managers.set(mgrs); },
+      error: () => { if (this.hotelContext.selectedHotelId() === hotelId) this.managers.set([]); }
     });
   }
 
   changeHotel(value: string | number): void {
     const id = Number(value) || null;
-    this.hotelId.set(id);
-    this.categories.set([]);
-    this.managers.set([]);
-    this.closeCard();
-    if (id) this.loadHotelData(id);
-    this.loadGroups(0);
+    this.hotelContext.selectHotel(id);
   }
 
   loadGroups(page: number): void {
+    const hotelId = this.hotelId();
+    if (hotelId === null) { this.pageContent.set([]); this.loading.set(false); return; }
+    const requestVersion = ++this.groupRequestVersion;
     this.loading.set(true);
-    this.groupsApi.search(this.query, this.fromDate, this.toDate, page, this.hotelId(), this.endedGroups()).subscribe({
+    this.groupsApi.search(this.query, this.fromDate, this.toDate, page, hotelId, this.endedGroups()).subscribe({
       next: result => {
+        if (requestVersion !== this.groupRequestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         this.pageContent.set(result.content);
         this.page.set(result.page);
         this.totalPages.set(result.totalPages);
@@ -261,6 +241,7 @@ export class GroupCardTab implements OnInit {
         this.loading.set(false);
       },
       error: err => {
+        if (requestVersion !== this.groupRequestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         this.loading.set(false);
         this.fail(err);
       }
@@ -346,8 +327,8 @@ export class GroupCardTab implements OnInit {
   private populateGroupFields(details: GroupBookingDetails): void {
     const g = details.group;
     if (g.hotelId && g.hotelId !== this.hotelId()) {
-      this.hotelId.set(g.hotelId);
-      this.loadHotelData(g.hotelId);
+      this.preserveGroupForHotelId = g.hotelId;
+      this.hotelContext.selectHotel(g.hotelId);
     }
     this.groupName = g.groupName || '';
     this.checkIn = g.checkIn ? g.checkIn.slice(0, 10) : '';
@@ -412,78 +393,6 @@ export class GroupCardTab implements OnInit {
     } else {
       this.b2RateId = null;
     }
-  }
-
-  // Block 2: Date & Stay Picker controls
-  toggleStayPicker(): void {
-    const open = !this.stayPickerOpen();
-    if (open) {
-      const current = this.b2CheckIn();
-      if (current) {
-        const [year, month] = current.slice(0, 10).split('-').map(Number);
-        this.stayCalendarMonth.set(new Date(year, month - 1, 1));
-      }
-      this.stayDateSelection = this.b2CheckIn() && !this.b2CheckOut() ? 'checkOut' : 'checkIn';
-    }
-    this.stayPickerOpen.set(open);
-  }
-
-  shiftStayMonth(offset: number): void {
-    const month = this.stayCalendarMonth();
-    this.stayCalendarMonth.set(new Date(month.getFullYear(), month.getMonth() + offset, 1));
-  }
-
-  selectStayDate(iso: string): void {
-    if (this.stayDateSelection === 'checkIn') {
-      const time = this.checkInTime();
-      this.b2CheckIn.set(`${iso}T${time}`);
-      const end = this.b2CheckOut();
-      if (end && end.slice(0, 10) <= iso) this.b2CheckOut.set('');
-      this.stayDateSelection = 'checkOut';
-      return;
-    }
-    const start = this.b2CheckIn();
-    if (start && iso < start.slice(0, 10)) {
-      this.b2CheckIn.set(`${iso}T${this.checkInTime()}`);
-      this.b2CheckOut.set('');
-      this.stayDateSelection = 'checkOut';
-      return;
-    }
-    this.b2CheckOut.set(`${iso}T${this.checkOutTime()}`);
-    this.stayDateSelection = 'checkIn';
-  }
-
-  isStayDateSelected(iso: string): boolean {
-    return iso === this.b2CheckIn().slice(0, 10) || iso === this.b2CheckOut().slice(0, 10);
-  }
-
-  isStayDateInRange(iso: string): boolean {
-    const start = this.b2CheckIn().slice(0, 10);
-    const end = this.b2CheckOut().slice(0, 10);
-    return Boolean(start && end && iso > start && iso < end);
-  }
-
-  toggleStayTimePicker(which: 'checkIn' | 'checkOut'): void {
-    const next = this.activeStayTimePicker() === which ? null : which;
-    this.activeStayTimePicker.set(next);
-  }
-
-  selectStayTimePart(which: 'checkIn' | 'checkOut', part: 'hour' | 'minute', value: string): void {
-    const current = which === 'checkIn' ? this.checkInTime() : this.checkOutTime();
-    const [hour, minute] = current.split(':');
-    this.setStayTime(which, part === 'hour' ? `${value}:${minute}` : `${hour}:${value}`);
-    if (part === 'minute') {
-      this.activeStayTimePicker.set(null);
-    }
-  }
-
-  setStayTime(which: 'checkIn' | 'checkOut', value: string): void {
-    const isCheckIn = which === 'checkIn';
-    const current = isCheckIn ? this.b2CheckIn() : this.b2CheckOut();
-    const date = current.slice(0, 10);
-    const next = date ? `${date}T${value}` : '';
-    if (isCheckIn) this.b2CheckIn.set(next);
-    else this.b2CheckOut.set(next);
   }
 
   // Block 2: Add Bookings to Block 3
@@ -910,18 +819,11 @@ export class GroupCardTab implements OnInit {
     return `${year}-${month}-${day}`;
   }
 
-  private formatStayDate(isoString: string): string {
-    if (!isoString) return '';
-    const datePart = isoString.slice(0, 10);
-    const [year, month, day] = datePart.split('-');
-    return `${day}.${month}.${year}`;
-  }
-
   private toDateTime(value: string): string {
     return value.length === 16 ? `${value}:00` : value;
   }
 
-  private fail(error: any): void {
-    this.error.set(error?.error?.message || error?.message || 'Сталася помилка.');
+  private fail(error: unknown): void {
+    this.error.set(apiErrorMessage(error, 'Не вдалося виконати операцію з груповим бронюванням.'));
   }
 }

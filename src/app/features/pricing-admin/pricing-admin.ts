@@ -1,15 +1,14 @@
-﻿import { Component, OnInit, inject, signal } from '@angular/core';
+﻿import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, of } from 'rxjs';
-import { HotelService } from '../../core/services/hotel.service';
+import { HotelContextService } from '../../core/services/hotel-context.service';
 import { RoomCategoryService } from '../../core/services/room-category.service';
 import { FacilityService } from '../../core/services/facility.service';
 import { FacilityPriceService } from '../../core/services/facility-price.service';
 import { RateService } from '../../core/services/rate.service';
 import { PriceService } from '../../core/services/price.service';
 import { ServiceComponentService } from '../../core/services/service-component.service';
-import { HotelResponse } from '../../core/models/hotel/hotel-response.model';
 import { RoomCategoryResponse } from '../../core/models/hotel/room-category-response.model';
 import { FacilityRequest } from '../../core/models/billing/facility-request.model';
 import { FacilityResponse } from '../../core/models/billing/facility-response.model';
@@ -25,13 +24,14 @@ import { FacilityType } from '../../core/models/enums/facility-type.enum';
 import { TaxStatus } from '../../core/models/enums/tax-status.enum';
 import { ComponentPriceSource } from '../../core/models/enums/component-price-source.enum';
 import { ComponentQuantityBasis } from '../../core/models/enums/component-quantity-basis.enum';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 
 type Section = 'rates'|'facilities'|'price-list';
 @Component({selector:'app-pricing-admin',standalone:true,imports:[FormsModule,DecimalPipe],templateUrl:'./pricing-admin.html',styleUrl:'./pricing-admin.scss'})
 export class PricingAdmin implements OnInit {
-  private readonly hotelApi=inject(HotelService); private readonly categoryApi=inject(RoomCategoryService); private readonly facilityApi=inject(FacilityService);
+  private readonly hotelContext=inject(HotelContextService); private readonly categoryApi=inject(RoomCategoryService); private readonly facilityApi=inject(FacilityService);
   private readonly facilityPriceApi=inject(FacilityPriceService); private readonly rateApi=inject(RateService); private readonly priceApi=inject(PriceService); private readonly componentApi=inject(ServiceComponentService);
-  readonly section=signal<Section>('rates'); readonly hotels=signal<HotelResponse[]>([]); readonly hotelId=signal<number|null>(null); readonly categories=signal<RoomCategoryResponse[]>([]);
+  readonly section=signal<Section>('rates'); readonly hotels=this.hotelContext.hotels; readonly hotelId=this.hotelContext.selectedHotelId; readonly categories=signal<RoomCategoryResponse[]>([]);
   readonly facilities=signal<FacilityResponse[]>([]); readonly rates=signal<RateResponse[]>([]); readonly busy=signal(false); readonly error=signal(''); readonly notice=signal('');
   readonly selectedRate=signal<RateResponse|null>(null); readonly selectedFacility=signal<FacilityResponse|null>(null); readonly ratePrices=signal<PriceResponse[]>([]); readonly facilityPrices=signal<FacilityPriceResponse[]>([]); readonly components=signal<ServiceComponentResponse[]>([]); readonly quote=signal<RateQuoteResponse|null>(null); readonly listPrices=signal<Record<number,FacilityPriceResponse|null>>({}); readonly dateHistory=signal<FacilityPriceResponse[]>([]);
   readonly facilityTypes=Object.values(FacilityType); readonly taxStatuses=Object.values(TaxStatus); readonly priceSources=Object.values(ComponentPriceSource); readonly quantityBases=Object.values(ComponentQuantityBasis);
@@ -41,8 +41,12 @@ export class PricingAdmin implements OnInit {
   priceForm:PriceRequest={rateId:0,price:0,validFrom:this.today,validTo:null}; facilityPriceForm:FacilityPriceRequest={facilityId:0,price:0,validFrom:this.today,validTo:null};
   componentForm:ServiceComponentRequest={rateId:null,parentFacilityId:null,facilityId:0,priceSource:ComponentPriceSource.FACILITY_PRICE,quantityBasis:ComponentQuantityBasis.FIXED,multiplier:1,included:false,sortOrder:0,active:true}; editingComponent:number|null=null;
   quoteForm={checkIn:this.today,checkOut:'',adults:2,children:0}; componentContext:'rate'|'facility'='rate';
-  ngOnInit():void{this.busy.set(true);this.hotelApi.getAll().subscribe({next:h=>{this.hotels.set(h??[]);if(h?.length)this.selectHotel(h[0].id);else this.loadRates();},error:e=>this.fail(e)});}
-  selectHotel(id:number):void{this.hotelId.set(Number(id));this.busy.set(true);forkJoin({categories:this.categoryApi.getAllByHotelId(Number(id)),facilities:this.facilityApi.getAllByHotelId(Number(id))}).subscribe({next:x=>{this.categories.set(x.categories??[]);this.facilities.set(x.facilities??[]);this.facilityForm={...this.facilityForm,hotelId:Number(id)};this.loadRates();this.loadPriceList();},error:e=>this.fail(e)});}
+  private lastLoadedHotelId:number|null|undefined;
+  constructor(){effect(()=>{if(!this.hotelContext.ready())return;const id=this.hotelContext.selectedHotelId();if(id===this.lastLoadedHotelId)return;this.lastLoadedHotelId=id;this.clearHotelData();if(id!==null)this.loadHotel(id);else this.busy.set(false);});}
+  ngOnInit():void{this.busy.set(true);this.hotelContext.loadHotels().subscribe({error:e=>this.fail(e)});}
+  selectHotel(id:number):void{this.hotelContext.selectHotel(Number(id));}
+  private loadHotel(id:number):void{this.busy.set(true);forkJoin({categories:this.categoryApi.getAllByHotelId(id),facilities:this.facilityApi.getAllByHotelId(id)}).subscribe({next:x=>{if(this.hotelContext.selectedHotelId()!==id)return;this.categories.set(x.categories??[]);this.facilities.set(x.facilities??[]);this.facilityForm={...this.facilityForm,hotelId:id};this.loadRates();this.loadPriceList();},error:e=>{if(this.hotelContext.selectedHotelId()===id)this.fail(e);}});}
+  private clearHotelData():void{this.categories.set([]);this.facilities.set([]);this.rates.set([]);this.selectedRate.set(null);this.selectedFacility.set(null);this.ratePrices.set([]);this.facilityPrices.set([]);this.components.set([]);this.quote.set(null);this.listPrices.set({});this.dateHistory.set([]);this.error.set('');this.notice.set('');}
   private loadRates():void{this.rateApi.getAll().subscribe({next:r=>{const categoryIds=new Set(this.categories().map(c=>c.id));this.rates.set((r??[]).filter(rate=>categoryIds.has(rate.categoryId)));this.busy.set(false);},error:e=>this.fail(e)});}
   setSection(v:Section):void{this.section.set(v);this.notice.set('');this.error.set('');if(v==='price-list')this.loadPriceList();}
   categoryName(id:number):string{return this.categories().find(c=>c.id===id)?.name??`Категорія ${id}`;}
@@ -73,5 +77,5 @@ export class PricingAdmin implements OnInit {
   lookupPriceListDate():void{this.loadPriceList();}
   showHistory(f:FacilityResponse):void{this.selectedFacility.set(f);this.historyDate.set(this.priceDate());this.facilityPriceApi.getHistory(f.id).subscribe({next:x=>this.dateHistory.set(x??[]),error:e=>this.fail(e)});}
   private run<T>(source:import('rxjs').Observable<T>,done:(v:T)=>void):void{this.busy.set(true);this.error.set('');source.subscribe({next:v=>{this.busy.set(false);done(v);},error:e=>this.fail(e)});}
-  private fail(e:unknown):void{this.busy.set(false);const x=e as {error?:{message?:string}};this.error.set(x?.error?.message??'Операція не вдалася. Перевірте поля та правила backend.');}
+  private fail(e:unknown):void{this.busy.set(false);this.error.set(apiErrorMessage(e, 'Операція не вдалася. Перевірте поля та правила backend.'));}
 }

@@ -193,76 +193,14 @@
       <section class="block">
         <h2>Інформація про проживання</h2>
 
-        <label class="field-label">Період проживання</label>
-        <button class="stay-period-input" type="button" (click)="toggleStayPicker()" [attr.aria-expanded]="stayPickerOpen()">
-          <span aria-hidden="true">▦</span>
-          <span>{{ stayPeriodLabel() }}</span>
-          <span class="stay-period-chevron">{{ stayPickerOpen() ? '⌃' : '⌄' }}</span>
-        </button>
-
-        @if (stayPickerOpen()) {
-          <div class="stay-picker">
-            <div class="stay-time-controls">
-              <div class="stay-time-field">
-                <span class="stay-time-label">Час заїзду</span>
-                <button class="stay-time-input" type="button" [disabled]="isInHouse()" [class.open]="activeStayTimePicker() === 'checkIn'" (click)="toggleStayTimePicker('checkIn')" [attr.aria-expanded]="activeStayTimePicker() === 'checkIn'">
-                  <span class="stay-time-clock" aria-hidden="true"></span><strong>{{ checkInTime() }}</strong>
-                </button>
-                @if (activeStayTimePicker() === 'checkIn') {
-                  <div class="stay-time-picker" role="dialog" aria-label="Вибір часу заїзду">
-                    <div class="stay-time-picker-heading"><span>Час заїзду</span><strong>{{ checkInTime() }}</strong></div>
-                    <div class="stay-time-wheel-labels"><span>ГОД</span><span>ХВ</span></div>
-                    <div class="stay-time-wheels">
-                      <div class="stay-time-wheel" aria-label="Година">
-                        @for (hour of stayTimeHours; track hour) { <button type="button" [id]="'stay-time-checkIn-hour-' + hour" [class.selected]="checkInTime().slice(0, 2) === hour" (click)="selectStayTimePart('checkIn', 'hour', hour)">{{ hour }}</button> }
-                      </div>
-                      <div class="stay-time-wheel" aria-label="Хвилина">
-                        @for (minute of stayTimeMinutes; track minute) { <button type="button" [id]="'stay-time-checkIn-minute-' + minute" [class.selected]="checkInTime().slice(3, 5) === minute" (click)="selectStayTimePart('checkIn', 'minute', minute)">{{ minute }}</button> }
-                      </div>
-                    </div>
-                  </div>
-                }
-              </div>
-              <div class="stay-time-field">
-                <span class="stay-time-label">Час виїзду</span>
-                <button class="stay-time-input" type="button" [class.open]="activeStayTimePicker() === 'checkOut'" (click)="toggleStayTimePicker('checkOut')" [attr.aria-expanded]="activeStayTimePicker() === 'checkOut'">
-                  <span class="stay-time-clock" aria-hidden="true"></span><strong>{{ checkOutTime() }}</strong>
-                </button>
-                @if (activeStayTimePicker() === 'checkOut') {
-                  <div class="stay-time-picker" role="dialog" aria-label="Вибір часу виїзду">
-                    <div class="stay-time-picker-heading"><span>Час виїзду</span><strong>{{ checkOutTime() }}</strong></div>
-                    <div class="stay-time-wheel-labels"><span>ГОД</span><span>ХВ</span></div>
-                    <div class="stay-time-wheels">
-                      <div class="stay-time-wheel" aria-label="Година">
-                        @for (hour of stayTimeHours; track hour) { <button type="button" [id]="'stay-time-checkOut-hour-' + hour" [class.selected]="checkOutTime().slice(0, 2) === hour" (click)="selectStayTimePart('checkOut', 'hour', hour)">{{ hour }}</button> }
-                      </div>
-                      <div class="stay-time-wheel" aria-label="Хвилина">
-                        @for (minute of stayTimeMinutes; track minute) { <button type="button" [id]="'stay-time-checkOut-minute-' + minute" [class.selected]="checkOutTime().slice(3, 5) === minute" (click)="selectStayTimePart('checkOut', 'minute', minute)">{{ minute }}</button> }
-                      </div>
-                    </div>
-                  </div>
-                }
-              </div>
-            </div>
-            <div class="stay-calendar-header">
-              <button type="button" aria-label="Попередній місяць" (click)="shiftStayMonth(-1)">‹</button>
-              <strong>{{ stayCalendarMonth() | date:'LLLL yyyy':'':'uk' }}</strong>
-              <button type="button" aria-label="Наступний місяць" (click)="shiftStayMonth(1)">›</button>
-            </div>
-            <div class="stay-calendar-grid">
-              @for (weekday of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track weekday) {
-                <span class="stay-weekday">{{ weekday }}</span>
-              }
-              @for (day of stayCalendarDays(); track day.iso) {
-                <button type="button" class="stay-day" [disabled]="isInHouse()" [class.other-month]="!day.currentMonth" [class.selected]="isStayDateSelected(day.iso)" [class.in-range]="isStayDateInRange(day.iso)" (click)="selectStayDate(day.iso)">
-                  {{ day.date | date:'d' }}
-                </button>
-              }
-            </div>
-            <div class="stay-picker-hint">Оберіть дату заїзду, потім дату виїзду</div>
-            <button class="stay-picker-done" type="button" (click)="stayPickerOpen.set(false)">Готово</button>
-          </div>
-        }
+        <app-stay-period-picker
+          [checkIn]="editCheckIn()"
+          [checkOut]="editCheckOut()"
+          [datesDisabled]="isInHouse()"
+          [checkInTimeDisabled]="isInHouse()"
+          (checkInChange)="editCheckIn.set($event)"
+          (checkOutChange)="editCheckOut.set($event)"
+        />
 
         <label class="field-label">Категорія номера</label>
         <select
@@ -457,141 +395,9 @@
         }
       </section>
 
-      <section class="block">
-        <h2>Додаткові гості</h2>
+      <app-reservation-guest-sections [tab]="this" />
 
-        @if (hasPrimaryGuestDraft()) {
-          <button
-            class="secondary-button full-width"
-            type="button"
-            (click)="createPrimaryGuestProfile()"
-          >
-            Додати профайл основного гостя
-          </button>
-        }
 
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>Знайти гостя</mat-label>
-
-          <input
-            matInput
-            [value]="additionalGuestSearch()"
-            (input)="onAdditionalGuestSearch($any($event.target).value)"
-            [matAutocomplete]="additionalGuestAutocomplete"
-            placeholder="ПІБ або телефон"
-          />
-
-          <mat-autocomplete
-            #additionalGuestAutocomplete="matAutocomplete"
-            (optionSelected)="addAdditionalGuest($event.option.value)"
-          >
-            @for (profile of filteredAdditionalGuests(); track profile.id) {
-              <mat-option [value]="profile">
-                {{ getProfileFullName(profile) }}
-                ·
-                {{ profile.phoneNumber || 'Без телефону' }}
-              </mat-option>
-            }
-          </mat-autocomplete>
-        </mat-form-field>
-
-        @if (
-          additionalGuestSearch().trim().length >= 2 &&
-          !hasAdditionalGuestMatch()
-        ) {
-          <button
-            class="secondary-button full-width"
-            type="button"
-            (click)="createAdditionalGuestProfile()"
-          >
-            Додати профайл нового додаткового гостя
-          </button>
-        }
-
-        <div class="additional-guests">
-          @for (guestId of editGuestIds(); track guestId) {
-            @if (getProfileById(guestId); as guest) {
-              <div class="additional-guest">
-                <button
-                  class="additional-guest-profile"
-                  type="button"
-                  (click)="openProfile(guestId)"
-                  [attr.aria-label]="'Відкрити профайл ' + getProfileFullName(guest)"
-                >
-                  <div class="additional-guest-copy">
-                  <div class="additional-guest-heading">
-                    <span class="profile-link">
-                      {{ getProfileFullName(guest) }}
-                    </span>
-                    @if (guest.comment) {
-                      <small class="profile-comment">{{ guest.comment }}</small>
-                    }
-                  </div>
-                  <small>
-                    {{ guest.phoneNumber || 'Телефон не вказаний' }}
-                  </small>
-                  </div>
-                </button>
-
-                <button
-                  class="remove-button"
-                  type="button"
-                  [attr.aria-label]="'Видалити ' + getProfileFullName(guest)"
-                  (click)="$event.stopPropagation(); removeAdditionalGuest(guestId)"
-                >
-                  ×
-                </button>
-              </div>
-            }
-          } @empty {
-            <p class="muted">Додаткових гостей немає.</p>
-          }
-        </div>
-      </section>
-
-      @if (isCreateMode()) {
-        <section class="block">
-          <h2>Коментар</h2>
-          <textarea
-            class="text-input comment-input"
-            [value]="autoComment()"
-            (input)="autoComment.set($any($event.target).value)"
-            placeholder="Додайте коментар до бронювання..."
-            rows="4"
-          ></textarea>
-        </section>
-      } @else {
-        <section class="block">
-          <h2>Коментарі</h2>
-          @if (commentsLoading()) {
-            <p class="muted">Завантаження коментарів…</p>
-          } @else {
-            <div class="comments-list">
-              @for (comment of comments(); track comment.id) {
-                <div class="comment-item">
-                  <div class="comment-content">
-                    <span>{{ comment.text }}</span>
-                    <small>{{ comment.createdAt | date:'dd.MM.yyyy HH:mm' }}</small>
-                  </div>
-                  <button class="remove-button comment-remove" type="button" [disabled]="commentBusy()" aria-label="Видалити коментар" (click)="deleteComment(comment.id)">×</button>
-                </div>
-              } @empty {
-                <p class="muted">Коментарів поки немає.</p>
-              }
-            </div>
-          }
-          <textarea
-            class="text-input comment-input"
-            [value]="newComment()"
-            (input)="newComment.set($any($event.target).value)"
-            placeholder="Введіть коментар..."
-            rows="4"
-          ></textarea>
-          <button class="secondary-button" type="button" [disabled]="commentBusy() || !newComment().trim()" (click)="addComment()">
-            Зберегти коментар
-          </button>
-        </section>
-      }
     </div>
 
     @if (saveError()) {
@@ -680,66 +486,4 @@
     </footer>
   }
 
-  @if (cancellationDialogOpen()) {
-    <div class="cancel-dialog-backdrop" (click)="closeCancellationDialog()">
-      <section
-        class="cancel-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cancel-dialog-title"
-        (click)="$event.stopPropagation()"
-      >
-        <div class="cancel-dialog-heading">
-          <div>
-            <span class="cancel-dialog-eyebrow">Скасування бронювання</span>
-            <h2 id="cancel-dialog-title">Оберіть причину</h2>
-          </div>
-          <button
-            class="cancel-dialog-close"
-            type="button"
-            aria-label="Закрити"
-            [disabled]="actionBusy()"
-            (click)="closeCancellationDialog()"
-          >×</button>
-        </div>
-
-        <div class="cancel-reason-list">
-          @for (reason of cancellationReasons; track reason.value) {
-            <label class="cancel-reason-option">
-              <input
-                type="radio"
-                name="reservation-cancellation-reason"
-                [value]="reason.value"
-                [checked]="selectedCancellationReason() === reason.value"
-                [disabled]="actionBusy()"
-                (change)="selectedCancellationReason.set(reason.value)"
-              />
-              <span>{{ reason.label }}</span>
-            </label>
-          }
-        </div>
-
-        @if (cancellationError()) {
-          <div class="cancel-dialog-error" role="alert">{{ cancellationError() }}</div>
-        }
-
-        <div class="cancel-dialog-actions">
-          <button
-            class="secondary-button"
-            type="button"
-            [disabled]="actionBusy()"
-            (click)="closeCancellationDialog()"
-          >Скасувати</button>
-          <button
-            class="danger-button"
-            type="button"
-            [disabled]="!selectedCancellationReason() || actionBusy()"
-            (click)="confirmCancellation()"
-          >
-            {{ actionBusy() ? 'Скасування…' : 'Підтвердити скасування' }}
-          </button>
-        </div>
-      </section>
-    </div>
-  }
-</div>
+  </div>

@@ -2,6 +2,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   EventEmitter,
   Input,
@@ -10,7 +11,7 @@ import {
   Output,
   signal
 } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -36,6 +37,7 @@ import { Nationality } from '../../../../core/models/enums/nationality.enum';
 import { DocumentType } from '../../../../core/models/enums/document-type.enum';
 import { BalanceAccountStatus } from '../../../../core/models/enums/balance-account-status.enum';
 import { BalanceTransactionType } from '../../../../core/models/enums/balance-transaction-type.enum';
+import { ProfileHistoryPanels } from './profile-history-panels';
 
 type ProfileField =
   | 'firstName'
@@ -80,7 +82,7 @@ interface DocumentForm {
 @Component({
   selector: 'app-profiles-tab',
   standalone: true,
-  imports: [FormsModule, DatePipe, DecimalPipe],
+  imports: [FormsModule, ProfileHistoryPanels],
   templateUrl: './profiles-tab.html',
   styleUrl: './profiles-tab.scss'
 })
@@ -88,6 +90,7 @@ export class ProfilesTab implements OnInit {
   private tabIsActive = false;
   private initialized = false;
 
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly profileService = inject(ProfileService);
@@ -234,6 +237,9 @@ export class ProfilesTab implements OnInit {
   readonly documentForm = signal<DocumentForm>(this.emptyDocumentForm());
   readonly editingDocumentId = signal<number | null>(null);
   readonly showDocumentForm = signal(false);
+  private routeRequestVersion = 0;
+  private historyRequestVersion = 0;
+  private balanceAccountsRequestVersion = 0;
 
   readonly documentTypeLabels: Record<DocumentType, string> = {
     [DocumentType.PASSPORT]: 'Паспорт',
@@ -247,18 +253,23 @@ export class ProfilesTab implements OnInit {
 
   ngOnInit(): void {
     this.initialized = true;
-    this.route.paramMap.subscribe(params => this.loadRoute(params.get('id')));
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => this.loadRoute(params.get('id')));
   }
 
   private refreshOnTabActivation(): void {
     if (this.creatingProfile()) return;
     const reservationId = Number(this.route.snapshot.paramMap.get('id'));
     if (Number.isInteger(reservationId) && reservationId > 0) {
-      this.loadProfiles(reservationId);
+      this.loadProfiles(reservationId, ++this.routeRequestVersion);
     }
   }
 
   private loadRoute(idParam: string | null): void {
+    const requestVersion = ++this.routeRequestVersion;
+    this.historyRequestVersion++;
+    this.balanceAccountsRequestVersion++;
+    this.loadingHistory.set(false);
+    this.loadingBalanceAccounts.set(false);
     const reservationId = Number(idParam);
 
     if (idParam === 'new') {
@@ -274,10 +285,10 @@ export class ProfilesTab implements OnInit {
       return;
     }
 
-    this.loadProfiles(reservationId);
+    this.loadProfiles(reservationId, requestVersion);
   }
 
-  private loadProfiles(reservationId: number): void {
+  private loadProfiles(reservationId: number, requestVersion: number): void {
     this.loading.set(true);
     this.error.set('');
 
@@ -285,9 +296,12 @@ export class ProfilesTab implements OnInit {
       reservation: this.reservationService.getById(reservationId),
       allProfiles: this.profileService.getAll()
     }).pipe(
-      finalize(() => this.loading.set(false))
+      finalize(() => {
+        if (requestVersion === this.routeRequestVersion) this.loading.set(false);
+      })
     ).subscribe({
       next: ({ reservation, allProfiles }) => {
+        if (requestVersion !== this.routeRequestVersion) return;
         this.reservation.set(reservation);
         const guestIds = new Set<number>([
           ...(reservation.primaryGuest ? [reservation.primaryGuest.id] : []),
@@ -314,6 +328,7 @@ export class ProfilesTab implements OnInit {
         }
       },
       error: error => {
+        if (requestVersion !== this.routeRequestVersion) return;
         this.error.set(
           error?.error?.message ||
           error?.message ||
@@ -369,13 +384,20 @@ export class ProfilesTab implements OnInit {
   }
 
   private loadHistory(profileId: number): void {
+    const requestVersion = ++this.historyRequestVersion;
     this.loadingHistory.set(true);
 
     this.profileService.getReservations(profileId).pipe(
-      finalize(() => this.loadingHistory.set(false))
+      finalize(() => {
+        if (requestVersion === this.historyRequestVersion) this.loadingHistory.set(false);
+      })
     ).subscribe({
-      next: history => this.history.set(history),
-      error: () => this.history.set([])
+      next: history => {
+        if (requestVersion === this.historyRequestVersion && this.selectedProfileId() === profileId) this.history.set(history);
+      },
+      error: () => {
+        if (requestVersion === this.historyRequestVersion && this.selectedProfileId() === profileId) this.history.set([]);
+      }
     });
   }
 
@@ -621,6 +643,7 @@ export class ProfilesTab implements OnInit {
   }
 
   private loadBalanceAccounts(profileId: number): void {
+    const requestVersion = ++this.balanceAccountsRequestVersion;
     const hotelId = this.reservation()?.room?.hotelId;
 
     this.balanceError.set('');
@@ -628,14 +651,18 @@ export class ProfilesTab implements OnInit {
 
     if (!hotelId) {
       this.balanceAccounts.set([]);
+      this.loadingBalanceAccounts.set(false);
       return;
     }
 
     this.loadingBalanceAccounts.set(true);
     this.balanceAccountService.getAllByProfileAndHotel(profileId, hotelId).pipe(
-      finalize(() => this.loadingBalanceAccounts.set(false))
+      finalize(() => {
+        if (requestVersion === this.balanceAccountsRequestVersion) this.loadingBalanceAccounts.set(false);
+      })
     ).subscribe({
       next: accounts => {
+        if (requestVersion !== this.balanceAccountsRequestVersion || this.selectedProfileId() !== profileId || this.reservation()?.room?.hotelId !== hotelId) return;
         this.balanceAccounts.set(accounts);
         const expandedAccountId = this.expandedAccountId();
         if (expandedAccountId !== null && accounts.some(account => account.id === expandedAccountId)) {
@@ -645,6 +672,7 @@ export class ProfilesTab implements OnInit {
         }
       },
       error: error => {
+        if (requestVersion !== this.balanceAccountsRequestVersion || this.selectedProfileId() !== profileId || this.reservation()?.room?.hotelId !== hotelId) return;
         this.balanceAccounts.set([]);
         this.balanceError.set(
           error?.error?.message ||

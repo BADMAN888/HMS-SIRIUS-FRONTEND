@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, effect, inject, OnInit, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,6 +14,8 @@ import { AccrualService } from '../../../core/services/accrual.service';
 import { FolioResponse } from '../../../core/models/billing/folio-response.model';
 import { AccrualResponse } from '../../../core/models/billing/accrual-response.model';
 import { FolioStatus } from '../../../core/models/enums/folio-status.enum';
+import { HotelContextService } from '../../../core/services/hotel-context.service';
+import { apiErrorMessage } from '../../../core/utils/api-error-message';
 
 @Component({
   selector: 'app-in-house',
@@ -23,13 +25,15 @@ import { FolioStatus } from '../../../core/models/enums/folio-status.enum';
     DecimalPipe,
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    RouterLink
   ],
   templateUrl: './in-house.html',
   styleUrl: './in-house.scss'
 })
 export class InHouseComponent implements OnInit {
   private readonly reservationService = inject(ReservationService);
+  private readonly hotelContext = inject(HotelContextService);
   private readonly folioService = inject(FolioService);
   private readonly accrualService = inject(AccrualService);
   private readonly router = inject(Router);
@@ -39,40 +43,72 @@ export class InHouseComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly amountError = signal(false);
   readonly totalsByReservationId = signal<Record<number, number>>({});
+  readonly contextReady = this.hotelContext.ready;
+  readonly selectedHotelId = this.hotelContext.selectedHotelId;
+  private lastLoadedHotelId: number | null | undefined;
+  private requestVersion = 0;
+
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotelId;
+      this.requestVersion++;
+      this.loading.set(false);
+      this.error.set(null);
+      this.guests.set([]);
+      this.totalsByReservationId.set({});
+      this.amountError.set(false);
+      if (hotelId !== null) this.loadGuests();
+    });
+  }
 
   ngOnInit(): void {
-    this.loadGuests();
+    this.hotelContext.loadHotels().subscribe({ error: error => this.error.set(apiErrorMessage(error, 'Не вдалося завантажити доступні готелі.')) });
   }
 
   loadGuests(): void {
+    const hotelId = this.hotelContext.selectedHotelId();
+    if (hotelId === null) {
+      this.requestVersion++;
+      this.loading.set(false);
+      this.error.set(null);
+      this.guests.set([]);
+      this.totalsByReservationId.set({});
+      this.amountError.set(false);
+      return;
+    }
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true);
     this.error.set(null);
     this.amountError.set(false);
 
     forkJoin({
       reservations: this.reservationService.getByStatus(ReservationStatus.IN_HOUSE),
-      folios: this.folioService.getAll().pipe(catchError(() => {
-        this.amountError.set(true);
+      folios: this.folioService.getByHotelId(hotelId).pipe(catchError(() => {
+        if (requestVersion === this.requestVersion) this.amountError.set(true);
         return of([] as FolioResponse[]);
       })),
-      accruals: this.accrualService.getAll().pipe(catchError(() => {
-        this.amountError.set(true);
+      accruals: this.accrualService.getUnassignedByHotelId(hotelId).pipe(catchError(() => {
+        if (requestVersion === this.requestVersion) this.amountError.set(true);
         return of([] as AccrualResponse[]);
       }))
     })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => {
+        if (requestVersion === this.requestVersion) this.loading.set(false);
+      }))
       .subscribe({
         next: data => {
-          this.guests.set(data.reservations);
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
+          this.guests.set(data.reservations.filter(reservation => reservation.room?.hotelId === hotelId));
           this.totalsByReservationId.set(this.calculateTotals(data.folios, data.accruals));
         },
         error: error => {
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
           this.guests.set([]);
           this.totalsByReservationId.set({});
-          this.error.set(
-            error?.error?.message ||
-            'Не вдалося завантажити список гостей.'
-          );
+          this.error.set(apiErrorMessage(error, 'Не вдалося завантажити список гостей.'));
         }
       });
   }

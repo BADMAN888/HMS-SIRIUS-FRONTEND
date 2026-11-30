@@ -46,8 +46,9 @@ export class ProfileService {
     return this.http.get<ProfilePage>(`${this.apiUrl}/search`, { params });
   }
 
-  findSimilar(): Observable<SimilarProfilePair[]> {
-    return this.http.get<SimilarProfilePair[]>(`${this.apiUrl}/similar`);
+  findSimilar(hotelId?: number | null): Observable<SimilarProfilePair[]> {
+    const params = hotelId === null || hotelId === undefined ? undefined : new HttpParams().set('hotelId', hotelId);
+    return this.http.get<SimilarProfilePair[]>(`${this.apiUrl}/similar`, { params });
   }
 
   merge(keepProfileId: number, mergeProfileId: number): Observable<ProfileResponse> {

@@ -1,4 +1,4 @@
-﻿import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { Component, EventEmitter, Input, OnInit, Output, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -13,6 +13,7 @@ import { FacilityPriceResponse } from '../../../core/models/billing/facility-pri
 import { FacilityType } from '../../../core/models/enums/facility-type.enum';
 import { TaxStatus } from '../../../core/models/enums/tax-status.enum';
 import { RoomCategoryResponse } from '../../../core/models/hotel/room-category-response.model';
+import { StayPeriodPicker } from '../../../shared/stay-period-picker/stay-period-picker';
 
 export interface BookingCalculatorHotel {
   id: number;
@@ -22,7 +23,7 @@ export interface BookingCalculatorHotel {
 @Component({
   selector: 'app-booking-calculator',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, CurrencyPipe, StayPeriodPicker],
   templateUrl: './booking-calculator.html',
   styleUrl: './booking-calculator.scss'
 })
@@ -48,28 +49,8 @@ export class BookingCalculator implements OnInit {
   readonly checkInTime = signal('14:00');
   readonly checkOutTime = signal('12:00');
   readonly guestCount = signal(1);
-  readonly periodPickerOpen = signal(true);
-  readonly calendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  readonly calendarDays = computed(() => {
-    const month = this.calendarMonth();
-    const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const start = new Date(first);
-    start.setDate(1 - ((first.getDay() + 6) % 7));
-    return Array.from({ length: 42 }, (_, index) => {
-      const date = new Date(start);
-      date.setDate(start.getDate() + index);
-      return { date, iso: this.localDate(date), currentMonth: date.getMonth() === month.getMonth() };
-    });
-  });
-  readonly periodLabel = computed(() => {
-    const start = this.checkInDate();
-    const end = this.checkOutDate();
-    if (!start) return 'Оберіть дати проживання';
-    return `${this.formatDisplayDate(start)} ${this.checkInTime()} — ${end ? `${this.formatDisplayDate(end)} ${this.checkOutTime()}` : 'оберіть виїзд'}`;
-  });
-  readonly timeHours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
-  readonly timeMinutes = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0'));
-  readonly activeTimePicker = signal<'checkIn' | 'checkOut' | null>(null);
+  readonly checkInDateTime = computed(() => `${this.checkInDate()}T${this.checkInTime()}`);
+  readonly checkOutDateTime = computed(() => this.checkOutDate() ? `${this.checkOutDate()}T${this.checkOutTime()}` : '');
   readonly loading = signal(true);
   readonly facilitiesLoading = signal(false);
   readonly calculating = signal(false);
@@ -86,9 +67,6 @@ export class BookingCalculator implements OnInit {
     { value: TaxStatus.NON_RESIDENT, label: 'Нерезидент' },
     { value: TaxStatus.EXEMPT, label: 'Звільнений від збору' }
   ];
-  dateSelection: 'checkIn' | 'checkOut' = 'checkIn';
-  private hourPicked: 'checkIn' | 'checkOut' | null = null;
-  private minutePicked: 'checkIn' | 'checkOut' | null = null;
 
   ngOnInit(): void {
     this.hotelId.set(this.hotels[0]?.id ?? null);
@@ -132,90 +110,19 @@ export class BookingCalculator implements OnInit {
     this.estimate.set(null);
   }
 
-  togglePeriodPicker(): void {
-    if (!this.periodPickerOpen()) {
-      const date = this.checkInDate() || this.checkOutDate();
-      if (date) {
-        const [year, month] = date.split('-').map(Number);
-        this.calendarMonth.set(new Date(year, month - 1, 1));
-      }
-      this.dateSelection = 'checkIn';
-    }
-    this.periodPickerOpen.update(open => !open);
-  }
-
-  shiftCalendarMonth(offset: number): void {
-    const month = this.calendarMonth();
-    this.calendarMonth.set(new Date(month.getFullYear(), month.getMonth() + offset, 1));
-  }
-
-  selectDate(iso: string): void {
-    if (this.dateSelection === 'checkIn') {
-      this.checkInDate.set(iso);
-      if (this.checkOutDate() && this.checkOutDate() < iso) this.checkOutDate.set('');
-      this.dateSelection = 'checkOut';
-    } else if (iso < this.checkInDate()) {
-      this.checkInDate.set(iso);
-      this.checkOutDate.set('');
-      this.dateSelection = 'checkOut';
-    } else {
-      this.checkOutDate.set(iso);
-      this.dateSelection = 'checkIn';
-    }
+  updateCheckIn(value: string): void {
+    if (!value) return;
+    const [date, time] = value.split('T');
+    this.checkInDate.set(date);
+    if (time) this.checkInTime.set(time.slice(0, 5));
     this.estimate.set(null);
   }
 
-  chooseDateField(which: 'checkIn' | 'checkOut'): void {
-    this.dateSelection = which;
-  }
-
-  isDateSelected(iso: string): boolean {
-    return iso === this.checkInDate() || iso === this.checkOutDate();
-  }
-
-  isDateInRange(iso: string): boolean {
-    const start = this.checkInDate();
-    const end = this.checkOutDate();
-    return Boolean(start && end && iso > start && iso < end);
-  }
-
-  toggleTimePicker(which: 'checkIn' | 'checkOut'): void {
-    const next = this.activeTimePicker() === which ? null : which;
-    this.activeTimePicker.set(next);
-    this.hourPicked = null;
-    this.minutePicked = null;
-    if (next) {
-      const [hour, minute] = this.getTime(which).split(':');
-      window.setTimeout(() => {
-        document.getElementById(`calc-time-${which}-hour-${hour}`)?.scrollIntoView({ block: 'center' });
-        document.getElementById(`calc-time-${which}-minute-${minute}`)?.scrollIntoView({ block: 'center' });
-      });
-    }
-  }
-
-  selectTimePart(which: 'checkIn' | 'checkOut', part: 'hour' | 'minute', value: string): void {
-    const [hour, minute] = this.getTime(which).split(':');
-    const next = part === 'hour' ? `${value}:${minute}` : `${hour}:${value}`;
-    if (which === 'checkIn') this.checkInTime.set(next);
-    else this.checkOutTime.set(next);
+  updateCheckOut(value: string): void {
+    const [date = '', time] = value.split('T');
+    this.checkOutDate.set(date);
+    if (time) this.checkOutTime.set(time.slice(0, 5));
     this.estimate.set(null);
-
-    if (part === 'hour') {
-      this.hourPicked = which;
-      this.minutePicked = null;
-      return;
-    }
-    if (this.hourPicked === which || (this.minutePicked === which && minute === value)) {
-      this.activeTimePicker.set(null);
-      this.hourPicked = null;
-      this.minutePicked = null;
-    } else {
-      this.minutePicked = which;
-    }
-  }
-
-  getTime(which: 'checkIn' | 'checkOut'): string {
-    return which === 'checkIn' ? this.checkInTime() : this.checkOutTime();
   }
 
   updateTaxStatus(value: TaxStatus): void {

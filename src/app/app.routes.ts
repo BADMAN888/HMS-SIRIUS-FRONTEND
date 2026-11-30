@@ -103,6 +103,6 @@ export const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: 'in-house'
+    redirectTo: ''
   }
 ];

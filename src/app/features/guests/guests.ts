@@ -1,8 +1,10 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Nationality } from '../../core/models/enums/nationality.enum';
 import { ProfileResponse } from '../../core/models/profile/profile-response.model';
 import { ProfileService, SimilarProfilePair } from '../../core/services/profile.service';
+import { HotelContextService } from '../../core/services/hotel-context.service';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 
 @Component({
   selector: 'app-guests',
@@ -13,6 +15,7 @@ import { ProfileService, SimilarProfilePair } from '../../core/services/profile.
 })
 export class Guests implements OnInit {
   private readonly profileService = inject(ProfileService);
+  private readonly hotelContext = inject(HotelContextService);
   readonly profiles = signal<ProfileResponse[]>([]);
   readonly totalElements = signal(0);
   readonly totalPages = signal(0);
@@ -24,6 +27,22 @@ export class Guests implements OnInit {
   readonly duplicatesSearched = signal(false);
   readonly similarPairs = signal<SimilarProfilePair[]>([]);
   readonly nationalities = Object.values(Nationality);
+  private lastHotelId: number | null | undefined;
+  private searchVersion = 0;
+
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastHotelId) return;
+      this.lastHotelId = hotelId;
+      this.searchVersion++;
+      this.profiles.set([]);
+      this.similarPairs.set([]);
+      this.duplicatesSearched.set(false);
+      if (hotelId !== null) this.search();
+    });
+  }
 
   firstName = '';
   lastName = '';
@@ -35,9 +54,12 @@ export class Guests implements OnInit {
   vip = '';
   blacklisted = '';
 
-  ngOnInit(): void { this.search(); }
+  ngOnInit(): void { this.hotelContext.loadHotels().subscribe({ error: error => this.error.set(apiErrorMessage(error, 'Не вдалося завантажити доступні готелі.')) }); }
 
   search(page = 0): void {
+    const hotelId = this.hotelContext.selectedHotelId();
+    if (hotelId === null) { this.profiles.set([]); this.totalElements.set(0); this.totalPages.set(0); this.loading.set(false); return; }
+    const requestVersion = ++this.searchVersion;
     this.loading.set(true);
     this.error.set('');
     const filters = {
@@ -49,10 +71,12 @@ export class Guests implements OnInit {
       dateOfBirth: this.dateOfBirth || null,
       nationality: this.nationality || null,
       vip: this.vip === '' ? null : this.vip === 'true',
-      blacklisted: this.blacklisted === '' ? null : this.blacklisted === 'true'
+      blacklisted: this.blacklisted === '' ? null : this.blacklisted === 'true',
+      hotelId
     };
     this.profileService.search(filters, page).subscribe({
       next: result => {
+        if (requestVersion !== this.searchVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         this.profiles.set(result.content);
         this.page.set(result.page);
         this.totalPages.set(result.totalPages);
@@ -60,8 +84,9 @@ export class Guests implements OnInit {
         this.loading.set(false);
       },
       error: error => {
+        if (requestVersion !== this.searchVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         this.loading.set(false);
-        this.error.set(error?.error?.message || 'Не вдалося завантажити профайли.');
+        this.error.set(apiErrorMessage(error, 'Не вдалося завантажити профайли.'));
       }
     });
   }
@@ -69,9 +94,11 @@ export class Guests implements OnInit {
   findDuplicates(): void {
     this.duplicateScan.set(true);
     this.error.set('');
-    this.profileService.findSimilar().subscribe({
-      next: pairs => { this.similarPairs.set(pairs); this.duplicatesSearched.set(true); this.duplicateScan.set(false); },
-      error: error => { this.duplicateScan.set(false); this.error.set(error?.error?.message || 'Не вдалося знайти схожі профайли.'); }
+    const hotelId = this.hotelContext.selectedHotelId();
+    if (hotelId === null) { this.duplicateScan.set(false); return; }
+    this.profileService.findSimilar(hotelId).subscribe({
+      next: pairs => { if (this.hotelContext.selectedHotelId() !== hotelId) return; this.similarPairs.set(pairs); this.duplicatesSearched.set(true); this.duplicateScan.set(false); },
+      error: error => { if (this.hotelContext.selectedHotelId() !== hotelId) return; this.duplicateScan.set(false); this.error.set(error?.error?.message || 'Не вдалося знайти схожі профайли.'); }
     });
   }
 

@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { ReservationService } from '../../../core/services/reservation.service';
@@ -7,6 +7,8 @@ import { RoomService } from '../../../core/services/room.service';
 import { RoomResponse } from '../../../core/models/hotel/room-response.model';
 import { ReservationCheckInResponse } from '../../../core/models/reservation/reservation-check-in-response.model';
 import { ReservationStatus } from '../../../core/models/enums/reservation-status.enum';
+import { HotelContextService } from '../../../core/services/hotel-context.service';
+import { apiErrorMessage } from '../../../core/utils/api-error-message';
 
 @Component({
   selector: 'app-check-in',
@@ -19,12 +21,30 @@ export class CheckIn implements OnInit {
   private readonly reservationService = inject(ReservationService);
   private readonly router = inject(Router);
   private readonly roomService = inject(RoomService);
+  private readonly hotelContext = inject(HotelContextService);
 
   readonly reservations = signal<ReservationCheckInResponse[]>([]);
   readonly selectedDate = signal(this.formatDate(new Date()));
   readonly loading = signal(false);
   readonly error = signal('');
   readonly rooms = signal<RoomResponse[]>([]);
+  private lastLoadedHotelId: number | null | undefined;
+  private requestVersion = 0;
+
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotelId;
+      this.requestVersion++;
+      this.loading.set(false);
+      this.error.set('');
+      this.reservations.set([]);
+      this.rooms.set([]);
+      if (hotelId !== null) this.loadCheckIns();
+    });
+  }
 
   readonly pendingCheckIns = computed(() =>
     this.reservations().filter(
@@ -34,7 +54,7 @@ export class CheckIn implements OnInit {
   );
 
   ngOnInit(): void {
-    this.loadCheckIns();
+    this.hotelContext.loadHotels().subscribe({ error: error => this.error.set(error?.error?.message ?? 'Не вдалося завантажити доступні готелі.') });
   }
 
   onDateChange(event: Event): void {
@@ -53,6 +73,9 @@ export class CheckIn implements OnInit {
   }
 
   private loadCheckIns(): void {
+    const hotelId = this.hotelContext.selectedHotelId();
+    if (hotelId === null) { this.requestVersion++; this.reservations.set([]); this.rooms.set([]); this.loading.set(false); return; }
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true);
     this.error.set('');
 
@@ -60,26 +83,27 @@ export class CheckIn implements OnInit {
       reservations: this.reservationService.getByCheckInDate(
         this.selectedDate()
       ),
-      rooms: this.roomService.getAll().pipe(
+      rooms: this.roomService.getAllByHotelId(hotelId).pipe(
         catchError(() => of([] as RoomResponse[]))
       )
     })
       .pipe(
-        finalize(() => this.loading.set(false))
+        finalize(() => {
+          if (requestVersion === this.requestVersion) this.loading.set(false);
+        })
       )
       .subscribe({
         next: data => {
-          this.reservations.set(data.reservations.filter(item => item.status === ReservationStatus.RESERVED));
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
+          const allowedRoomIds = new Set(data.rooms.filter(room => room.hotelId === hotelId).map(room => room.id));
+          this.reservations.set(data.reservations.filter(item => item.status === ReservationStatus.RESERVED && allowedRoomIds.has(item.roomId)));
           this.rooms.set(data.rooms);
         },
         error: error => {
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
           this.reservations.set([]);
 
-          this.error.set(
-            error?.error?.message ||
-            error?.message ||
-            `Не вдалося завантажити список заїздів. Код відповіді: ${error?.status || 'невідомий'}`
-          );
+          this.error.set(apiErrorMessage(error, 'Не вдалося завантажити список заїздів.'));
         }
       });
   }

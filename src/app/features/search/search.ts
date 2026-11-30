@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { forkJoin, finalize } from 'rxjs';
@@ -15,9 +15,11 @@ import { ProfileService } from '../../core/services/profile.service';
 import { RoomService } from '../../core/services/room.service';
 import { RateService } from '../../core/services/rate.service';
 import { CompanyService } from '../../core/services/company.service';
+import { HotelContextService } from '../../core/services/hotel-context.service';
 import { RoomResponse } from '../../core/models/hotel/room-response.model';
 import { RateResponse } from '../../core/models/billing/rate-response.model';
 import { CompanyResponse } from '../../core/models/company-response.model';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 
 interface SearchFilters {
   confirmationNumber: string; roomNumber: string; rate: string; checkInFrom: string; checkInTo: string;
@@ -41,6 +43,7 @@ export class SearchComponent implements OnInit {
   private readonly roomService = inject(RoomService);
   private readonly rateService = inject(RateService);
   private readonly companyService = inject(CompanyService);
+  private readonly hotelContext = inject(HotelContextService);
 
   readonly reservations = signal<ReservationResponse[]>([]);
   readonly results = signal<ReservationResponse[]>([]);
@@ -63,26 +66,50 @@ export class SearchComponent implements OnInit {
     status: '', firstName: '', lastName: '', middleName: '', phoneNumber: '',
     email: '', dateOfBirth: '', nationality: '', vip: '', inBlackList: ''
   };
+  private lastHotelId: number | null | undefined;
+  private requestVersion = 0;
 
-  ngOnInit(): void { this.load(); }
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastHotelId) return;
+      this.lastHotelId = hotelId;
+      this.requestVersion++;
+      this.loading.set(false);
+      this.error.set(null);
+      this.reservations.set([]);
+      this.results.set([]);
+      if (hotelId !== null) this.load();
+    });
+  }
+
+  ngOnInit(): void { this.hotelContext.loadHotels().subscribe({ error: error => this.error.set(error?.error?.message ?? 'Не вдалося завантажити доступні готелі.') }); }
 
   load(): void {
+    const hotelId = this.hotelContext.selectedHotelId();
+    if (hotelId === null) { this.requestVersion++; this.reservations.set([]); this.results.set([]); this.loading.set(false); return; }
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true);
     this.error.set(null);
     forkJoin({ reservations: this.reservationService.getAll(), profiles: this.profileService.getAll(), rooms: this.roomService.getAll(), rates: this.rateService.getAll(), companies: this.companyService.getAll() })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => {
+        if (requestVersion === this.requestVersion) this.loading.set(false);
+      }))
       .subscribe({
         next: data => {
-          this.reservations.set(data.reservations);
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
+          this.reservations.set(data.reservations.filter(reservation => reservation.room?.hotelId === hotelId));
           this.profiles.set(data.profiles);
-          this.rooms.set(data.rooms);
+          this.rooms.set(data.rooms.filter(room => room.hotelId === hotelId));
           this.rates.set(data.rates);
           this.companies.set(data.companies);
           this.applyFilters();
         },
         error: err => {
+          if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
           this.reservations.set([]); this.profiles.set([]); this.results.set([]);
-          this.error.set(err?.error?.message || 'Не вдалося завантажити дані для пошуку.');
+          this.error.set(apiErrorMessage(err, 'Не вдалося завантажити дані для пошуку.'));
         }
       });
   }

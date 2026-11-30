@@ -1,5 +1,9 @@
 # HMSSIRIUSFRONTEND
 
+## API configuration
+
+See [docs/API_CONFIGURATION.md](docs/API_CONFIGURATION.md) for local development and runtime staging/production API URL setup.
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.2.
 
 ## Development server

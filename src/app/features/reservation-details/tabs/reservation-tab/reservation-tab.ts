@@ -6,11 +6,13 @@ import {
   EventEmitter,
   inject,
   Input,
+  DestroyRef,
   OnInit,
   Output,
   signal
 } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -51,6 +53,8 @@ import { AccrualResponse } from '../../../../core/models/billing/accrual-respons
 import { FolioStatus } from '../../../../core/models/enums/folio-status.enum';
 import { HotelService } from '../../../../core/services/hotel.service';
 import { HotelResponse } from '../../../../core/models/hotel/hotel-response.model';
+import { StayPeriodPicker } from '../../../../shared/stay-period-picker/stay-period-picker';
+import { ReservationGuestSections } from './reservation-guest-sections';
 
 @Component({
   selector: 'app-reservation-tab',
@@ -63,8 +67,9 @@ import { HotelResponse } from '../../../../core/models/hotel/hotel-response.mode
     MatOptionModule,
     MatSelectModule,
     MatIconModule,
-    DatePipe,
-    DecimalPipe
+    DecimalPipe,
+    StayPeriodPicker,
+    ReservationGuestSections
   ],
   templateUrl: './reservation-tab.html',
   styleUrl: './reservation-tab.scss'
@@ -83,6 +88,8 @@ export class ReservationTab implements OnInit {
   }
 
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private routeDataVersion = 0;
   readonly router = inject(Router);
 
   private readonly reservationService = inject(ReservationService);
@@ -136,33 +143,6 @@ export class ReservationTab implements OnInit {
   readonly editGuestIds = signal<number[]>([]);
   readonly editCheckIn = signal('');
   readonly editCheckOut = signal('');
-  readonly stayPickerOpen = signal(false);
-  readonly stayCalendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  readonly stayCalendarDays = computed(() => {
-    const month = this.stayCalendarMonth();
-    const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const start = new Date(first);
-    start.setDate(1 - ((first.getDay() + 6) % 7));
-    return Array.from({ length: 42 }, (_, index) => {
-      const day = new Date(start);
-      day.setDate(start.getDate() + index);
-      return { date: day, iso: this.formatIsoDate(day), currentMonth: day.getMonth() === month.getMonth() };
-    });
-  });
-  readonly stayPeriodLabel = computed(() => {
-    const start = this.editCheckIn();
-    const end = this.editCheckOut();
-    if (!start && !end) return 'Оберіть дати проживання';
-    return `${this.formatStayDate(start)} ${start.slice(11, 16) || '14:00'} — ${this.formatStayDate(end)} ${end.slice(11, 16) || '12:00'}`;
-  });
-  readonly checkInTime = computed(() => this.editCheckIn().slice(11, 16) || '14:00');
-  readonly checkOutTime = computed(() => this.editCheckOut().slice(11, 16) || '12:00');
-  readonly stayTimeHours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
-  readonly stayTimeMinutes = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0'));
-  readonly activeStayTimePicker = signal<'checkIn' | 'checkOut' | null>(null);
-  private readonly hourPickedForTime = signal<'checkIn' | 'checkOut' | null>(null);
-  private readonly minutePickedForTime = signal<'checkIn' | 'checkOut' | null>(null);
-  private stayDateSelection: 'checkIn' | 'checkOut' = 'checkIn';
   readonly editAdults = signal(1);
   readonly editChildren = signal(0);
   readonly editTaxStatus = signal<TaxStatus>(TaxStatus.RESIDENT);
@@ -377,7 +357,7 @@ export class ReservationTab implements OnInit {
   ngOnInit(): void {
     this.initialized = true;
     let previousId = this.route.snapshot.paramMap.get('id');
-    this.route.paramMap.subscribe(params => {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const routeId = params.get('id');
       if (routeId === previousId) return;
       previousId = routeId;
@@ -386,6 +366,17 @@ export class ReservationTab implements OnInit {
         this.isCreateMode.set(false);
         this.isCopyMode.set(false);
         this.loadDataAndReservation(nextId);
+      } else if (routeId === 'new') {
+        const copyFromId = Number(this.route.snapshot.queryParamMap.get('copyFrom'));
+        this.isCreateMode.set(true);
+        this.isCopyMode.set(Number.isInteger(copyFromId) && copyFromId > 0);
+        if (Number.isInteger(copyFromId) && copyFromId > 0) this.loadDataAndReservation(copyFromId);
+        else this.loadCreateFormData();
+      } else {
+        this.routeDataVersion++;
+        this.loading.set(false);
+        this.loadingEditData.set(false);
+        this.error.set('Некоректний ID бронювання.');
       }
     });
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -428,13 +419,17 @@ export class ReservationTab implements OnInit {
   private refreshOnTabActivation(): void {
     const reservationId = Number(this.route.snapshot.paramMap.get('id'));
     if (!Number.isInteger(reservationId) || reservationId <= 0 || this.isCreateMode()) return;
+    const requestVersion = this.routeDataVersion;
 
     this.reservationService.getById(reservationId).subscribe({
       next: reservation => {
+        if (requestVersion !== this.routeDataVersion || reservationId !== Number(this.route.snapshot.paramMap.get('id'))) return;
         this.reservation.set(reservation);
         this.loadReservationBalance(reservationId);
       },
-      error: () => this.loadReservationBalance(reservationId)
+      error: () => {
+        if (requestVersion === this.routeDataVersion && reservationId === Number(this.route.snapshot.paramMap.get('id'))) this.loadReservationBalance(reservationId);
+      }
     });
   }
 
@@ -613,6 +608,7 @@ export class ReservationTab implements OnInit {
   }
 
   private loadCreateFormData(): void {
+    const requestVersion = ++this.routeDataVersion;
     this.loading.set(true);
     this.loadingEditData.set(true);
     this.error.set('');
@@ -627,11 +623,14 @@ export class ReservationTab implements OnInit {
       hotels: this.hotelService.getAll()
     }).pipe(
       finalize(() => {
-        this.loading.set(false);
-        this.loadingEditData.set(false);
+        if (requestVersion === this.routeDataVersion) {
+          this.loading.set(false);
+          this.loadingEditData.set(false);
+        }
       })
     ).subscribe({
       next: data => {
+        if (requestVersion !== this.routeDataVersion) return;
         this.profiles.set(data.profiles);
         this.rates.set(data.rates);
         this.roomCategories.set(data.roomCategories);
@@ -711,6 +710,7 @@ export class ReservationTab implements OnInit {
         if (checkOut) this.editCheckOut.set(this.toDateTimeLocal(checkOut));
       },
       error: error => {
+        if (requestVersion !== this.routeDataVersion) return;
         this.error.set(
           error?.error?.message ||
           error?.message ||
@@ -721,6 +721,7 @@ export class ReservationTab implements OnInit {
   }
 
   private loadDataAndReservation(id: number): void {
+    const requestVersion = ++this.routeDataVersion;
     this.loading.set(true);
     this.loadingEditData.set(true);
     this.error.set('');
@@ -738,11 +739,14 @@ export class ReservationTab implements OnInit {
       hotels: this.hotelService.getAll()
     }).pipe(
       finalize(() => {
-        this.loading.set(false);
-        this.loadingEditData.set(false);
+        if (requestVersion === this.routeDataVersion) {
+          this.loading.set(false);
+          this.loadingEditData.set(false);
+        }
       })
     ).subscribe({
       next: data => {
+        if (requestVersion !== this.routeDataVersion) return;
         this.profiles.set(data.profiles);
         this.rates.set(data.rates);
         this.roomCategories.set(data.roomCategories);
@@ -763,6 +767,7 @@ export class ReservationTab implements OnInit {
         }
       },
       error: error => {
+        if (requestVersion !== this.routeDataVersion) return;
         this.error.set(
           error?.error?.message ||
           error?.message ||
@@ -854,113 +859,11 @@ export class ReservationTab implements OnInit {
     return value.length === 16 ? `${value}:00` : value;
   }
 
-  toggleStayPicker(): void {
-    if (!this.stayPickerOpen()) {
-      const current = this.editCheckIn() || this.editCheckOut();
-      if (current) {
-        const [year, month] = current.slice(0, 10).split('-').map(Number);
-        this.stayCalendarMonth.set(new Date(year, month - 1, 1));
-      }
-      this.stayDateSelection = this.editCheckIn() && !this.editCheckOut() ? 'checkOut' : 'checkIn';
-    }
-    this.stayPickerOpen.update(open => !open);
-  }
-
-  shiftStayMonth(offset: number): void {
-    const month = this.stayCalendarMonth();
-    this.stayCalendarMonth.set(new Date(month.getFullYear(), month.getMonth() + offset, 1));
-  }
-
-  selectStayDate(iso: string): void {
-    const selection = this.stayDateSelection;
-    if (selection === 'checkIn') {
-      const time = this.checkInTime();
-      this.editCheckIn.set(`${iso}T${time}`);
-      const end = this.editCheckOut();
-      if (end && end.slice(0, 10) <= iso) this.editCheckOut.set('');
-      this.stayDateSelection = 'checkOut';
-      return;
-    }
-
-    const start = this.editCheckIn();
-    if (start && iso < start.slice(0, 10)) {
-      this.editCheckIn.set(`${iso}T${this.checkInTime()}`);
-      this.editCheckOut.set('');
-      this.stayDateSelection = 'checkOut';
-      return;
-    }
-    this.editCheckOut.set(`${iso}T${this.checkOutTime()}`);
-    this.stayDateSelection = 'checkIn';
-  }
-
-  isStayDateSelected(iso: string): boolean {
-    return iso === this.editCheckIn().slice(0, 10) || iso === this.editCheckOut().slice(0, 10);
-  }
-
-  isStayDateInRange(iso: string): boolean {
-    const start = this.editCheckIn().slice(0, 10);
-    const end = this.editCheckOut().slice(0, 10);
-    return Boolean(start && end && iso > start && iso < end);
-  }
-
-  setStayTime(which: 'checkIn' | 'checkOut', value: string): void {
-    const isCheckIn = which === 'checkIn';
-    const current = isCheckIn ? this.editCheckIn() : this.editCheckOut();
-    const date = current.slice(0, 10);
-    const next = date ? `${date}T${value}` : '';
-    if (isCheckIn) this.editCheckIn.set(next);
-    else this.editCheckOut.set(next);
-  }
-
-  toggleStayTimePicker(which: 'checkIn' | 'checkOut'): void {
-    const next = this.activeStayTimePicker() === which ? null : which;
-    this.activeStayTimePicker.set(next);
-    this.hourPickedForTime.set(null);
-    this.minutePickedForTime.set(null);
-    if (next) {
-      const [hour, minute] = (which === 'checkIn' ? this.checkInTime() : this.checkOutTime()).split(':');
-      window.setTimeout(() => {
-        document.getElementById(`stay-time-${which}-hour-${hour}`)?.scrollIntoView({ block: 'center' });
-        document.getElementById(`stay-time-${which}-minute-${minute}`)?.scrollIntoView({ block: 'center' });
-      });
-    }
-  }
-
-  selectStayTimePart(which: 'checkIn' | 'checkOut', part: 'hour' | 'minute', value: string): void {
-    const current = which === 'checkIn' ? this.checkInTime() : this.checkOutTime();
-    const [hour, minute] = current.split(':');
-    this.setStayTime(which, part === 'hour' ? `${value}:${minute}` : `${hour}:${value}`);
-    if (part === 'hour') {
-      this.hourPickedForTime.set(which);
-      this.minutePickedForTime.set(null);
-      return;
-    }
-
-    const confirmingSameMinute = this.minutePickedForTime() === which && minute === value;
-    if (this.hourPickedForTime() === which || confirmingSameMinute) {
-      this.closeStayTimePicker();
-    } else {
-      this.minutePickedForTime.set(which);
-    }
-  }
-
-  closeStayTimePicker(): void {
-    this.activeStayTimePicker.set(null);
-    this.hourPickedForTime.set(null);
-    this.minutePickedForTime.set(null);
-  }
-
   private formatIsoDate(date: Date): string {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
-  }
-
-  private formatStayDate(value: string): string {
-    if (!value) return '—';
-    const [year, month, day] = value.slice(0, 10).split('-');
-    return `${day}.${month}.${year}`;
   }
 
   onRoomCategoryChange(categoryId: number | null): void {

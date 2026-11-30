@@ -99,117 +99,12 @@
   option { background: #10243a; color: #e7f0f9; }
 }
 
-.period-field { position: relative; }
-
-.period-trigger {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 46px;
-  padding: 0 12px;
-  border: 1px solid #294766;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #102943, #0b1d32);
-  color: #e7f0f9;
-  text-align: left;
-  cursor: pointer;
-  &:hover, &[aria-expanded='true'] { border-color: #4b9bd1; box-shadow: 0 0 0 3px rgba(75, 155, 209, 0.11); }
-  strong { min-width: 0; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-}
-
-.period-icon { color: #8dcaff; font-size: 17px; }
-.period-chevron { margin-left: auto; color: #86a1bb; }
-
-.period-picker {
-  display: grid;
-  gap: 13px;
-  margin-top: 9px;
-  padding: 13px;
-  border: 1px solid #294766;
-  border-radius: 13px;
-  background: linear-gradient(160deg, #0c2239, #08192c 75%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
-}
-
-.period-time-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.period-time-field { position: relative; min-width: 0; }
-.period-time-field > span { display: block; margin-bottom: 6px; color: #a9bfd5; font-size: 10px; font-weight: 600; }
-
-.period-time-input {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 38px;
-  padding: 0 9px;
-  border: 1px solid #294766;
-  border-radius: 8px;
-  background: rgba(5, 19, 34, 0.8);
-  color: #e7f0f9;
-  text-align: left;
-  cursor: pointer;
-  &:hover, &.open { border-color: #438bc3; }
-  strong { font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: 0.35px; }
-}
-
-.period-clock {
-  position: relative;
-  flex: 0 0 14px;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid #77b9e8;
-  border-radius: 50%;
-  &::before { position: absolute; top: 2px; left: 5px; width: 1px; height: 5px; background: #b6dcf6; content: ''; }
-  &::after { position: absolute; top: 6px; left: 6px; width: 4px; height: 1px; background: #b6dcf6; content: ''; transform: rotate(25deg); transform-origin: left center; }
-}
-
-.period-time-picker {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 20;
-  width: min(210px, calc(100vw - 72px));
-  padding: 10px;
-  border: 1px solid #315678;
-  border-radius: 11px;
-  background: #0c2036;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.48);
-}
-
-.period-time-picker-right { right: 0; left: auto; }
-.period-time-picker-title { display: flex; justify-content: space-between; margin-bottom: 8px; color: #a9bfd5; font-size: 10px; strong { color: #9ed5ff; font-size: 14px; font-variant-numeric: tabular-nums; } }
-.period-time-headings, .period-time-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.period-time-headings { margin-bottom: 4px; color: #738da8; font-size: 8px; font-weight: 700; letter-spacing: 0.7px; text-align: center; }
-.period-time-wheel { display: flex; flex-direction: column; gap: 2px; max-height: 130px; padding: 3px; overflow-y: auto; border: 1px solid rgba(40, 71, 102, 0.7); border-radius: 8px; background: rgba(4, 17, 31, 0.58); scrollbar-width: none; scroll-behavior: smooth;
-  &::-webkit-scrollbar { display: none; width: 0; height: 0; }
-  button { flex: 0 0 27px; min-height: 27px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #c5d8e9; font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; &:hover { background: #143653; color: #fff; } &.selected { border-color: rgba(95, 174, 230, 0.42); background: linear-gradient(135deg, #2874a9, #19527e); color: #fff; font-weight: 700; } }
-}
-
-.calculator-calendar-header { display: flex; align-items: center; justify-content: space-between;
-  margin: 2px 0 5px;
-  strong { color: #dce8f6; font-size: 12px; text-transform: capitalize; }
-  button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #294c6b; border-radius: 10px; background: linear-gradient(145deg, #143452, #0d243b); color: #c9e7ff; font-size: 21px; cursor: pointer; transition: 150ms ease; &:hover { border-color: #4b9bd1; background: #174469; transform: translateY(-1px); } }
-}
-
-.calculator-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px;
-  > span { padding: 8px 0 5px; color: #7897b3; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-align: center; text-transform: uppercase; }
-  > button { min-height: 42px; border: 1px solid transparent; border-radius: 10px; background: rgba(13, 37, 60, .42); color: #d4e4f3; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: 140ms ease;
-    &:hover { border-color: #3678a8; background: #174469; color: #fff; transform: translateY(-1px); }
-    &.in-range { border-color: rgba(67, 145, 198, .12); background: rgba(30, 91, 137, .42); color: #e5f4ff; }
-    &.selected { border-color: #64b7ed; background: linear-gradient(145deg, #318cc2, #1c6293); color: #fff; font-weight: 800; box-shadow: 0 5px 14px rgba(18, 98, 150, .3), inset 0 1px 0 rgba(255,255,255,.16); }
-    &.other-month { background: transparent; color: #536e87; font-weight: 500; }
-  }
-}
-
 .guest-counter { display: grid; grid-template-columns: 42px minmax(30px, 1fr) 42px; align-items: center; min-height: 43px; overflow: hidden; border: 1px solid #294766; border-radius: 9px; background: rgba(5, 19, 34, .76);
   button { display: grid; place-items: center; align-self: stretch; border: 0; background: #102943; color: #e7f0f9; font: inherit; font-size: 22px; cursor: pointer; transition: background 150ms ease; &:hover:not(:disabled) { background: #174469; } &:disabled { opacity: .35; cursor: not-allowed; } }
   button:first-child { border-right: 1px solid rgba(41, 71, 102, .55); }
   button:last-child { border-left: 1px solid rgba(41, 71, 102, .55); }
 }
 .guest-counter-value { color: #eef6ff; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
-
-.period-picker-hint { margin: -3px 0 0; color: #718ba5; font-size: 9px; line-height: 1.4; }
 
 .full-field { grid-column: 1 / -1; }
 
@@ -303,7 +198,6 @@
   .calculator-header h2 { font-size: 16px; }
   .calculator-title-icon { flex-basis: 36px; width: 36px; height: 36px; }
   .calculator-fields { gap: 11px; }
-  .calculator-calendar-grid { gap: 3px; > button { min-height: 38px; font-size: 14px; } }
 }
 
 @media (max-width: 380px) {

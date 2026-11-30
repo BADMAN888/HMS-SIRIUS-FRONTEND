@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectorRef, Component, computed, effect, HostListener, OnInit, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { catchError, finalize, of } from 'rxjs';
 import { HotelGridService } from '../../core/services/hotel-grid.service';
 import { HotelGridReservationResponse } from '../../core/models/hotel-grid/hotel-grid-reservation-response.model';
@@ -10,13 +10,17 @@ import { ReservationRequest } from '../../core/models/reservation/reservation-re
 import { ReservationResponse } from '../../core/models/reservation/reservation-response.model';
 import { RoomStatus } from '../../core/models/enums/room-status.enum';
 import { RoomService } from '../../core/services/room.service';
+import { HotelContextService } from '../../core/services/hotel-context.service';
 import { BookingCalculator, BookingCalculatorHotel } from './booking-calculator/booking-calculator';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { GridDatePicker } from './grid-date-picker';
+import { NewBookingLink } from './new-booking-link';
 
 
 @Component({
   selector: 'app-hotel-grid',
   standalone: true,
-  imports: [DatePipe, RouterLink, BookingCalculator],
+  imports: [DatePipe, BookingCalculator, GridDatePicker, NewBookingLink],
   templateUrl: './hotel-grid.html',
   styleUrl: './hotel-grid.scss'
 })
@@ -24,17 +28,16 @@ export class HotelGrid implements OnInit {
   private readonly hotelGridService = inject(HotelGridService);
   private readonly reservationService = inject(ReservationService);
   private readonly roomService = inject(RoomService);
+  private readonly hotelContext = inject(HotelContextService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly dayWidth = 92;
   readonly roomColumnWidth = 140;
   readonly shiftDays = 10;
-  calendarOpen = false;
-  calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
-  days: Date[] = [];
-  rooms: HotelGridRoomResponse[] = [];
+  readonly days = signal<Date[]>([]);
+  readonly rooms = signal<HotelGridRoomResponse[]>([]);
 
   startDateValue = '';
   endDateValue = '';
@@ -57,14 +60,28 @@ export class HotelGrid implements OnInit {
   private cellSelection: { roomId: number; startIndex: number; endIndex: number } | null = null;
   private reservationMove: { reservation: HotelGridReservationResponse; fromRoomId: number; startX: number; startY: number; moved: boolean } | null = null;
   private suppressReservationClick = false;
+  private lastLoadedHotelId: number | null | undefined;
+  private gridRequestVersion = 0;
 
-  get numberOfDays(): number {
-    return this.days.length;
+  constructor() {
+    effect(() => {
+      if (!this.hotelContext.ready()) return;
+      const hotelId = this.hotelContext.selectedHotelId();
+      if (hotelId === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = hotelId;
+      this.gridRequestVersion++;
+      this.rooms.set([]);
+      this.error = '';
+      if (hotelId !== null) this.loadGrid();
+      else this.cdr.detectChanges();
+    });
   }
 
-  get roomGroups(): { categoryId: number; categoryName: string; rooms: HotelGridRoomResponse[] }[] {
+  readonly numberOfDays = computed(() => this.days().length);
+
+  readonly roomGroups = computed(() => {
     const groups = new Map<number, { categoryId: number; categoryName: string; rooms: HotelGridRoomResponse[] }>();
-    for (const room of this.rooms) {
+    for (const room of this.rooms()) {
       let group = groups.get(room.categoryId);
       if (!group) {
         group = { categoryId: room.categoryId, categoryName: room.categoryName, rooms: [] };
@@ -78,13 +95,13 @@ export class HotelGrid implements OnInit {
         rooms: group.rooms.sort((a, b) => a.roomNumber.localeCompare(b.roomNumber, 'uk', { numeric: true }))
       }))
       .sort((a, b) => a.categoryName.localeCompare(b.categoryName, 'uk'));
-  }
+  });
 
-  get calculatorHotels(): BookingCalculatorHotel[] {
+  readonly calculatorHotels = computed((): BookingCalculatorHotel[] => {
     const hotels = new Map<number, string>();
-    for (const room of this.rooms) hotels.set(room.hotelId, room.hotelName);
+    for (const room of this.rooms()) hotels.set(room.hotelId, room.hotelName);
     return [...hotels].map(([id, name]) => ({ id, name }));
-  }
+  });
 
   ngOnInit(): void {
     const today = this.startOfDay(new Date());
@@ -94,7 +111,7 @@ export class HotelGrid implements OnInit {
 
     this.syncDateInputs();
     this.updateDays();
-    this.loadGrid();
+    this.hotelContext.loadHotels().subscribe({ error: error => { this.error = error?.error?.message ?? 'Не вдалося завантажити доступні готелі.'; this.cdr.detectChanges(); } });
   }
 
   movePeriod(offset: number): void {
@@ -135,29 +152,9 @@ export class HotelGrid implements OnInit {
     this.loadGrid();
   }
 
-  toggleCalendar(): void {
-    this.calendarOpen = !this.calendarOpen;
-    const selected = this.parseInputDate(this.startDateValue);
-    if (!Number.isNaN(selected.getTime())) this.calendarMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
-  }
-
-  shiftCalendarMonth(offset: number): void {
-    this.calendarMonth = new Date(this.calendarMonth.getFullYear(), this.calendarMonth.getMonth() + offset, 1);
-  }
-
-  get calendarDays(): { date: Date; iso: string; currentMonth: boolean }[] {
-    const first = new Date(this.calendarMonth.getFullYear(), this.calendarMonth.getMonth(), 1);
-    const start = this.addDays(first, -((first.getDay() + 6) % 7));
-    return Array.from({ length: 42 }, (_, index) => {
-      const date = this.addDays(start, index);
-      return { date, iso: this.formatDate(date), currentMonth: date.getMonth() === this.calendarMonth.getMonth() };
-    });
-  }
-
-  selectCalendarDate(iso: string): void {
+  selectStartDate(iso: string): void {
     this.startDateValue = iso;
     this.applyDateRange();
-    this.calendarOpen = false;
   }
 
   private syncDateInputs(): void {
@@ -168,13 +165,16 @@ export class HotelGrid implements OnInit {
   private updateDays(): void {
     const count = this.getDaysBetween(this.gridStart, this.gridEnd);
 
-    this.days = Array.from(
+    this.days.set(Array.from(
       { length: count },
       (_, index) => this.addDays(this.gridStart, index)
-    );
+    ));
   }
 
   private loadGrid(): void {
+    const hotelId = this.hotelContext.selectedHotelId();
+    if (hotelId === null) { this.rooms.set([]); this.loading = false; return; }
+    const requestVersion = ++this.gridRequestVersion;
     this.loading = true;
     this.error = '';
     this.cdr.detectChanges();
@@ -186,23 +186,28 @@ export class HotelGrid implements OnInit {
       .getGrid(startDate, endDate)
       .pipe(
         catchError(error => {
-          this.rooms = [];
-
-          this.error =
-            error?.error?.message ||
-            error?.message ||
-            `Не вдалося завантажити шахматку. HTTP ${error?.status || ''}`;
+          if (requestVersion === this.gridRequestVersion && this.hotelContext.selectedHotelId() === hotelId) {
+            this.rooms.set([]);
+            this.error = apiErrorMessage(error, 'Не вдалося завантажити шахматку.');
+          }
 
           return of(null);
         }),
         finalize(() => {
-          this.loading = false;
+          if (requestVersion === this.gridRequestVersion) this.loading = false;
           this.cdr.detectChanges();
         })
       )
       .subscribe(response => {
-        if (response) {
-          this.rooms = response.rooms ?? [];
+        if (response && requestVersion === this.gridRequestVersion && this.hotelContext.selectedHotelId() === hotelId) {
+          this.rooms.set((response.rooms ?? [])
+            .filter(room => room.hotelId === hotelId)
+            .map(room => ({
+              ...room,
+              reservations: (room.reservations ?? []).filter(reservation =>
+                reservation.status !== 'CANCELLED' && reservation.status !== 'NO_SHOW'
+              )
+            })));
         }
 
         this.cdr.detectChanges();
@@ -212,9 +217,7 @@ export class HotelGrid implements OnInit {
   getReservationsForRoom(
     room: HotelGridRoomResponse
   ): HotelGridReservationResponse[] {
-    return (room.reservations ?? []).filter(reservation =>
-      reservation.status !== 'CANCELLED' && reservation.status !== 'NO_SHOW'
-    );
+    return room.reservations ?? [];
   }
 
   openRoomStatusMenu(event: MouseEvent, room: HotelGridRoomResponse): void {
@@ -223,20 +226,25 @@ export class HotelGrid implements OnInit {
     this.roomStatusMenuRoomId = room.id;
   }
 
+  toggleRoomStatusMenu(event: MouseEvent, room: HotelGridRoomResponse): void {
+    event.stopPropagation();
+    this.roomStatusMenuRoomId = this.roomStatusMenuRoomId === room.id ? null : room.id;
+  }
+
   setRoomStatus(room: HotelGridRoomResponse, status: RoomStatus): void {
     if (this.updatingRoomStatus.has(room.id)) return;
     this.updatingRoomStatus.add(room.id);
     this.roomService.updateRoomStatus(room.id, { status }).subscribe({
       next: updatedRoom => {
-        this.rooms = this.rooms.map(item => item.id === room.id
+        this.rooms.update(rooms => rooms.map(item => item.id === room.id
           ? { ...item, status: updatedRoom.status, clean: updatedRoom.clean }
-          : item);
+          : item));
         this.roomStatusMenuRoomId = null;
         this.updatingRoomStatus.delete(room.id);
         this.cdr.detectChanges();
       },
       error: error => {
-        this.error = error?.error?.message || 'Не вдалося змінити статус номера.';
+        this.error = apiErrorMessage(error, 'Не вдалося змінити статус номера.');
         this.updatingRoomStatus.delete(room.id);
         this.cdr.detectChanges();
       }
@@ -291,7 +299,7 @@ export class HotelGrid implements OnInit {
       const cell = target?.closest<HTMLElement>('.room-day');
       const index = Number(cell?.dataset['dayIndex']);
       const roomId = Number(row?.dataset['roomId']);
-      if (cell && roomId === this.cellSelection.roomId && Number.isInteger(index)) {
+      if (cell && roomId === this.cellSelection.roomId && Number.isInteger(index) && index !== this.cellSelection.endIndex) {
         this.cellSelection.endIndex = index;
         this.cdr.detectChanges();
       }
@@ -311,8 +319,9 @@ export class HotelGrid implements OnInit {
       const first = Math.min(selection.startIndex, selection.endIndex);
       let last = Math.max(selection.startIndex, selection.endIndex);
       if (first === last) last += 1;
-      const checkInDate = this.days[first];
-      const checkOutDate = this.days[last] ?? (this.days.length ? this.addDays(this.days[this.days.length - 1], 1) : undefined);
+      const days = this.days();
+      const checkInDate = days[first];
+      const checkOutDate = days[last] ?? (days.length ? this.addDays(days[days.length - 1], 1) : undefined);
       if (checkInDate && checkOutDate) {
         void this.router.navigate(['/reservations/new'], {
           queryParams: {
@@ -344,13 +353,13 @@ export class HotelGrid implements OnInit {
         this.reservationService.update(details.id, request).subscribe({
           next: () => this.loadGrid(),
           error: error => {
-            this.error = error?.error?.message || error?.message || 'Не вдалося перемістити бронювання.';
+            this.error = apiErrorMessage(error, 'Не вдалося перемістити бронювання.');
             this.cdr.detectChanges();
           }
         });
       },
       error: error => {
-        this.error = error?.error?.message || error?.message || 'Не вдалося завантажити бронювання.';
+        this.error = apiErrorMessage(error, 'Не вдалося завантажити бронювання.');
         this.cdr.detectChanges();
       }
     });

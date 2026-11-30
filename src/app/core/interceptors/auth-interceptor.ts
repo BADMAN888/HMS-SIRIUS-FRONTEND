@@ -3,16 +3,10 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import {
   catchError,
-  finalize,
-  Observable,
-  shareReplay,
   switchMap,
   throwError
 } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
-import { AuthResponse } from '../models/auth/auth-response.model';
-
-let refreshRequest$: Observable<AuthResponse> | null = null;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
@@ -48,23 +42,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      if (!refreshRequest$) {
-        refreshRequest$ = authService.refresh().pipe(
-          catchError(refreshError => {
-            authService.logout();
-            return throwError(() => refreshError);
-          }),
-          finalize(() => {
-            refreshRequest$ = null;
-          }),
-          shareReplay({
-            bufferSize: 1,
-            refCount: false
-          })
-        );
-      }
-
-      return refreshRequest$.pipe(
+      return authService.refresh().pipe(
+        catchError(refreshError => {
+          authService.logout();
+          return throwError(() => refreshError);
+        }),
         switchMap(response => {
           const retryRequest = req.clone({
             setHeaders: {
