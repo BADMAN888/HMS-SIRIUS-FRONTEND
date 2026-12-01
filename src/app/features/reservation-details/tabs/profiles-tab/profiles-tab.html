@@ -99,11 +99,27 @@
                 <p>Основна інформація про гостя</p>
               </div>
 
+              <div class="header-actions">
                 @if (creatingProfile()) {
                   <span class="profile-id">Новий профайл</span>
                 } @else {
                   <span class="profile-id">ID: {{ profile.id }}</span>
                 }
+                <button
+                  type="button"
+                  class="primary-button"
+                  [disabled]="savingProfile()"
+                  (click)="saveProfile()"
+                >
+                  @if (savingProfile()) {
+                    Збереження...
+                  } @else if (creatingProfile()) {
+                    Створити профайл
+                  } @else {
+                    Зберегти
+                  }
+                </button>
+              </div>
             </header>
 
             <div class="profile-form">

@@ -4,7 +4,7 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatOptionModule } from '@angular/material/core';
 
 import { AccrualRequest } from '../../../../core/models/billing/accrual-request.model';
@@ -328,13 +328,16 @@ export class AccrualTab implements OnInit {
         this.facilities.set(availableFacilities);
 
         if (availableFacilities.length > 0) {
-          this.selectedFacilityId.set(availableFacilities[0].id);
-          this.facilitySearch.set(this.facilityOptionLabel(availableFacilities[0]));
-          this.loadFacilityPrice();
+          this.selectedFacilityId.set(null);
+          this.facilitySearch.set('');
+          this.facilityPrice.set(null);
+          this.facilityPrices.set([]);
+          this.priceError.set('');
         } else {
           this.selectedFacilityId.set(null);
           this.facilitySearch.set('');
           this.facilityPrice.set(null);
+          this.facilityPrices.set([]);
           this.priceError.set(
             'Для цього готелю немає активних послуг.'
           );

@@ -1,0 +1,132 @@
+<section class="panel">
+  <div class="panel-title users-header">
+    <div>
+      <h2>Користувачі</h2>
+      <p>Керування користувачами поточного готелю</p>
+    </div>
+    <button type="button" class="btn primary" (click)="startCreate()">Новий користувач</button>
+  </div>
+
+  @if (error()) { <div class="state error">{{ error() }}</div> }
+  @if (notice()) { <div class="state notice">{{ notice() }}</div> }
+
+  <div class="invite-box">
+    <h3>Запрошення по email</h3>
+    <div class="invite-grid">
+      <label>Ім'я<input [ngModel]="inviteForm().fullName" (ngModelChange)="inviteForm.set({...inviteForm(), fullName: $event})" name="inviteFullName"></label>
+      <label>Email<input [ngModel]="inviteForm().email" (ngModelChange)="inviteForm.set({...inviteForm(), email: $event})" name="inviteEmail"></label>
+      <label>Роль<select [ngModel]="inviteForm().role" (ngModelChange)="inviteForm.set({...inviteForm(), role: $event})" name="inviteRole">@for (role of roles; track role.value) {<option [ngValue]="role.value">{{ role.label }}</option>}</select></label>
+      <div class="form-actions"><button type="button" class="btn primary" [disabled]="saving()" (click)="invite()">Створити запрошення</button></div>
+    </div>
+    @if (invitations().length) {
+      <table class="users-table compact"><thead><tr><th>Email</th><th>Роль</th><th>Створено</th><th>Статус</th><th>Лінк</th></tr></thead><tbody>
+        @for (inv of invitations(); track inv.id) {
+          <tr><td>{{ inv.email }}</td><td>{{ roleLabel(inv.role) }}</td><td>{{ inv.createdAt | date:'dd.MM.yyyy HH:mm' }}</td><td>{{ inv.acceptedAt ? 'Прийнято' : inv.revokedAt ? 'Скасовано' : 'Очікує' }}</td><td class="link-cell">{{ inv.inviteLink || '—' }}</td></tr>
+        }
+      </tbody></table>
+    }
+  </div>
+
+  <div class="users-layout">
+    <div class="users-list">
+      @if (loading()) {
+        <div class="empty-state">Завантаження...</div>
+      } @else if (!users().length) {
+        <div class="empty-state">Користувачів цього готелю ще немає.</div>
+      } @else {
+        <table class="users-table">
+          <thead>
+            <tr>
+              <th>Ім'я</th>
+              <th>Email</th>
+              <th>Роль</th>
+              <th>Останній вхід</th>
+              <th>Статус</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of users(); track user.id) {
+              <tr [class.selected]="editingUserId() === user.id">
+                <td>{{ user.fullName }}</td>
+                <td>{{ user.email }}</td>
+                <td>{{ roleLabel(user.role) }}</td>
+                <td>{{ user.lastLoginAt ? (user.lastLoginAt | date:'dd.MM.yyyy HH:mm') : '—' }}</td>
+                <td>
+                  <span class="status" [class.enabled]="user.enabled" [class.disabled]="!user.enabled">
+                    {{ user.enabled ? 'Активний' : 'Вимкнений' }}
+                  </span>
+                </td>
+                <td class="actions">
+                  <button type="button" class="btn ghost" (click)="edit(user)">Редагувати</button>
+                  <button type="button" class="btn ghost" (click)="openPasswordReset(user)">Пароль</button>
+                  <button type="button" class="btn ghost" [disabled]="saving() || user.id === currentUserId" (click)="toggleEnabled(user)">
+                    {{ user.enabled ? 'Вимкнути' : 'Увімкнути' }}
+                  </button>
+                </td>
+              </tr>
+              @if (passwordUserId() === user.id) {
+                <tr class="password-row">
+                  <td colspan="6">
+                    <div class="password-reset">
+                      <label>Новий пароль для {{ user.fullName }}
+                        <input type="password" [(ngModel)]="newPassword" [ngModelOptions]="{standalone: true}" minlength="12" autocomplete="new-password" />
+                      </label>
+                      <div class="form-actions">
+                        <button type="button" class="btn primary" [disabled]="saving()" (click)="submitPasswordReset(user)">Зберегти пароль</button>
+                        <button type="button" class="btn ghost" (click)="passwordUserId.set(null)">Скасувати</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <div class="user-form">
+      <h3>{{ editingUserId() ? 'Редагування користувача' : 'Новий користувач' }}</h3>
+      <label>Повне ім'я
+        <input type="text" [(ngModel)]="form.fullName" name="fullName" />
+      </label>
+      <label>Email
+        <input type="email" [(ngModel)]="form.email" name="email" />
+      </label>
+      <label>Роль
+        <select [(ngModel)]="form.role" name="role">
+          @for (role of roles; track role.value) {
+            <option [ngValue]="role.value">{{ role.label }}</option>
+          }
+        </select>
+      </label>
+      @if (!editingUserId()) {
+        <label>Пароль
+          <input type="password" [(ngModel)]="form.password" name="password" minlength="12" autocomplete="new-password" />
+        </label>
+      } @else {
+        <label class="checkbox">
+          <input type="checkbox" [(ngModel)]="form.enabled" name="enabled" [disabled]="editingUserId() === currentUserId" />
+          Активний користувач
+        </label>
+      }
+      <div class="form-actions">
+        <button type="button" class="btn primary" [disabled]="saving()" (click)="save()">{{ saving() ? 'Збереження...' : 'Зберегти' }}</button>
+        <button type="button" class="btn ghost" (click)="startCreate()">Очистити</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="audit-box">
+    <h3>Аудит дій</h3>
+    @if (!audit().length) { <div class="empty-state">Записів аудиту ще немає.</div> }
+    @else {
+      <table class="users-table compact"><thead><tr><th>Час</th><th>Користувач</th><th>Дія</th><th>Ціль</th><th>Деталі</th></tr></thead><tbody>
+        @for (a of audit(); track a.id) {
+          <tr><td>{{ a.occurredAt | date:'dd.MM.yyyy HH:mm:ss' }}</td><td>{{ a.actorEmail || '—' }}</td><td>{{ a.action }}</td><td>{{ a.targetType }} {{ a.targetId || '' }}</td><td class="link-cell">{{ a.details || '—' }}</td></tr>
+        }
+      </tbody></table>
+    }
+  </div>
+</section>

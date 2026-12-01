@@ -1,0 +1,18 @@
+:host { display: block; color: #e8f0fa; }
+.admin-page { max-width: 1550px; margin: auto; padding: 30px; }
+.heading { margin-bottom: 22px; }
+.heading h1 { margin: 7px 0; font-size: 28px; }
+.heading p { margin: 0; color: #91a9c5; font-size: 13px; }
+.eyebrow { color: #67b9ff; font-size: 11px; letter-spacing: .14em; font-weight: 700; }
+.panel { background: #0b1b2e; border: 1px solid #18344f; border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+.hotel-select label { display: flex; flex-direction: column; gap: 7px; color: #a9bfd9; font-size: 12px; font-weight: 600; max-width: 360px; }
+.hotel-select select { height: 40px; border-radius: 8px; border: 1px solid #244564; background: #071628; color: #e9f2fc; padding: 0 11px; font: inherit; }
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #203c57; }
+.tabs button { padding: 12px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #9cb3cf; cursor: pointer; font: inherit; }
+.tabs button.active { color: #73c5ff; border-color: #39a9f5; }
+.empty { color: #849ab3; text-align: center; padding: 25px; }
+.alert { padding: 12px 15px; border-radius: 9px; margin-bottom: 14px; font-size: 13px; }
+.alert.error { color: #ffb4ba; background: #3c2028; }
+.alert.success { color: #9ce3bd; background: #10372f; }
+@media (max-width: 850px) { .admin-page { padding: 18px; } }
+@media (max-width: 520px) { .panel { padding: 14px; } }

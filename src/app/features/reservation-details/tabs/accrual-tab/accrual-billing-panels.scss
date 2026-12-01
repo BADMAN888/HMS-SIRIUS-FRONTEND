@@ -2,6 +2,61 @@
 .panel { min-width: 0; border: 1px solid rgba(37, 73, 107, .2); border-radius: 34px; background: #0b1b30; }.accrual-select-cell { width: 42px; text-align: center; input[type='checkbox'] { width: 17px; height: 17px; appearance: none; display: inline-grid; place-content: center; margin: 0; border: 1px solid #426587; border-radius: 5px; background: linear-gradient(180deg, #102943, #0a1c30); cursor: pointer; transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease; } input[type='checkbox']:checked { border-color: #348dd0; background-color: #1769aa; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.2L13 4.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center; background-size: 13px; } input[type='checkbox']:hover:not(:disabled) { border-color: #65b6f2; } input[type='checkbox']:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(57, 136, 203, .3); } input[type='checkbox']:disabled { cursor: not-allowed; opacity: .45; } }
 .create-folio-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; color: #9bb2cb; font-size: 13px; }
 .create-folio-footer .secondary-button, .create-folio-footer .primary-button { flex: 0 0 auto; }
+
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 21px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.primary-button {
+  background: #1769aa;
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: #217ec5;
+  }
+}
+
+.secondary-button {
+  width: 100%;
+  margin-top: 5px;
+  border-color: #24517a;
+  background: #123250;
+  color: #dcecff;
+
+  &:hover:not(:disabled) {
+    border-color: #397fb6;
+    background: #173e60;
+  }
+}
+
+.secondary-button.reactivate-button {
+  width: auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 12px;
+  white-space: nowrap;
+}
 .folio-list-row { display: flex; align-items: center; gap: 10px; }
 .folio-list-row .folio-list-item { flex: 1 1 auto; min-width: 0; }
 .folio-select-checkbox { width: 17px; height: 17px; accent-color: #1769aa; cursor: pointer; flex: 0 0 auto; }

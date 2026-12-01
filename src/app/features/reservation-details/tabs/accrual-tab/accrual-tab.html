@@ -18,11 +18,13 @@
           <input
             id="facilityId"
             name="facilityId"
-            type="search"
+            type="text"
             [matAutocomplete]="facilityAutocomplete"
+            #facilityTrigger="matAutocompleteTrigger"
             [ngModel]="facilitySearch()"
             (ngModelChange)="onFacilitySearchInput($event)"
-            (focus)="onFacilitySearchInput(facilitySearch())"
+            (focus)="onFacilitySearchInput(facilitySearch()); facilityTrigger.openPanel()"
+            (click)="facilityTrigger.openPanel()"
             [disabled]="facilities().length === 0 || saving()"
             placeholder="Введи назву або вибери зі списку"
             autocomplete="off"
@@ -32,6 +34,7 @@
             #facilityAutocomplete="matAutocomplete"
             autoActiveFirstOption
             [displayWith]="displayFacility"
+            panelClass="facility-autocomplete-panel"
             (optionSelected)="selectFacility($event.option.value)"
           >
             @for (facility of filteredFacilities(); track trackFacility($index, facility)) {

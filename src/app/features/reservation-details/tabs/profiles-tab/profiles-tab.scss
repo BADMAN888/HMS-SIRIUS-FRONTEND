@@ -18,6 +18,12 @@
   justify-content: space-between;
   gap: 16px;
 
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
   h2,
   h3 {
     margin: 0;

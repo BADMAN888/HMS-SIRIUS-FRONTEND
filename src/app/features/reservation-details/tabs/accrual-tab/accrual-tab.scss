@@ -113,7 +113,17 @@
 }
 
 .date-range-hint { color: #7f9bb8; font-size: 10px; }
-.service-field input[type='search'] { cursor: text; }
+.service-field input[type='text'] { cursor: pointer; }
+
+:host ::ng-deep .facility-autocomplete-panel.mat-mdc-autocomplete-panel {
+  max-height: 360px;
+  padding: 6px 0;
+}
+
+:host ::ng-deep .facility-autocomplete-panel .mat-mdc-option {
+  min-height: 48px;
+  font-size: 14px;
+}
 
 .service-period-wrap { position: relative; }
 .service-period-input {

@@ -50,7 +50,7 @@ export const routes: Routes = [
       },
       {
         path: 'hotel',
-        loadComponent: () => import('./features/hotel-admin/hotel-admin').then(m => m.HotelAdmin)
+        loadComponent: () => import('./features/hotel-settings/hotel-settings').then(m => m.HotelSettings)
       },
       {
         path: 'pricing',

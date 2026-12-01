@@ -1,0 +1,88 @@
+<section class="panel">
+  <div class="panel-title"><div><h2>Категорії номерів</h2><p>Налаштуйте категорії та кількість ліжок</p></div></div>
+  <form class="form-grid compact-form" (ngSubmit)="tab.saveCategory()">
+    <label>Назва<input name="catName" [(ngModel)]="tab.categoryForm.name" required></label>
+    <label>Ліжок<input type="number" name="beds" min="1" [(ngModel)]="tab.categoryForm.countOfBeds" required></label>
+    <label class="wide">Опис<input name="catDescription" [(ngModel)]="tab.categoryForm.description"></label>
+    <button class="button primary">{{ tab.editingCategory ? 'Оновити категорію' : 'Додати категорію' }}</button>
+    @if (tab.editingCategory) { <button type="button" class="button secondary" (click)="tab.cancelCategory()">Скасувати</button> }
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Назва</th><th>Опис</th><th>Ліжок</th><th></th></tr></thead>
+      <tbody>
+        @for (c of tab.categories(); track c.id) {
+          <tr>
+            <td>{{ c.name }}</td><td>{{ c.description || '—' }}</td><td>{{ c.countOfBeds }}</td>
+            <td><button class="button secondary" (click)="tab.editCategory(c)">Змінити</button><button class="button danger" (click)="tab.deleteCategory(c)">Видалити</button></td>
+          </tr>
+        } @empty { <tr><td colspan="4" class="empty">Категорій ще немає.</td></tr> }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-title"><div><h2>Номери</h2><p>Номери, стан, чистота та періоди недоступності</p></div></div>
+  <form class="form-grid compact-form" (ngSubmit)="tab.saveRoom()">
+    <label>Номер<input name="roomNumber" [(ngModel)]="tab.roomForm.roomNumber" required></label>
+    <label>Поверх<input type="number" name="floor" [(ngModel)]="tab.roomForm.floor"></label>
+    <label>Категорія
+      <select name="categoryId" [(ngModel)]="tab.roomForm.categoryId" required>
+        <option [ngValue]="0" disabled>Оберіть категорію</option>
+        @for (c of tab.categories(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+      </select>
+    </label>
+    <label>Статус<select name="status" [(ngModel)]="tab.roomForm.status">@for (s of tab.roomStatuses; track s) { <option [ngValue]="s">{{ s }}</option> }</select></label>
+    <label>Вид<select name="view" [(ngModel)]="tab.roomForm.roomView">@for (v of tab.roomViews; track v) { <option [ngValue]="v">{{ v }}</option> }</select></label>
+    <button class="button primary">{{ tab.editingRoom ? 'Оновити номер' : 'Додати номер' }}</button>
+    @if (tab.editingRoom) { <button type="button" class="button secondary" (click)="tab.cancelRoom()">Скасувати</button> }
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Номер</th><th>Категорія</th><th>Поверх</th><th>Статус</th><th>Чистота</th><th>Вид</th><th>Керування</th></tr></thead>
+      <tbody>
+        @for (r of tab.rooms(); track r.id) {
+          <tr>
+            <td>{{ r.roomNumber }}</td><td>{{ tab.categoryName(r.categoryId) }}</td><td>{{ r.floor ?? '—' }}</td><td>{{ r.status }}</td><td>{{ r.clean ? 'Чистий' : 'Потребує прибирання' }}</td><td>{{ r.roomView }}</td>
+            <td>
+              <button class="button secondary" (click)="tab.editRoom(r)">Змінити</button>
+              <button class="button secondary" (click)="tab.toggleCleanliness(r)">{{ r.clean ? 'Позначити брудним' : 'Позначити чистим' }}</button>
+              <button class="button secondary" (click)="tab.showRoom(r)">Недоступність</button>
+              <button class="button danger" (click)="tab.deleteRoom(r)">Видалити</button>
+            </td>
+          </tr>
+        } @empty { <tr><td colspan="7" class="empty">Номерів ще немає.</td></tr> }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@if (tab.selectedRoomId) {
+  <section class="panel">
+    <div class="panel-title">
+      <div><h2>Недоступність · {{ tab.roomLabel(tab.selectedRoomId) }}</h2><p>Заплануйте або завершіть період недоступності</p></div>
+      <button class="button secondary" (click)="tab.closeRoomDetails()">Закрити</button>
+    </div>
+    <form class="form-grid compact-form" (ngSubmit)="tab.saveUnavailability()">
+      <label>Тип<select name="uStatus" [(ngModel)]="tab.unavailabilityForm.status"><option [ngValue]="tab.UnavailabilityStatus.OUT_OF_SERVICE">OUT_OF_SERVICE</option><option [ngValue]="tab.UnavailabilityStatus.OUT_OF_ORDER">OUT_OF_ORDER</option></select></label>
+      <label>Початок<input type="datetime-local" name="startAt" [(ngModel)]="tab.unavailabilityForm.startAt" required></label>
+      <label>Завершення<input type="datetime-local" name="endAt" [(ngModel)]="tab.unavailabilityForm.endAt" required></label>
+      <label>Причина<input name="reason" [(ngModel)]="tab.unavailabilityForm.reason" required></label>
+      <button class="button primary">Додати період</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Тип</th><th>Початок</th><th>Завершення</th><th>Причина</th><th>Стан</th><th></th></tr></thead>
+        <tbody>
+          @for (u of tab.unavailable(); track u.id) {
+            <tr>
+              <td>{{ u.status }}</td><td>{{ u.startAt | date:'short' }}</td><td>{{ u.endAt | date:'short' }}</td><td>{{ u.reason }}</td><td>{{ u.completedAt ? 'Завершено' : 'Активний' }}</td>
+              <td>@if (!u.completedAt) { <button class="button secondary" (click)="tab.finishUnavailability(u)">Завершити зараз</button> }</td>
+            </tr>
+          } @empty { <tr><td colspan="6" class="empty">Записів немає.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

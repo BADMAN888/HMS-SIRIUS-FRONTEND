@@ -1,0 +1,32 @@
+<section class="panel">
+  <div class="panel-title"><div><h2>Інформація про готель</h2><p>Контакти та часи заїзду й виїзду</p></div></div>
+  <form class="form-grid" (ngSubmit)="tab.saveHotel()">
+    <label>Назва<input name="hotelName" [(ngModel)]="tab.hotelForm.hotelName" required maxlength="50"></label>
+    <label>Телефон<input name="phone" [(ngModel)]="tab.hotelForm.phone" maxlength="30"></label>
+    <label>Email<input type="email" name="email" [(ngModel)]="tab.hotelForm.email" maxlength="50"></label>
+    <label class="wide">Адреса<input name="address" [(ngModel)]="tab.hotelForm.address" maxlength="100"></label>
+    <label class="wide">Опис<textarea name="description" [(ngModel)]="tab.hotelForm.description" maxlength="100"></textarea></label>
+    <label>Check-in<input type="time" name="checkIn" [(ngModel)]="tab.hotelForm.checkInTime"></label>
+    <label>Early check-in<input type="time" name="earlyCheckIn" [(ngModel)]="tab.hotelForm.earlyCheckInTime"></label>
+    <label>Check-out<input type="time" name="checkOut" [(ngModel)]="tab.hotelForm.checkOutTime"></label>
+    <label>Late check-out<input type="time" name="lateCheckOut" [(ngModel)]="tab.hotelForm.lateCheckOutTime"></label>
+    <div class="form-actions"><button class="button primary" [disabled]="tab.busy()">Зберегти інформацію</button></div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-title">
+    <div><h2>Юридичні особи</h2><p>Виберіть юридичні особи, пов’язані з готелем</p></div>
+    <button class="button primary" (click)="tab.saveLegalEntities()" [disabled]="tab.busy()">Зберегти прив’язки</button>
+  </div>
+  <div class="legal-list">
+    @for (entity of tab.legalEntities(); track entity.id) {
+      <label>
+        <input type="checkbox" [checked]="tab.legalIds.has(entity.id)" (change)="tab.toggleLegal(entity.id, $any($event.target).checked)">
+        <span>{{ entity.shortName }} <small>{{ entity.edrpou }}</small></span>
+      </label>
+    } @empty {
+      <p class="muted">Активних юридичних осіб не знайдено.</p>
+    }
+  </div>
+</section>
