@@ -1,11 +1,11 @@
 import { Component, Input } from '@angular/core';
 import { GroupBookingDetails } from '../../../../core/models/reservation/group-booking.model';
-import { GroupTabPlaceholder } from '../group-tab-placeholder';
+import { GroupDocumentViewer } from '../group-document-viewer/group-document-viewer';
 
 @Component({
   selector: 'app-confirmation-tab',
   standalone: true,
-  imports: [GroupTabPlaceholder],
+  imports: [GroupDocumentViewer],
   templateUrl: './confirmation-tab.html',
   styleUrl: './confirmation-tab.scss'
 })

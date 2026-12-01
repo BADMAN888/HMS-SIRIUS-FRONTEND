@@ -59,18 +59,25 @@
                   (click)="tab.openProfile(guestId)"
                   [attr.aria-label]="'Відкрити профайл ' + tab.getProfileFullName(guest)"
                 >
-                  <div class="additional-guest-copy">
-                  <div class="additional-guest-heading">
-                    <span class="profile-link">
-                      {{ tab.getProfileFullName(guest) }}
-                    </span>
-                    @if (guest.comment) {
-                      <small class="profile-comment">{{ guest.comment }}</small>
+                  <span class="additional-guest-avatar" aria-hidden="true">
+                    @if (tab.photoUrls()[guestId]; as photoUrl) {
+                      <img class="additional-guest-avatar-img" [src]="photoUrl" [alt]="tab.getProfileFullName(guest)" />
+                    } @else {
+                      {{ guest.firstName.charAt(0) }}{{ guest.lastName.charAt(0) }}
                     }
-                  </div>
-                  <small>
-                    {{ guest.phoneNumber || 'Телефон не вказаний' }}
-                  </small>
+                  </span>
+                  <div class="additional-guest-copy">
+                    <div class="additional-guest-heading">
+                      <span class="profile-link">
+                        {{ tab.getProfileFullName(guest) }}
+                      </span>
+                      @if (guest.comment) {
+                        <small class="profile-comment">{{ guest.comment }}</small>
+                      }
+                    </div>
+                    <small>
+                      {{ guest.phoneNumber || 'Телефон не вказаний' }}
+                    </small>
                   </div>
                 </button>
 

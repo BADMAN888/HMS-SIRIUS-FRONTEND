@@ -130,6 +130,20 @@ export class GroupCardTab implements OnInit {
   b2Children = 0;
   b2BookingCount = 1;
 
+  adjustCounter(
+    field: 'adults' | 'children' | 'b2Adults' | 'b2Children' | 'b2BookingCount',
+    delta: number,
+    min: number,
+    max: number
+  ): void {
+    if (field === 'adults' || field === 'children') {
+      const target = field === 'adults' ? this.adults : this.children;
+      target.update(value => Math.min(max, Math.max(min, (value || 0) + delta)));
+      return;
+    }
+    this[field] = Math.min(max, Math.max(min, (this[field] || 0) + delta));
+  }
+
   // Block 3 - Created Bookings List
   readonly bookings = signal<GroupReservationItem[]>([]);
   readonly editingGuestIndex = signal<number | null>(null);

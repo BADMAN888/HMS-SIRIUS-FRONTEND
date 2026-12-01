@@ -163,6 +163,131 @@ export class ProfilesTab implements OnInit {
   readonly loadingHistory = signal(false);
   readonly balanceAccounts = signal<BalanceAccountResponse[]>([]);
   readonly balanceTransactions = signal<Record<number, BalanceTransactionResponse[]>>({});
+
+  readonly photoUrls = signal<Record<number, string>>({});
+  readonly photoModalProfile = signal<ProfileResponse | null>(null);
+  readonly uploadingPhoto = signal(false);
+  readonly deletingPhoto = signal(false);
+  readonly photoError = signal<string | null>(null);
+  private readonly loadedPhotoIds = new Set<number>();
+
+  private readonly photoEffect = effect(() => {
+    for (const profile of this.profiles()) {
+      if (profile.hasPhoto && !this.loadedPhotoIds.has(profile.id)) {
+        this.loadProfilePhoto(profile.id);
+      }
+    }
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const url of Object.values(this.photoUrls())) {
+        URL.revokeObjectURL(url);
+      }
+    });
+  }
+
+  openPhotoModal(profile: ProfileResponse, event?: Event): void {
+    event?.stopPropagation();
+    event?.preventDefault();
+    this.photoError.set(null);
+    this.photoModalProfile.set(profile);
+    if (profile.hasPhoto && !this.photoUrls()[profile.id]) {
+      this.loadProfilePhoto(profile.id);
+    }
+  }
+
+  closePhotoModal(): void {
+    this.photoModalProfile.set(null);
+    this.photoError.set(null);
+  }
+
+  onPhotoFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const profile = this.photoModalProfile();
+    if (!file || !profile || this.uploadingPhoto()) return;
+
+    this.uploadingPhoto.set(true);
+    this.photoError.set(null);
+    this.profileService
+      .uploadPhoto(profile.id, file)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.uploadingPhoto.set(false))
+      )
+      .subscribe({
+        next: updated => {
+          this.setPhotoObjectUrl(profile.id, URL.createObjectURL(file));
+          this.loadedPhotoIds.add(profile.id);
+          this.profiles.update(items => items.map(item => (item.id === updated.id ? updated : item)));
+          this.photoModalProfile.set(updated);
+        },
+        error: err => {
+          this.photoError.set(err?.error?.message || 'Не вдалося завантажити фото гостя.');
+        }
+      });
+  }
+
+  removeGuestPhoto(): void {
+    const profile = this.photoModalProfile();
+    if (!profile || this.deletingPhoto()) return;
+
+    this.deletingPhoto.set(true);
+    this.photoError.set(null);
+    this.profileService
+      .deletePhoto(profile.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.deletingPhoto.set(false))
+      )
+      .subscribe({
+        next: () => {
+          this.clearPhotoObjectUrl(profile.id);
+          this.loadedPhotoIds.delete(profile.id);
+          const updated: ProfileResponse = { ...profile, hasPhoto: false };
+          this.profiles.update(items => items.map(item => (item.id === updated.id ? updated : item)));
+          this.photoModalProfile.set(updated);
+        },
+        error: err => {
+          this.photoError.set(err?.error?.message || 'Не вдалося видалити фото гостя.');
+        }
+      });
+  }
+
+  private loadProfilePhoto(profileId: number): void {
+    this.loadedPhotoIds.add(profileId);
+    this.profileService
+      .getPhoto(profileId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: blob => {
+          this.setPhotoObjectUrl(profileId, URL.createObjectURL(blob));
+        },
+        error: () => {
+          this.loadedPhotoIds.delete(profileId);
+        }
+      });
+  }
+
+  private setPhotoObjectUrl(profileId: number, url: string): void {
+    this.photoUrls.update(map => {
+      const existing = map[profileId];
+      if (existing) URL.revokeObjectURL(existing);
+      return { ...map, [profileId]: url };
+    });
+  }
+
+  private clearPhotoObjectUrl(profileId: number): void {
+    this.photoUrls.update(map => {
+      const existing = map[profileId];
+      if (existing) URL.revokeObjectURL(existing);
+      const copy = { ...map };
+      delete copy[profileId];
+      return copy;
+    });
+  }
   readonly accountAmounts = signal<Record<number, string>>({});
   readonly accountDescriptions = signal<Record<number, string>>({});
   readonly expandedAccountId = signal<number | null>(null);

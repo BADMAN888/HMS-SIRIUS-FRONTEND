@@ -72,4 +72,18 @@ export class ProfileService {
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
+
+  getPhoto(id: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${id}/photo`, { responseType: 'blob' });
+  }
+
+  uploadPhoto(id: number, file: File): Observable<ProfileResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ProfileResponse>(`${this.apiUrl}/${id}/photo`, formData);
+  }
+
+  deletePhoto(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}/photo`);
+  }
 }

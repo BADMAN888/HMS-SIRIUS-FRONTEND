@@ -214,6 +214,24 @@ export class ReservationTab implements OnInit {
   readonly commentBusy = signal(false);
 
   readonly additionalGuestSearch = signal('');
+  readonly photoUrls = signal<Record<number, string>>({});
+  private readonly loadedPhotoIds = new Set<number>();
+
+  private readonly photoEffect = effect(() => {
+    for (const profile of this.profiles()) {
+      if (profile.hasPhoto && !this.loadedPhotoIds.has(profile.id)) {
+        this.loadProfilePhoto(profile.id);
+      }
+    }
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const url of Object.values(this.photoUrls())) {
+        URL.revokeObjectURL(url);
+      }
+    });
+  }
 
   @Output() readonly createGuestProfile = new EventEmitter<{
     target: GuestProfileTarget;
@@ -1307,6 +1325,26 @@ export class ReservationTab implements OnInit {
 
   openProfile(profileId: number): void {
     this.openGuestProfile.emit(profileId);
+  }
+
+  private loadProfilePhoto(profileId: number): void {
+    this.loadedPhotoIds.add(profileId);
+    this.profileService
+      .getPhoto(profileId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: blob => {
+          const url = URL.createObjectURL(blob);
+          this.photoUrls.update(map => {
+            const existing = map[profileId];
+            if (existing) URL.revokeObjectURL(existing);
+            return { ...map, [profileId]: url };
+          });
+        },
+        error: () => {
+          this.loadedPhotoIds.delete(profileId);
+        }
+      });
   }
 
   loadComments(): void {

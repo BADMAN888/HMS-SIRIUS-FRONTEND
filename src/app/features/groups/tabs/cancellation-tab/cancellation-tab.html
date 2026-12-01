@@ -1,1 +1,6 @@
-<app-group-tab-placeholder title="Cancellation" [group]="group" />
+<app-group-document-viewer
+  [groupId]="group?.group?.id ?? null"
+  kind="cancellation"
+  title="Підтвердження анулювання групи"
+  filePrefix="group-cancellation"
+/>

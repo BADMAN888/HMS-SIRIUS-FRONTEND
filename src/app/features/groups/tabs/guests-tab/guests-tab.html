@@ -1,1 +1,102 @@
-<app-group-tab-placeholder title="Guests" [group]="group" />
+<section class="guests-tab">
+  <header class="guests-toolbar">
+    <div>
+      <h2>Гості та профайли групи</h2>
+      <p>
+        {{ rooms().length }} номерів · {{ totalProfilesCount() }} профайлів
+      </p>
+    </div>
+
+    <input
+      type="search"
+      class="search-input"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchQuery.set($event)"
+      placeholder="Пошук за номером, ПІБ, телефоном, email…"
+      aria-label="Пошук гостей групи"
+    />
+  </header>
+
+  @if (loading()) {
+    <div class="empty-state">Завантаження профайлів гостей…</div>
+  } @else if (filteredRooms().length === 0) {
+    <div class="empty-state">
+      @if (rooms().length === 0) {
+        У групі ще немає бронювань.
+      } @else {
+        За вашим запитом профайлів не знайдено.
+      }
+    </div>
+  } @else {
+    <div class="rooms-grid">
+      @for (room of filteredRooms(); track room.reservationId) {
+        <article class="room-card">
+          <header class="room-header">
+            <div class="room-title">
+              <strong>Номер {{ room.roomNumber }}</strong>
+              <span class="room-category">{{ room.categoryName }}</span>
+              <span class="room-meta">
+                Бронювання #{{ room.reservationId }} · {{ room.confirmationNumber }}
+              </span>
+              <span class="room-dates">
+                {{ room.checkIn | date:'dd.MM.yyyy' }} – {{ room.checkOut | date:'dd.MM.yyyy' }}
+              </span>
+            </div>
+
+            <a class="open-link" [routerLink]="['/reservations', room.reservationId]">
+              Відкрити бронювання →
+            </a>
+          </header>
+
+          @if (room.profiles.length === 0) {
+            <div class="no-profiles">
+              @if (room.fallbackGuestName) {
+                <span>Гість: <strong>{{ room.fallbackGuestName }}</strong> (профайл не прив’язано)</span>
+              } @else {
+                <span>Профайли гостей ще не прив’язані до цього номера.</span>
+              }
+            </div>
+          } @else {
+            <div class="profiles-list">
+              @for (entry of room.profiles; track entry.profile.id) {
+                <div class="profile-item">
+                  <div class="profile-avatar">{{ initials(entry.profile) }}</div>
+
+                  <div class="profile-body">
+                    <div class="profile-name-row">
+                      <strong>{{ fullName(entry.profile) }}</strong>
+                      <span class="profile-id">ID: {{ entry.profile.id }}</span>
+                      @if (entry.isPrimary) {
+                        <span class="badge primary">Основний гість</span>
+                      }
+                      @if (entry.profile.vip) {
+                        <span class="badge vip">VIP</span>
+                      }
+                      @if (entry.profile.inBlackList) {
+                        <span class="badge blacklist">Чорний список</span>
+                      }
+                    </div>
+
+                    <div class="profile-details">
+                      <span>Телефон: {{ entry.profile.phoneNumber || '—' }}</span>
+                      <span>Email: {{ entry.profile.email || '—' }}</span>
+                      @if (entry.profile.dateOfBirth) {
+                        <span>Дата нар.: {{ entry.profile.dateOfBirth | date:'dd.MM.yyyy' }}</span>
+                      }
+                      @if (entry.profile.nationality) {
+                        <span>Громадянство: {{ entry.profile.nationality.replaceAll('_', ' ') }}</span>
+                      }
+                      @if (entry.profile.address || entry.profile.registrationAddress) {
+                        <span>Адреса: {{ entry.profile.registrationAddress || entry.profile.address }}</span>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>

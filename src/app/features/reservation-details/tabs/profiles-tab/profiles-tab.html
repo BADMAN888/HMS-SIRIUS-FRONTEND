@@ -35,8 +35,19 @@
               [class.selected]="selectedProfileId() === profile.id"
               (click)="selectProfile(profile)"
             >
-              <span class="profile-avatar">
-                {{ profile.firstName.charAt(0) }}{{ profile.lastName.charAt(0) }}
+              <span
+                class="profile-avatar"
+                role="button"
+                tabindex="0"
+                title="Переглянути або завантажити фото гостя"
+                (click)="openPhotoModal(profile, $event)"
+                (keydown.enter)="openPhotoModal(profile, $event)"
+              >
+                @if (photoUrls()[profile.id]; as avatarUrl) {
+                  <img class="profile-avatar-img" [src]="avatarUrl" [alt]="getFullName(profile)" />
+                } @else {
+                  {{ profile.firstName.charAt(0) }}{{ profile.lastName.charAt(0) }}
+                }
               </span>
 
               <span class="profile-list-info">
@@ -285,5 +296,71 @@
 
   @if (success()) {
     <div class="feedback success">{{ success() }}</div>
+  }
+
+  @if (photoModalProfile(); as modalProfile) {
+    <div class="photo-modal-backdrop" (click)="closePhotoModal()">
+      <section class="photo-modal" role="dialog" aria-modal="true" aria-labelledby="guest-photo-modal-title" (click)="$event.stopPropagation()">
+        <header class="photo-modal-header">
+          <div>
+            <h3 id="guest-photo-modal-title">Фото гостя</h3>
+            <p>{{ getFullName(modalProfile) }}</p>
+          </div>
+          <button type="button" class="photo-modal-close" aria-label="Закрити" (click)="closePhotoModal()">×</button>
+        </header>
+
+        <div class="photo-modal-body">
+          @if (photoUrls()[modalProfile.id]; as fullPhotoUrl) {
+            <img class="photo-modal-image" [src]="fullPhotoUrl" [alt]="getFullName(modalProfile)" />
+          } @else {
+            <div class="photo-modal-empty">
+              <span class="photo-modal-initials">{{ modalProfile.firstName.charAt(0) }}{{ modalProfile.lastName.charAt(0) }}</span>
+              <p>Фото гостя ще не завантажено</p>
+            </div>
+          }
+        </div>
+
+        @if (photoError()) {
+          <div class="feedback error">{{ photoError() }}</div>
+        }
+
+        <footer class="photo-modal-actions">
+          <input
+            #photoFileInput
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            hidden
+            (change)="onPhotoFileSelected($event)"
+          />
+          <button
+            type="button"
+            class="primary-button"
+            [disabled]="uploadingPhoto() || deletingPhoto()"
+            (click)="photoFileInput.click()"
+          >
+            @if (uploadingPhoto()) {
+              Завантаження…
+            } @else if (photoUrls()[modalProfile.id] || modalProfile.hasPhoto) {
+              Замінити фото
+            } @else {
+              Завантажити фото
+            }
+          </button>
+
+          @if (photoUrls()[modalProfile.id] || modalProfile.hasPhoto) {
+            <button
+              type="button"
+              class="secondary-button danger-outline"
+              [disabled]="uploadingPhoto() || deletingPhoto()"
+              (click)="removeGuestPhoto()"
+            >
+              {{ deletingPhoto() ? 'Видалення…' : 'Видалити фото' }}
+            </button>
+          }
+
+          <button type="button" class="secondary-button" (click)="closePhotoModal()">Закрити</button>
+        </footer>
+      </section>
+    </div>
   }
 </div>

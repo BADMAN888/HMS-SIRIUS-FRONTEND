@@ -17,5 +17,6 @@ export interface ProfileResponse {
   comment: string | null;
   vip: boolean;
   inBlackList: boolean;
+  hasPhoto?: boolean;
   guestDocuments: GuestDocumentResponse[];
 }

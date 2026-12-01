@@ -177,15 +177,55 @@
             <input type="date" [(ngModel)]="checkOut" required />
           </label>
 
-          <label>
-            Кількість дорослих *
-            <input type="number" min="1" max="500" [ngModel]="adults()" (ngModelChange)="adults.set(+$event || 0)" required />
-          </label>
+          <div class="counter-field">
+            <span class="field-label">Кількість дорослих *</span>
+            <div class="counter" role="group" aria-label="Кількість дорослих">
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Зменшити кількість дорослих"
+                [disabled]="adults() <= 1"
+                (click)="adjustCounter('adults', -1, 1, 500)"
+              >
+                −
+              </button>
+              <span class="counter-value" aria-live="polite">{{ adults() }}</span>
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Збільшити кількість дорослих"
+                [disabled]="adults() >= 500"
+                (click)="adjustCounter('adults', 1, 1, 500)"
+              >
+                +
+              </button>
+            </div>
+          </div>
 
-          <label>
-            Кількість дітей *
-            <input type="number" min="0" max="500" [ngModel]="children()" (ngModelChange)="children.set(+$event || 0)" required />
-          </label>
+          <div class="counter-field">
+            <span class="field-label">Кількість дітей *</span>
+            <div class="counter" role="group" aria-label="Кількість дітей">
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Зменшити кількість дітей"
+                [disabled]="children() <= 0"
+                (click)="adjustCounter('children', -1, 0, 500)"
+              >
+                −
+              </button>
+              <span class="counter-value" aria-live="polite">{{ children() }}</span>
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Збільшити кількість дітей"
+                [disabled]="children() >= 500"
+                (click)="adjustCounter('children', 1, 0, 500)"
+              >
+                +
+              </button>
+            </div>
+          </div>
 
           <label>
             Компанія оператор
@@ -323,20 +363,80 @@
             <input [(ngModel)]="b2Comment" placeholder="Коментар до бронювань" />
           </label>
 
-          <label>
-            Дорослих (на номер) *
-            <input type="number" min="1" max="20" [(ngModel)]="b2Adults" />
-          </label>
+          <div class="counter-field">
+            <span class="field-label">Дорослих (на номер) *</span>
+            <div class="counter" role="group" aria-label="Дорослих на номер">
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Зменшити кількість дорослих на номер"
+                [disabled]="b2Adults <= 1"
+                (click)="adjustCounter('b2Adults', -1, 1, 20)"
+              >
+                −
+              </button>
+              <span class="counter-value" aria-live="polite">{{ b2Adults }}</span>
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Збільшити кількість дорослих на номер"
+                [disabled]="b2Adults >= 20"
+                (click)="adjustCounter('b2Adults', 1, 1, 20)"
+              >
+                +
+              </button>
+            </div>
+          </div>
 
-          <label>
-            Дітей (на номер) *
-            <input type="number" min="0" max="20" [(ngModel)]="b2Children" />
-          </label>
+          <div class="counter-field">
+            <span class="field-label">Дітей (на номер) *</span>
+            <div class="counter" role="group" aria-label="Дітей на номер">
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Зменшити кількість дітей на номер"
+                [disabled]="b2Children <= 0"
+                (click)="adjustCounter('b2Children', -1, 0, 20)"
+              >
+                −
+              </button>
+              <span class="counter-value" aria-live="polite">{{ b2Children }}</span>
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Збільшити кількість дітей на номер"
+                [disabled]="b2Children >= 20"
+                (click)="adjustCounter('b2Children', 1, 0, 20)"
+              >
+                +
+              </button>
+            </div>
+          </div>
 
-          <label>
-            Кількість бронювань *
-            <input type="number" min="1" max="50" [(ngModel)]="b2BookingCount" />
-          </label>
+          <div class="counter-field">
+            <span class="field-label">Кількість бронювань *</span>
+            <div class="counter" role="group" aria-label="Кількість бронювань">
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Зменшити кількість бронювань"
+                [disabled]="b2BookingCount <= 1"
+                (click)="adjustCounter('b2BookingCount', -1, 1, 50)"
+              >
+                −
+              </button>
+              <span class="counter-value" aria-live="polite">{{ b2BookingCount }}</span>
+              <button
+                class="counter-button"
+                type="button"
+                aria-label="Збільшити кількість бронювань"
+                [disabled]="b2BookingCount >= 50"
+                (click)="adjustCounter('b2BookingCount', 1, 1, 50)"
+              >
+                +
+              </button>
+            </div>
+          </div>
 
           <div class="add-button-col">
             <button

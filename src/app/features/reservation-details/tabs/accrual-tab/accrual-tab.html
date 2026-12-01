@@ -19,18 +19,28 @@
             id="facilityId"
             name="facilityId"
             type="search"
-            list="facility-options"
+            [matAutocomplete]="facilityAutocomplete"
             [ngModel]="facilitySearch()"
-            (ngModelChange)="selectFacilityBySearch($event)"
+            (ngModelChange)="onFacilitySearchInput($event)"
+            (focus)="onFacilitySearchInput(facilitySearch())"
             [disabled]="facilities().length === 0 || saving()"
             placeholder="Введи назву або вибери зі списку"
+            autocomplete="off"
             required
           />
-          <datalist id="facility-options">
-            @for (facility of facilities(); track trackFacility($index, facility)) {
-              <option [value]="facilityOptionLabel(facility)"></option>
+          <mat-autocomplete
+            #facilityAutocomplete="matAutocomplete"
+            autoActiveFirstOption
+            [displayWith]="displayFacility"
+            (optionSelected)="selectFacility($event.option.value)"
+          >
+            @for (facility of filteredFacilities(); track trackFacility($index, facility)) {
+              <mat-option [value]="facility">{{ facilityOptionLabel(facility) }}</mat-option>
             }
-          </datalist>
+            @if (filteredFacilities().length === 0 && facilitySearch().trim()) {
+              <mat-option disabled>Нічого не знайдено</mat-option>
+            }
+          </mat-autocomplete>
         </div>
 
         <div class="form-field quantity-field">

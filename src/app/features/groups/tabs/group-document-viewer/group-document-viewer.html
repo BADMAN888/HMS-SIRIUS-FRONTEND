@@ -1,0 +1,47 @@
+<section class="registration-form">
+  <header class="form-toolbar">
+    <div>
+      <h2>{{ title }}</h2>
+      <p>Перегляд документа у форматі PDF</p>
+    </div>
+
+    <div class="form-actions">
+      <label for="group-document-format">Формат завантаження</label>
+      <select
+        id="group-document-format"
+        [value]="format()"
+        (change)="format.set($any($event.target).value)"
+      >
+        <option value="PDF">PDF</option>
+        <option value="DOCX">Word (.docx)</option>
+        <option value="XLSX">Excel (.xlsx)</option>
+      </select>
+      <label class="preview-width-label" for="group-document-preview-width">Ширина {{ previewWidth() }}%</label>
+      <input
+        class="preview-width-input"
+        id="group-document-preview-width"
+        type="range"
+        min="40"
+        max="100"
+        step="5"
+        [value]="previewWidth()"
+        (input)="previewWidth.set(+$any($event.target).value)"
+        aria-label="Ширина прев’ю документа"
+      />
+      <button type="button" [disabled]="loadingPreview() || !previewUrl()" (click)="print()">Друкувати</button>
+      <button type="button" [disabled]="downloading() || loadingPreview() || !groupId" (click)="download()">
+        {{ downloading() ? 'Завантаження…' : 'Завантажити' }}
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="form-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (loadingPreview()) {
+    <div class="preview-state">Формування перегляду…</div>
+  } @else if (previewUrl(); as imageUrl) {
+    <img class="document-preview" [style.width.%]="previewWidth()" [src]="imageUrl" [alt]="title" />
+  }
+</section>

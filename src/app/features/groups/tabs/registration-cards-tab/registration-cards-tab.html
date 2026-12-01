@@ -1,1 +1,105 @@
-<app-group-tab-placeholder title="Registration Cards" [group]="group" />
+<section class="registration-cards-tab">
+  <header class="form-toolbar">
+    <div>
+      <h2>Реєстраційні карти групи</h2>
+      <p>
+        @if (cards().length === 0) {
+          У групі ще немає бронювань
+        } @else {
+          Готово {{ readyCards().length }} з {{ cards().length }} реєстраційних карт
+        }
+      </p>
+    </div>
+
+    <div class="form-actions">
+      <label for="group-cards-format">Формат завантаження</label>
+      <select
+        id="group-cards-format"
+        [value]="format()"
+        (change)="format.set($any($event.target).value)"
+      >
+        <option value="PDF">PDF</option>
+        <option value="DOCX">Word (.docx)</option>
+        <option value="XLSX">Excel (.xlsx)</option>
+      </select>
+
+      <label class="preview-width-label" for="group-cards-preview-width">Ширина {{ previewWidth() }}%</label>
+      <input
+        class="preview-width-input"
+        id="group-cards-preview-width"
+        type="range"
+        min="40"
+        max="100"
+        step="5"
+        [value]="previewWidth()"
+        (input)="previewWidth.set(+$any($event.target).value)"
+        aria-label="Ширина прев’ю документів"
+      />
+
+      <button
+        type="button"
+        [disabled]="isAnyLoading() || readyCards().length === 0"
+        (click)="printAll()"
+      >
+        Друкувати всі ({{ readyCards().length }})
+      </button>
+    </div>
+  </header>
+
+  @if (globalError()) {
+    <div class="form-error" role="alert">{{ globalError() }}</div>
+  }
+
+  @if (cards().length === 0) {
+    <div class="preview-state">Додайте бронювання до групи на вкладці «Group Card», щоб сформувати реєстраційні карти.</div>
+  } @else {
+    <div class="cards-list">
+      @for (card of cards(); track card.reservationId) {
+        <article class="card-section">
+          <header class="card-header">
+            <div class="card-meta">
+              <strong>Номер {{ card.roomNumber }}</strong>
+              <span>Бронювання #{{ card.reservationId }}</span>
+              @if (card.confirmationNumber) {
+                <span>· {{ card.confirmationNumber }}</span>
+              }
+              <span class="guest-name">· {{ card.guestName }}</span>
+            </div>
+
+            <div class="card-actions">
+              <button
+                type="button"
+                class="secondary-btn"
+                [disabled]="card.loading || !card.previewUrl"
+                (click)="printOne(card)"
+              >
+                Друкувати
+              </button>
+              <button
+                type="button"
+                class="primary-btn"
+                [disabled]="card.downloading"
+                (click)="downloadOne(card)"
+              >
+                {{ card.downloading ? 'Завантаження…' : 'Завантажити' }}
+              </button>
+            </div>
+          </header>
+
+          @if (card.error) {
+            <div class="form-error" role="alert">{{ card.error }}</div>
+          } @else if (card.loading) {
+            <div class="preview-state">Формування перегляду…</div>
+          } @else if (card.previewUrl; as imageUrl) {
+            <img
+              class="document-preview"
+              [style.width.%]="previewWidth()"
+              [src]="imageUrl"
+              [alt]="'Реєстраційна карта · Номер ' + card.roomNumber"
+            />
+          }
+        </article>
+      }
+    </div>
+  }
+</section>

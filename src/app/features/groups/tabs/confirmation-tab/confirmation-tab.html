@@ -1,1 +1,6 @@
-<app-group-tab-placeholder title="Confirmation" [group]="group" />
+<app-group-document-viewer
+  [groupId]="group?.group?.id ?? null"
+  kind="confirmation"
+  title="Підтвердження групового бронювання"
+  filePrefix="group-confirmation"
+/>

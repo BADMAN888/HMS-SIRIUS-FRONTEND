@@ -34,4 +34,20 @@ describe('GroupCardTab', () => {
     expect(fixture.componentInstance.pageNumbers()).toEqual([4, 5, 6, 7, 8]);
     expect(fixture.componentInstance.statusLabel('IN_HOUSE')).toBe('Проживає');
   });
+
+  it('adjusts counters within min and max bounds', () => {
+    const component = fixture.componentInstance;
+
+    component.adjustCounter('adults', -5, 1, 500);
+    expect(component.adults()).toBe(1);
+    component.adjustCounter('adults', 1, 1, 500);
+    expect(component.adults()).toBe(2);
+
+    component.adjustCounter('b2Adults', 25, 1, 20);
+    expect(component.b2Adults).toBe(20);
+    component.adjustCounter('b2Children', -1, 0, 20);
+    expect(component.b2Children).toBe(0);
+    component.adjustCounter('b2BookingCount', 2, 1, 50);
+    expect(component.b2BookingCount).toBe(3);
+  });
 });

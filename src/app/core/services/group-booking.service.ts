@@ -91,4 +91,26 @@ export class GroupBookingService {
   consolidateFolios(groupId: number, request: GroupFolioConsolidateRequest): Observable<FolioResponse> {
     return this.http.post<FolioResponse>(`${this.apiUrl}/${groupId}/folios/consolidate`, request);
   }
+
+  getConfirmationDocument(groupId: number, format: 'PDF' | 'DOCX' | 'XLSX' = 'PDF'): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${groupId}/confirmation`, {
+      params: { format },
+      responseType: 'blob'
+    });
+  }
+
+  getConfirmationPreview(groupId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${groupId}/confirmation/preview`, { responseType: 'blob' });
+  }
+
+  getCancellationDocument(groupId: number, format: 'PDF' | 'DOCX' | 'XLSX' = 'PDF'): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${groupId}/cancellation`, {
+      params: { format },
+      responseType: 'blob'
+    });
+  }
+
+  getCancellationPreview(groupId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${groupId}/cancellation/preview`, { responseType: 'blob' });
+  }
 }

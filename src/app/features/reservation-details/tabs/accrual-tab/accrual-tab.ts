@@ -4,6 +4,8 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatOptionModule } from '@angular/material/core';
 
 import { AccrualRequest } from '../../../../core/models/billing/accrual-request.model';
 import { AccrualResponse } from '../../../../core/models/billing/accrual-response.model';
@@ -41,7 +43,7 @@ import { catchError, concatMap, forkJoin, from, of, tap, toArray } from 'rxjs';
 @Component({
   selector: 'app-accrual-tab',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, FolioDetails, AccrualBillingPanels],
+  imports: [FormsModule, CurrencyPipe, DatePipe, MatAutocompleteModule, MatOptionModule, FolioDetails, AccrualBillingPanels],
   templateUrl: './accrual-tab.html',
   styleUrl: './accrual-tab.scss'
 })
@@ -85,6 +87,14 @@ export class AccrualTab implements OnInit {
   readonly facilities = signal<FacilityResponse[]>([]);
   readonly selectedFacilityId = signal<number | null>(null);
   readonly facilitySearch = signal('');
+  readonly filteredFacilities = computed(() => {
+    const query = this.facilitySearch().trim().toLocaleLowerCase();
+    const facilities = this.facilities();
+    if (!query) return facilities;
+    return facilities.filter(item =>
+      this.facilityOptionLabel(item).toLocaleLowerCase().includes(query)
+    );
+  });
   readonly selectedServiceDate = signal(this.getLocalDate());
   readonly selectedServiceEndDate = signal(this.getLocalDate());
   readonly servicePeriodPickerOpen = signal(false);
@@ -372,29 +382,38 @@ export class AccrualTab implements OnInit {
     });
   }
 
-  selectFacility(facilityId: number | null): void {
-    this.selectedFacilityId.set(
-      facilityId === null ? null : Number(facilityId)
-    );
-
-    this.loadFacilityPrice();
-  }
-
   facilityOptionLabel(facility: FacilityResponse): string {
     return `${facility.name} (${facility.unit})`;
   }
+
+  readonly displayFacility = (value: FacilityResponse | string | null): string => {
+    if (!value) return '';
+    return typeof value === 'string' ? value : this.facilityOptionLabel(value);
+  };
 
   adjustQuantity(amount: number): void {
     this.quantity = Math.max(1, Math.floor(Number(this.quantity) || 1) + amount);
   }
 
-  selectFacilityBySearch(value: string): void {
+  onFacilitySearchInput(value: string): void {
     this.facilitySearch.set(value);
     const query = value.trim().toLocaleLowerCase();
-    const facility = this.facilities().find(item =>
+    const exact = this.facilities().find(item =>
       this.facilityOptionLabel(item).toLocaleLowerCase() === query
     );
-    this.selectedFacilityId.set(facility?.id ?? null);
+    const nextId = exact?.id ?? null;
+    if (this.selectedFacilityId() !== nextId) {
+      this.selectedFacilityId.set(nextId);
+      this.loadFacilityPrice();
+    } else if (!query) {
+      this.selectedFacilityId.set(null);
+      this.loadFacilityPrice();
+    }
+  }
+
+  selectFacility(facility: FacilityResponse): void {
+    this.selectedFacilityId.set(facility.id);
+    this.facilitySearch.set(this.facilityOptionLabel(facility));
     this.loadFacilityPrice();
   }
 

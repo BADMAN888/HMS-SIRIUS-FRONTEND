@@ -1,1 +1,157 @@
-:host { display: block; }
+.registration-cards-tab {
+  display: grid;
+  gap: 20px;
+  color: #e2e8f0;
+}
+
+.form-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 22px;
+  border: 1px solid #19334e;
+  border-radius: 12px;
+  background: #0b2038;
+
+  h2 {
+    margin: 0 0 6px;
+    color: #f1f5f9;
+    font-size: 18px;
+  }
+
+  p {
+    margin: 0;
+    color: #94a3b8;
+  }
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  label { color: #cbd5e1; }
+
+  .preview-width-label { white-space: nowrap; }
+
+  .preview-width-input {
+    width: 100px;
+    accent-color: #38a2e8;
+  }
+
+  select,
+  button {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid #29445f;
+    border-radius: 8px;
+    color: #f8fafc;
+    background: #071a30;
+  }
+
+  button {
+    border-color: #277fc0;
+    background: #1769aa;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+  }
+}
+
+.cards-list {
+  display: grid;
+  gap: 20px;
+}
+
+.card-section {
+  display: grid;
+  gap: 14px;
+  padding: 18px 22px;
+  border: 1px solid #19334e;
+  border-radius: 12px;
+  background: #0b2038;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: #cbd5e1;
+
+  strong {
+    color: #f1f5f9;
+    font-size: 15px;
+  }
+
+  .guest-name {
+    color: #93c5fd;
+  }
+}
+
+.card-actions {
+  display: flex;
+  gap: 8px;
+
+  button {
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 8px;
+    color: #f8fafc;
+    cursor: pointer;
+  }
+
+  .secondary-btn {
+    border: 1px solid #29445f;
+    background: #102b45;
+  }
+
+  .primary-btn {
+    border: 1px solid #277fc0;
+    background: #1769aa;
+  }
+
+  button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+  }
+}
+
+.document-preview {
+  display: block;
+  width: 80%;
+  margin: 0 auto 8px;
+  height: auto;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.preview-state,
+.form-error {
+  padding: 16px;
+  border-radius: 8px;
+  background: #071a30;
+}
+
+.form-error { color: #fda4af; }
+
+@media (max-width: 760px) {
+  .form-toolbar,
+  .form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
