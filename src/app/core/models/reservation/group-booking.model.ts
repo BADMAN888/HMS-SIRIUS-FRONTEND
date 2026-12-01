@@ -135,3 +135,9 @@ export interface GroupAccrualTransferRequest {
   targetFolioId?: number | null;
   returnToGuest?: boolean;
 }
+
+export interface GroupFolioConsolidateRequest {
+  folioIds: number[];
+  accrualIds?: number[];
+  targetFolioId?: number | null;
+}

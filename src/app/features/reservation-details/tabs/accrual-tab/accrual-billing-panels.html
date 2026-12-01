@@ -126,17 +126,56 @@
           @if (tab.openFolios().length > 0) {
           <div class="folio-list">
             @for (folio of tab.openFolios(); track tab.trackFolio($index, folio)) {
-              <button class="folio-list-item" type="button" [disabled]="tab.saving()" (click)="tab.openFolioDetails(folio)">
-                <span class="folio-list-icon" aria-hidden="true">₴</span>
-                <span class="folio-list-copy">
-                  <strong>Рахунок №{{ folio.id }}</strong>
-                  <small>{{ tab.folioAccruals(folio).length }} нарахувань · Створено {{ folio.createdAt | date: 'dd.MM.yyyy' }}</small>
-                </span>
-                <span class="folio-list-total">{{ folio.totalAmount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</span>
-                <span class="folio-list-chevron" aria-hidden="true">›</span>
-              </button>
+              <div class="folio-list-row" [class.selected]="tab.isFolioSelected(folio.id)">
+                @if (tab.canSelectFolioForConsolidation(folio)) {
+                  <input
+                    type="checkbox"
+                    class="folio-select-checkbox"
+                    [checked]="tab.isFolioSelected(folio.id)"
+                    [disabled]="tab.saving()"
+                    [attr.aria-label]="'Обрати рахунок №' + folio.id + ' для об’єднання'"
+                    (change)="tab.toggleFolioSelection(folio.id, $event)"
+                  />
+                }
+                <button class="folio-list-item" type="button" [disabled]="tab.saving()" (click)="tab.openFolioDetails(folio)">
+                  <span class="folio-list-icon" aria-hidden="true">₴</span>
+                  <span class="folio-list-copy">
+                    <strong>Рахунок №{{ folio.id }}</strong>
+                    <small>
+                      {{ tab.folioAccruals(folio).length }} нарахувань · Створено {{ folio.createdAt | date: 'dd.MM.yyyy' }}
+                      @if (folio.groupBookingId && folio.reservationId) {
+                        · Бронювання №{{ folio.reservationId }} · Платник: Група «{{ folio.groupBookingName || ('№' + folio.groupBookingId) }}»
+                      } @else if (folio.groupBookingId) {
+                        · Спільний рахунок групи
+                      } @else if (folio.reservationId) {
+                        · Бронювання №{{ folio.reservationId }}
+                      }
+                    </small>
+                  </span>
+                  <span class="folio-list-total">{{ folio.totalAmount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</span>
+                  <span class="folio-list-chevron" aria-hidden="true">›</span>
+                </button>
+              </div>
             }
           </div>
+          @if (tab.selectedFolioIds().length > 0) {
+            <div class="consolidate-folio-footer">
+              <span>
+                Обрано рахунків: {{ tab.selectedFolioIds().length }}
+                @if (tab.selectedAccruals().length > 0) {
+                  · нарахувань: {{ tab.selectedAccruals().length }}
+                }
+              </span>
+              <button
+                class="primary-button"
+                type="button"
+                [disabled]="tab.saving()"
+                (click)="tab.consolidateSelectedToNewFolio()"
+              >
+                Об’єднати в новий рахунок
+              </button>
+            </div>
+          }
           } @else {
             <div class="invoice-empty">
               <strong>Відкритих рахунків немає</strong>

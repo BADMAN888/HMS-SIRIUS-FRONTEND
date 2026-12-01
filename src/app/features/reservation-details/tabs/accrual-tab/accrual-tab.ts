@@ -9,6 +9,7 @@ import { AccrualRequest } from '../../../../core/models/billing/accrual-request.
 import { AccrualResponse } from '../../../../core/models/billing/accrual-response.model';
 import { FacilityResponse } from '../../../../core/models/billing/facility-response.model';
 import { FolioResponse } from '../../../../core/models/billing/folio-response.model';
+import { CompanyResponse } from '../../../../core/models/company-response.model';
 import { LegalEntityResponse } from '../../../../core/models/legal-entity-response.model';
 import { PaymentRequest } from '../../../../core/models/billing/payment-request.model';
 import { BalanceOperationRequest } from '../../../../core/models/billing/balance-operation-request.model';
@@ -26,6 +27,7 @@ import { AccrualService } from '../../../../core/services/accrual.service';
 
 import { FacilityPriceService } from '../../../../core/services/facility-price.service';
 import { FolioService } from '../../../../core/services/folio.service';
+import { CompanyService } from '../../../../core/services/company.service';
 import { LegalEntityService } from '../../../../core/services/legal-entity.service';
 import { PaymentService } from '../../../../core/services/payment.service';
 import { ProfileService } from '../../../../core/services/profile.service';
@@ -50,6 +52,7 @@ export class AccrualTab implements OnInit {
   private readonly facilityService = inject(FacilityService);
   private readonly facilityPriceService = inject(FacilityPriceService);
   private readonly folioService = inject(FolioService);
+  private readonly companyService = inject(CompanyService);
   private readonly legalEntityService = inject(LegalEntityService);
   private readonly accrualService = inject(AccrualService);
   private readonly paymentService = inject(PaymentService);
@@ -118,9 +121,11 @@ export class AccrualTab implements OnInit {
 
   readonly folios = signal<FolioResponse[]>([]);
   readonly legalEntities = signal<LegalEntityResponse[]>([]);
+  readonly companies = signal<CompanyResponse[]>([]);
   readonly unassignedAccruals = signal<AccrualResponse[]>([]);
   readonly unassignedError = signal('');
   readonly selectedFolioId = signal<number | null>(null);
+  readonly selectedFolioIds = signal<number[]>([]);
   readonly selectedAccrualIds = signal<number[]>([]);
   readonly folioFormOpen = signal(false);
   readonly folioDetailsOpen = signal(false);
@@ -283,6 +288,10 @@ export class AccrualTab implements OnInit {
         this.legalEntityService.getByHotelId(hotelId).subscribe({
           next: entities => { if (requestVersion === this.routeRequestVersion) this.legalEntities.set(entities ?? []); },
           error: () => { if (requestVersion === this.routeRequestVersion) this.legalEntities.set([]); }
+        });
+        this.companyService.getAll().subscribe({
+          next: companies => { if (requestVersion === this.routeRequestVersion) this.companies.set(companies ?? []); },
+          error: () => { if (requestVersion === this.routeRequestVersion) this.companies.set([]); }
         });
         this.loadFacilities(hotelId, reservationId, requestVersion);
       },
@@ -506,7 +515,7 @@ export class AccrualTab implements OnInit {
 
   saveFolioParties(folio: FolioResponse, request: FolioPartiesRequest): void {
     if (this.saving()) return;
-    if (![request.recipientId, request.payerId, request.reservationId].every(id => Number.isInteger(id) && id > 0)) {
+    if (![request.recipientId, request.payerId, request.reservationId].every(id => typeof id === 'number' && Number.isInteger(id) && id > 0)) {
       this.error.set('Вкажи коректні ID одержувача та платника.');
       return;
     }
@@ -529,6 +538,50 @@ export class AccrualTab implements OnInit {
 
   isAccrualSelected(id: number): boolean {
     return this.selectedAccrualIds().includes(id);
+  }
+
+  isFolioSelected(id: number): boolean {
+    return this.selectedFolioIds().includes(id);
+  }
+
+  toggleFolioSelection(id: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.selectedFolioIds.update(ids => checked
+      ? Array.from(new Set([...ids, id]))
+      : ids.filter(selectedId => selectedId !== id));
+  }
+
+  canSelectFolioForConsolidation(folio: FolioResponse): boolean {
+    return folio.status === FolioStatus.OPEN && !folio.groupBookingId;
+  }
+
+  consolidateSelectedToNewFolio(): void {
+    const reservationId = this.reservationId();
+    const folioIds = this.selectedFolioIds();
+    const accrualIds = this.selectedAccrualIds();
+    if (!reservationId || folioIds.length === 0 || this.saving()) return;
+
+    this.saving.set(true);
+    this.error.set('');
+    this.success.set('');
+
+    this.folioService.consolidate({
+      reservationId,
+      folioIds,
+      accrualIds
+    }).subscribe({
+      next: folio => {
+        this.selectedFolioIds.set([]);
+        this.selectedAccrualIds.set([]);
+        this.selectedFolioId.set(folio.id);
+        this.success.set(`Рахунки об’єднано у новий рахунок №${folio.id}.`);
+        this.refreshFolios();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message || 'Не вдалося об’єднати рахунки.');
+      }
+    });
   }
 
   toggleAccrualSelection(id: number, event: Event): void {

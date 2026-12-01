@@ -19,10 +19,10 @@
         </div>
         <label class="form-field payer-field">
           <span>Платник</span>
-          <select [ngModel]="payerId" [ngModelOptions]="{standalone: true}" (ngModelChange)="selectPayer($event)" [disabled]="saving">
-            @for (profile of payerProfiles; track profile.id) { <option [ngValue]="profile.id">{{ profileLabel(profile) }}</option> }
+          <select [ngModel]="payerReservationId" [ngModelOptions]="{standalone: true}" (ngModelChange)="selectPayerReservation($event)" [disabled]="saving || !payerReservations.length">
+            @for (reservation of payerReservations; track reservation.id) { <option [ngValue]="reservation.id">Бронювання №{{ reservation.id }} · {{ reservation.guestName || profileName(reservation.primaryGuest) }}</option> }
           </select>
-          <small class="payer-hint">За замовчуванням — основний гість бронювання. Аванс списується з вибраного профілю.</small>
+          <small class="payer-hint">Оберіть бронювання, у якому гість проживає або буде проживати.</small>
         </label>
         <label class="form-field">
           <span>Постачальник послуг</span>
@@ -52,7 +52,7 @@
     <div class="folio-modal-heading">
       <div>
         <h2 id="folio-details-title">Картка рахунку №{{ folio.id }}</h2>
-        <p>{{ isOpen() ? 'Відкритий рахунок' : 'Закритий рахунок' }} · Бронювання №{{ folio.reservationId }} · Створено {{ folio.createdAt | date:'dd.MM.yyyy':'':'uk' }}</p>
+        <p>{{ isOpen() ? 'Відкритий рахунок' : 'Закритий рахунок' }} · {{ folio.reservationId ? 'Бронювання №' + folio.reservationId : groupPayerLabel }} · Створено {{ folio.createdAt | date:'dd.MM.yyyy':'':'uk' }}</p>
       </div>
       <button class="modal-close-button" type="button" aria-label="Закрити картку рахунку" [disabled]="saving" (click)="close.emit()">×</button>
     </div>
@@ -63,8 +63,8 @@
     <div class="folio-details-parties">
       <div class="form-field">
         <span>Одержувач послуги</span>
-        <select [(ngModel)]="recipientId" [ngModelOptions]="{standalone: true}" [disabled]="saving || !isOpen() || !recipientProfiles.length">
-          @for (profile of recipientProfiles; track profile.id) { <option [ngValue]="profile.id">{{ profileLabel(profile) }}</option> }
+        <select [(ngModel)]="recipientId" [ngModelOptions]="{standalone: true}" [disabled]="saving || !isOpen() || isGroupPayerReadOnly || !recipientOptions.length">
+          @for (option of recipientOptions; track option.id) { <option [ngValue]="option.id">{{ option.label }}</option> }
         </select>
         <button class="recipient-copy" type="button" [disabled]="!recipientId" (click)="copyRecipient()" title="Натисніть, щоб скопіювати ID одержувача">
           <small>{{ copiedRecipient ? 'ID скопійовано' : 'Натисніть, щоб скопіювати ID' }}</small>
@@ -72,14 +72,21 @@
       </div>
       <label class="form-field payer-field">
         <span>Платник</span>
-        <select [ngModel]="payerId" [ngModelOptions]="{standalone: true}" (ngModelChange)="selectPayer($event)" [disabled]="saving || !isOpen()">
-          @for (profile of payerProfiles; track profile.id) { <option [ngValue]="profile.id">{{ profileLabel(profile) }}</option> }
-        </select>
-        <small class="payer-hint">За замовчуванням — основний гість бронювання. Аванс списується з вибраного профілю.</small>
+        @if (isGroupPayer) {
+          <input type="text" [value]="groupPayerLabel" readonly disabled />
+          @if (isGroupPayerReadOnly) {
+            <small class="payer-hint">Платником цього рахунку є група. Оплата та закриття виконуються у груповому бронюванні.</small>
+          }
+        } @else {
+          <select [ngModel]="payerReservationId" [ngModelOptions]="{standalone: true}" (ngModelChange)="selectPayerReservation($event)" [disabled]="saving || !isOpen() || !payerReservations.length">
+            @for (reservation of payerReservations; track reservation.id) { <option [ngValue]="reservation.id">Бронювання №{{ reservation.id }} · {{ reservation.guestName || profileName(reservation.primaryGuest) }}</option> }
+          </select>
+          <small class="payer-hint">Оберіть бронювання, у якому гість проживає або буде проживати.</small>
+        }
       </label>
       <label class="form-field">
         <span>Постачальник послуг</span>
-        <select [(ngModel)]="serviceProviderId" [ngModelOptions]="{standalone: true}" [disabled]="saving || !isOpen()">
+        <select [(ngModel)]="serviceProviderId" [ngModelOptions]="{standalone: true}" [disabled]="saving || !isOpen() || isGroupPayerReadOnly">
           <option [ngValue]="null">Не вибрано</option>
           @for (entity of legalEntities; track entity.id) {
             <option [ngValue]="entity.id" [disabled]="!entity.active">{{ entity.shortName }} · {{ entity.edrpou }}{{ entity.active ? '' : ' · Неактивна' }}</option>
@@ -87,10 +94,10 @@
         </select>
       </label>
     </div>
-    @if (isOpen()) {
+    @if (isOpen() && !isGroupPayerReadOnly) {
       <div class="folio-party-save-row">
-        <span>Одержувач — гість бронювання; платник вибирається окремо. Збережіть платника й одержувача перед оплатою.</span>
-        <button class="secondary-button" type="button" [disabled]="saving || !recipientId || !payerId || !payerReservationId" (click)="saveParties()">Зберегти дані</button>
+        <span>{{ isGroupPayer ? 'Оберіть одержувача (компанію або гостя) та постачальника послуг.' : 'Рахунок і нарахування будуть закріплені за бронюванням платника.' }}</span>
+        <button class="secondary-button" type="button" [disabled]="saving || !recipientId || (!isGroupPayer && (!payerId || !payerReservationId))" (click)="saveParties()">Зберегти дані</button>
       </div>
     }
 
@@ -106,7 +113,7 @@
                 <td class="date-cell">{{ accrual.serviceDate | date: 'dd.MM.yyyy' : '' : 'uk-UA' }}</td>
                 <td>{{ accrual.quantity }}</td>
                 <td class="amount-cell">{{ accrual.amount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</td>
-                <td class="actions-cell"><button class="icon-button delete-button" type="button" [disabled]="saving || !isOpen()" [attr.aria-label]="'Анулювати нарахування: ' + accrual.name" title="Анулювати" (click)="accrualCancel.emit(accrual)"><span aria-hidden="true">×</span></button></td>
+                <td class="actions-cell"><button class="icon-button delete-button" type="button" [disabled]="saving || !isOpen() || isGroupPayerReadOnly" [attr.aria-label]="'Анулювати нарахування: ' + accrual.name" title="Анулювати" (click)="accrualCancel.emit(accrual)"><span aria-hidden="true">×</span></button></td>
               </tr>
             }
           </tbody>
@@ -144,7 +151,7 @@
       </div>
     }
 
-    @if (isOpen()) {
+    @if (isOpen() && !isGroupPayerReadOnly) {
       <form class="payment-form" (ngSubmit)="submitPayment()">
         <h3>Додати оплату</h3>
         <div class="payment-fields">
@@ -179,13 +186,15 @@
 
     <div class="folio-modal-actions">
       <button class="secondary-button" type="button" [disabled]="saving" (click)="close.emit()">Закрити вікно</button>
-      @if (folio.accruals.length === 0 && folio.payments.length === 0) {
-        <button class="danger-button" type="button" [disabled]="saving" (click)="folioDelete.emit()">Видалити порожній рахунок</button>
-      }
-      @if (isOpen()) {
-        <button class="primary-button" type="button" [disabled]="saving" (click)="folioClose.emit()">Закрити рахунок</button>
-      } @else {
-        <button class="primary-button" type="button" [disabled]="saving" (click)="folioReopen.emit()">Відкрити знову</button>
+      @if (!isGroupPayerReadOnly) {
+        @if (folio.accruals.length === 0 && folio.payments.length === 0) {
+          <button class="danger-button" type="button" [disabled]="saving" (click)="folioDelete.emit()">Видалити порожній рахунок</button>
+        }
+        @if (isOpen()) {
+          <button class="primary-button" type="button" [disabled]="saving" (click)="folioClose.emit()">Закрити рахунок</button>
+        } @else {
+          <button class="primary-button" type="button" [disabled]="saving" (click)="folioReopen.emit()">Відкрити знову</button>
+        }
       }
     </div>
   </section>

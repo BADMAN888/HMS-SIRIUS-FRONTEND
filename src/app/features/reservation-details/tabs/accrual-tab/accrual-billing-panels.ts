@@ -10,6 +10,7 @@ export interface AccrualBillingPanelContext {
   selectableAccrualIds: Signal<number[]>;
   selectedAccruals: Signal<AccrualResponse[]>;
   selectedAccrualTotal: Signal<number>;
+  selectedFolioIds: Signal<number[]>;
   selectedFolio: Signal<FolioResponse | null>;
   openFolios: Signal<FolioResponse[]>;
   closedFolios: Signal<FolioResponse[]>;
@@ -20,6 +21,10 @@ export interface AccrualBillingPanelContext {
   toggleAllAccrualSelection(event: Event): void;
   toggleAccrualSelection(id: number, event: Event): void;
   isAccrualSelected(id: number): boolean;
+  isFolioSelected(id: number): boolean;
+  toggleFolioSelection(id: number, event: Event): void;
+  canSelectFolioForConsolidation(folio: FolioResponse): boolean;
+  consolidateSelectedToNewFolio(): void;
   cancelAccrual(accrual: AccrualResponse): void;
   reactivateAccrual(accrual: AccrualResponse): void;
   attachSelectedAccrualsToFolio(): void;

@@ -162,17 +162,6 @@
     </div>
 
     <div class="action-controls">
-      @if (folios().length > 1) {
-        <label class="target-folio-label">
-          Цільовий рахунок:
-          <select [ngModel]="selectedFolioId()" (ngModelChange)="selectedFolioId.set(+$event)">
-            @for (f of folios(); track f.id) {
-              <option [value]="f.id">Рахунок №{{ f.id }} ({{ f.status }})</option>
-            }
-          </select>
-        </label>
-      }
-
       <button
         type="button"
         class="primary-button"

@@ -24,8 +24,7 @@
     @if (workspaceOpen()) {
       @switch (activeTab()) {
         @case ('accrual-transfer') { <app-accrual-transfer-tab [group]="selectedGroup()" /> }
-        @case ('accruals') { <app-accruals-tab [group]="selectedGroup()" (viewFolio)="openGroupFolio($event)" /> }
-        @case ('bill') { <app-bill-tab [group]="selectedGroup()" [requestedFolioId]="requestedFolioId()" /> }
+        @case ('accruals') { <app-accruals-tab [group]="selectedGroup()" /> }
         @case ('confirmation') { <app-confirmation-tab [group]="selectedGroup()" /> }
         @case ('cancellation') { <app-cancellation-tab [group]="selectedGroup()" /> }
         @case ('registration-cards') { <app-registration-cards-tab [group]="selectedGroup()" /> }

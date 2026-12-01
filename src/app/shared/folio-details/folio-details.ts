@@ -6,9 +6,11 @@ import { AccrualResponse } from '../../core/models/billing/accrual-response.mode
 import { FolioPartiesRequest } from '../../core/models/billing/folio-parties-request.model';
 import { FolioResponse } from '../../core/models/billing/folio-response.model';
 import { LegalEntityResponse } from '../../core/models/legal-entity-response.model';
+import { CompanyResponse } from '../../core/models/company-response.model';
 import { PaymentRequest } from '../../core/models/billing/payment-request.model';
 import { FolioStatus } from '../../core/models/enums/folio-status.enum';
 import { PaymentMethod } from '../../core/models/enums/payment-method.enum';
+import { ReservationStatus } from '../../core/models/enums/reservation-status.enum';
 import { ProfileResponse } from '../../core/models/profile/profile-response.model';
 import { ReservationResponse } from '../../core/models/reservation/reservation-response.model';
 
@@ -31,6 +33,9 @@ export class FolioDetails implements OnChanges {
   @Input() reservations: ReservationResponse[] = [];
   @Input() currentReservationId: number | null = null;
   @Input() legalEntities: LegalEntityResponse[] = [];
+  @Input() companies: CompanyResponse[] = [];
+  @Input() defaultCompanyId: number | null = null;
+  @Input() allowGroupPayerActions = false;
   @Input() saving = false;
   @Input() error = '';
   @Input() success = '';
@@ -59,19 +64,19 @@ export class FolioDetails implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['success'] && this.success) this.balancePaymentIdempotencyKey = null;
-    if (changes['folio'] || changes['primaryGuestId'] || changes['currentReservationId']) {
-      this.recipientId = this.folio?.recipientId ?? this.primaryGuestId;
+    if (changes['folio'] || changes['primaryGuestId'] || changes['currentReservationId'] || changes['defaultCompanyId']) {
+      this.recipientId = this.folio?.recipientId ?? (this.isGroupPayer ? this.defaultCompanyId : null) ?? this.primaryGuestId;
       this.payerReservationId = this.folio?.reservationId ?? this.currentReservationId;
-      this.payerId = this.folio?.payerId ?? this.selectedPayerReservation?.primaryGuest?.id ?? this.primaryGuestId;
+      this.payerId = this.folio?.payerId ?? this.selectedPayerReservation?.primaryGuest?.id ?? (this.isGroupPayer ? this.defaultCompanyId : this.primaryGuestId);
       this.serviceProviderId = this.folio?.serviceProviderId ?? null;
       this.paymentAmount = this.folio && Number(this.folio.balance) > 0 ? Number(this.folio.balance) : null;
     }
     if ((changes['availableBalance'] || changes['folio']) && this.paymentMethod === PaymentMethod.BALANCE) {
       this.setBalancePaymentAmount();
     }
-    if (changes['profiles'] || changes['reservations']) {
-      if (!this.recipientProfiles.some(profile => profile.id === this.recipientId)) {
-        this.recipientId = this.recipientProfiles[0]?.id ?? null;
+    if (changes['profiles'] || changes['reservations'] || changes['companies']) {
+      if (!this.recipientOptions.some(option => option.id === this.recipientId)) {
+        this.recipientId = (this.isGroupPayer ? this.defaultCompanyId : null) ?? this.recipientOptions[0]?.id ?? null;
       }
       if (this.payerId === null) this.payerId = this.selectedPayerReservation?.primaryGuest?.id ?? this.primaryGuestId;
     }
@@ -84,10 +89,44 @@ export class FolioDetails implements OnChanges {
     return (this.folio?.accruals ?? []).filter(accrual => accrual.active);
   }
 
+  get isGroupPayer(): boolean {
+    return !!this.folio?.groupBookingId;
+  }
+
+  get isGroupPayerReadOnly(): boolean {
+    return this.isGroupPayer && !this.allowGroupPayerActions;
+  }
+
+  get groupPayerLabel(): string {
+    if (!this.folio?.groupBookingId) return '';
+    const name = this.folio.groupBookingName ? `Група «${this.folio.groupBookingName}»` : `Група №${this.folio.groupBookingId}`;
+    return this.folio.groupBookingReference ? `${name} (${this.folio.groupBookingReference})` : name;
+  }
+
   get recipientProfiles(): ProfileResponse[] {
     const reservationId = this.payerReservationId ?? this.folio?.reservationId ?? this.currentReservationId;
     const reservation = this.reservations.find(item => item.id === reservationId);
-    if (!reservation) return this.primaryGuest ? [this.primaryGuest] : [];
+    if (!reservation) {
+      if (this.isGroupPayer && this.reservations.length > 0) {
+        const guestIds = new Set<number>();
+        const result: ProfileResponse[] = [];
+        for (const res of this.reservations) {
+          if (res.primaryGuest && !guestIds.has(res.primaryGuest.id)) {
+            guestIds.add(res.primaryGuest.id);
+            result.push(res.primaryGuest);
+          }
+          for (const gid of res.guestIds ?? []) {
+            if (!guestIds.has(gid)) {
+              guestIds.add(gid);
+              const found = this.profiles.find(p => p.id === gid);
+              if (found) result.push(found);
+            }
+          }
+        }
+        return result;
+      }
+      return this.primaryGuest ? [this.primaryGuest] : [];
+    }
 
     const guestIds = new Set(reservation.guestIds ?? []);
     if (reservation.primaryGuest) guestIds.add(reservation.primaryGuest.id);
@@ -98,6 +137,36 @@ export class FolioDetails implements OnChanges {
     return profiles;
   }
 
+  get recipientOptions(): Array<{ id: number; label: string }> {
+    const options: Array<{ id: number; label: string }> = [];
+    const seen = new Set<number>();
+    const addCompany = (company: CompanyResponse) => {
+      if (seen.has(company.id)) return;
+      seen.add(company.id);
+      options.push({
+        id: company.id,
+        label: `Компанія: ${company.shortName || company.fullName}${company.edrpou ? ' · ' + company.edrpou : ''}`
+      });
+    };
+
+    if (this.defaultCompanyId !== null) {
+      const def = this.companies.find(c => c.id === this.defaultCompanyId);
+      if (def) addCompany(def);
+    }
+    for (const company of this.companies) {
+      if (company.active || company.id === this.recipientId) {
+        addCompany(company);
+      }
+    }
+    for (const profile of this.recipientProfiles) {
+      if (!seen.has(profile.id)) {
+        seen.add(profile.id);
+        options.push({ id: profile.id, label: this.profileLabel(profile) });
+      }
+    }
+    return options;
+  }
+
   get payerProfiles(): ProfileResponse[] {
     const profiles = [...this.profiles];
     if (this.primaryGuest && !profiles.some(profile => profile.id === this.primaryGuest?.id)) {
@@ -106,8 +175,23 @@ export class FolioDetails implements OnChanges {
     return profiles;
   }
 
+  get payerReservations(): ReservationResponse[] {
+    const today = new Date().toISOString().slice(0, 10);
+    return this.reservations.filter(reservation =>
+      reservation.primaryGuest !== null
+      && (reservation.status === ReservationStatus.IN_HOUSE
+        || (reservation.status === ReservationStatus.RESERVED && reservation.checkOut >= today)
+        || reservation.id === this.folio?.reservationId)
+    );
+  }
+
   get partyChangesPending(): boolean {
     if (!this.folio) return false;
+    if (this.isGroupPayer) {
+      return this.recipientId !== this.folio.recipientId
+        || this.recipientId === null
+        || this.serviceProviderId !== this.folio.serviceProviderId;
+    }
     return this.recipientId !== this.folio.recipientId
       || this.payerId !== this.folio.payerId
       || this.recipientId === null
@@ -139,9 +223,15 @@ export class FolioDetails implements OnChanges {
     return profile ? `${profile.id} ${this.profileName(profile)}` : '';
   }
 
-  selectPayer(profileId: number | null): void {
+  selectPayerReservation(reservationId: number | null): void {
+    this.payerReservationId = reservationId;
+    const reservation = this.reservations.find(item => item.id === reservationId);
+    const profileId = reservation?.primaryGuest?.id ?? null;
     if (this.payerId !== profileId) this.balancePaymentIdempotencyKey = null;
     this.payerId = profileId;
+    if (!this.recipientProfiles.some(profile => profile.id === this.recipientId)) {
+      this.recipientId = this.recipientProfiles[0]?.id ?? null;
+    }
     this.payerChanged.emit(profileId);
   }
 
@@ -165,8 +255,18 @@ export class FolioDetails implements OnChanges {
   }
 
   saveParties(): void {
-    if (this.saving || !this.isValidPartyId(this.recipientId) || !this.isValidPartyId(this.payerId) || !this.isValidPartyId(this.payerReservationId)) return;
-    if (!this.recipientProfiles.some(profile => profile.id === this.recipientId)) return;
+    if (this.saving || !this.isValidPartyId(this.recipientId)) return;
+    if (!this.recipientOptions.some(option => option.id === this.recipientId)) return;
+    if (this.isGroupPayer) {
+      this.partiesSave.emit({
+        recipientId: this.recipientId,
+        payerId: this.isValidPartyId(this.payerId) ? this.payerId : null,
+        reservationId: this.isValidPartyId(this.payerReservationId) ? this.payerReservationId : null,
+        serviceProviderId: this.serviceProviderId
+      });
+      return;
+    }
+    if (!this.isValidPartyId(this.payerId) || !this.isValidPartyId(this.payerReservationId)) return;
     this.partiesSave.emit({
       recipientId: this.recipientId,
       payerId: this.payerId,

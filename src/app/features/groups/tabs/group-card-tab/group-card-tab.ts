@@ -257,7 +257,6 @@ export class GroupCardTab implements OnInit {
         this.selected.set(details);
         this.isCreateMode.set(false);
         this.selectedGroupChange.emit(details);
-        this.workspaceRequest.emit(true);
         this.populateGroupFields(details);
         this.loading.set(false);
       },

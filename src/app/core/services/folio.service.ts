@@ -8,6 +8,16 @@ import { FolioResponse } from '../models/billing/folio-response.model';
 import { FolioReopenRequest } from '../models/billing/folio-reopen-request.model';
 import { FolioPartiesRequest } from '../models/billing/folio-parties-request.model';
 
+export interface FolioConsolidateRequest {
+  reservationId: number;
+  folioIds: number[];
+  accrualIds?: number[];
+  targetFolioId?: number | null;
+  recipientId?: number | null;
+  payerId?: number | null;
+  serviceProviderId?: number | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -72,5 +82,9 @@ export class FolioService {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
+
+  consolidate(request: FolioConsolidateRequest): Observable<FolioResponse> {
+    return this.http.post<FolioResponse>(`${this.apiUrl}/consolidate`, request);
   }
 }

@@ -10,6 +10,7 @@ import {
   GroupBookingDetails,
   GroupBookingPage,
   GroupBookingUpdateRequest,
+  GroupFolioConsolidateRequest,
   GroupManager
 } from '../models/reservation/group-booking.model';
 import { FolioResponse } from '../models/billing/folio-response.model';
@@ -85,5 +86,9 @@ export class GroupBookingService {
 
   transferAccruals(groupId: number, request: GroupAccrualTransferRequest): Observable<GroupBookingDetails> {
     return this.http.post<GroupBookingDetails>(`${this.apiUrl}/${groupId}/accrual-transfers`, request);
+  }
+
+  consolidateFolios(groupId: number, request: GroupFolioConsolidateRequest): Observable<FolioResponse> {
+    return this.http.post<FolioResponse>(`${this.apiUrl}/${groupId}/folios/consolidate`, request);
   }
 }

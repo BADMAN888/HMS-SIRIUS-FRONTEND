@@ -2,7 +2,6 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, Input, OnChanges, OnInit, signal, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { GroupAccrualItem, GroupBookingDetails } from '../../../../core/models/reservation/group-booking.model';
-import { FolioResponse } from '../../../../core/models/billing/folio-response.model';
 import { GroupBookingService } from '../../../../core/services/group-booking.service';
 
 export interface RoomAccrualGroup {
@@ -30,8 +29,6 @@ export class AccrualTransferTab implements OnInit, OnChanges {
   readonly notice = signal('');
 
   readonly accruals = signal<GroupAccrualItem[]>([]);
-  readonly folios = signal<FolioResponse[]>([]);
-  readonly selectedFolioId = signal<number | null>(null);
 
   readonly selectedAccrualIds = signal<Set<number>>(new Set());
   readonly transferableAccruals = computed(() => this.accruals().filter(item => item.active));
@@ -48,7 +45,6 @@ export class AccrualTransferTab implements OnInit, OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['group'] && this.group) {
-      this.selectedFolioId.set(null);
       this.selectedAccrualIds.set(new Set());
       this.loadData();
     }
@@ -60,17 +56,6 @@ export class AccrualTransferTab implements OnInit, OnChanges {
     this.error.set('');
 
     const groupId = this.group.group.id;
-    this.groupsApi.getGroupFolios(groupId).subscribe({
-      next: folios => {
-        const openFolios = folios.filter(folio => folio.status === 'OPEN');
-        this.folios.set(openFolios);
-        if (!openFolios.some(folio => folio.id === this.selectedFolioId())) {
-          this.selectedFolioId.set(openFolios[0]?.id ?? null);
-        }
-      },
-      error: err => this.error.set(err?.error?.message || err?.message || 'Помилка завантаження рахунків')
-    });
-
     this.groupsApi.getGroupAccruals(groupId).subscribe({
       next: items => {
         this.accruals.set(items);
@@ -217,11 +202,9 @@ export class AccrualTransferTab implements OnInit, OnChanges {
     this.notice.set('');
 
     const accrualIds = Array.from(this.selectedAccrualIds());
-    const targetFolioId = this.selectedFolioId();
 
     this.groupsApi.transferAccruals(this.group.group.id, {
       accrualIds,
-      targetFolioId,
       returnToGuest: false
     }).subscribe({
       next: updatedDetails => {

@@ -1,35 +1,55 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, EventEmitter, inject, Input, OnChanges, Output, signal, SimpleChanges } from '@angular/core';
+import { Component, computed, inject, Input, OnChanges, signal, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { AccrualRequest } from '../../../../core/models/billing/accrual-request.model';
 import { AccrualResponse } from '../../../../core/models/billing/accrual-response.model';
+import { BalanceAccountResponse } from '../../../../core/models/billing/balance-account-response.model';
 import { FacilityResponse } from '../../../../core/models/billing/facility-response.model';
+import { FolioPartiesRequest } from '../../../../core/models/billing/folio-parties-request.model';
 import { FolioResponse } from '../../../../core/models/billing/folio-response.model';
+import { PaymentRequest } from '../../../../core/models/billing/payment-request.model';
+import { BalanceAccountStatus } from '../../../../core/models/enums/balance-account-status.enum';
 import { FolioStatus } from '../../../../core/models/enums/folio-status.enum';
+import { LegalEntityResponse } from '../../../../core/models/legal-entity-response.model';
+import { CompanyResponse } from '../../../../core/models/company-response.model';
+import { ProfileResponse } from '../../../../core/models/profile/profile-response.model';
 import { GroupAccrualItem, GroupBookingDetails } from '../../../../core/models/reservation/group-booking.model';
+import { ReservationResponse } from '../../../../core/models/reservation/reservation-response.model';
 import { AccrualService } from '../../../../core/services/accrual.service';
+import { BalanceAccountService } from '../../../../core/services/balance-account.service';
+import { CompanyService } from '../../../../core/services/company.service';
 import { FacilityPriceService } from '../../../../core/services/facility-price.service';
 import { FacilityService } from '../../../../core/services/facility.service';
+import { FolioService } from '../../../../core/services/folio.service';
 import { GroupBookingService } from '../../../../core/services/group-booking.service';
+import { LegalEntityService } from '../../../../core/services/legal-entity.service';
+import { PaymentService } from '../../../../core/services/payment.service';
+import { ProfileService } from '../../../../core/services/profile.service';
+import { FolioDetails } from '../../../../shared/folio-details/folio-details';
 import { AccrualBillingPanels } from '../../../reservation-details/tabs/accrual-tab/accrual-billing-panels';
 
 @Component({
   selector: 'app-accruals-tab',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, AccrualBillingPanels],
+  imports: [FormsModule, CurrencyPipe, AccrualBillingPanels, FolioDetails],
   templateUrl: './accruals-tab.html',
   styleUrl: './accruals-tab.scss'
 })
 export class AccrualsTab implements OnChanges {
   @Input() group: GroupBookingDetails | null = null;
-  @Output() readonly viewFolio = new EventEmitter<number>();
 
   private readonly groupsApi = inject(GroupBookingService);
   private readonly facilityService = inject(FacilityService);
   private readonly facilityPriceService = inject(FacilityPriceService);
   private readonly accrualService = inject(AccrualService);
+  private readonly folioService = inject(FolioService);
+  private readonly paymentService = inject(PaymentService);
+  private readonly legalEntityService = inject(LegalEntityService);
+  private readonly companyService = inject(CompanyService);
+  private readonly profileService = inject(ProfileService);
+  private readonly balanceAccountService = inject(BalanceAccountService);
 
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -41,16 +61,24 @@ export class AccrualsTab implements OnChanges {
   readonly folios = signal<FolioResponse[]>([]);
   readonly groupAccruals = signal<GroupAccrualItem[]>([]);
   readonly facilities = signal<FacilityResponse[]>([]);
+  readonly legalEntities = signal<LegalEntityResponse[]>([]);
+  readonly companies = signal<CompanyResponse[]>([]);
+  readonly profiles = signal<ProfileResponse[]>([]);
+  readonly folioPayerBalance = signal(0);
   readonly selectedFacilityId = signal<number | null>(null);
   readonly facilityPrice = signal<number | null>(null);
   readonly priceLoading = signal(false);
   readonly selectedFolioId = signal<number | null>(null);
+  readonly selectedFolioIds = signal<number[]>([]);
   readonly selectedAccrualIds = signal<number[]>([]);
-  readonly folioFormOpen = signal(false);
+  readonly folioDetailsOpen = signal(false);
 
   quantity = 1;
   serviceDate = this.getLocalDate();
 
+  readonly reservations = computed<ReservationResponse[]>(() =>
+    (this.group?.reservations ?? []).map(item => item.reservation)
+  );
   readonly selectedFacility = computed(() =>
     this.facilities().find(facility => facility.id === this.selectedFacilityId()) ?? null
   );
@@ -58,6 +86,9 @@ export class AccrualsTab implements OnChanges {
   readonly closedFolios = computed(() => this.folios().filter(folio => folio.status === FolioStatus.CLOSED));
   readonly selectedFolio = computed(() =>
     this.openFolios().find(folio => folio.id === this.selectedFolioId()) ?? this.openFolios()[0] ?? null
+  );
+  readonly detailFolio = computed(() =>
+    this.folios().find(folio => folio.id === this.selectedFolioId()) ?? null
   );
   readonly accruals = computed(() => this.groupAccruals().filter(accrual => accrual.active && accrual.folioId === null));
   readonly cancelledAccruals = computed(() => this.groupAccruals().filter(accrual => !accrual.active));
@@ -88,7 +119,9 @@ export class AccrualsTab implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['group'] || !this.group) return;
     this.selectedFolioId.set(null);
+    this.selectedFolioIds.set([]);
     this.selectedAccrualIds.set([]);
+    this.folioDetailsOpen.set(false);
     this.loadData();
   }
 
@@ -100,21 +133,41 @@ export class AccrualsTab implements OnChanges {
     this.error.set('');
     this.unassignedError.set('');
     const hotelId = group.group.hotelId;
+    const reservationIds = [...new Set((group.reservations ?? []).map(item => item.reservation.id))];
+    const reservationFolios$ = reservationIds.length
+      ? forkJoin(reservationIds.map(id =>
+          this.folioService.getByReservationId(id).pipe(catchError(() => of([] as FolioResponse[])))
+        ))
+      : of([] as FolioResponse[][]);
 
     forkJoin({
-      folios: this.groupsApi.getGroupFolios(group.group.id),
+      groupFolios: this.groupsApi.getGroupFolios(group.group.id),
+      reservationFolios: reservationFolios$,
       accruals: this.groupsApi.getGroupAccruals(group.group.id),
       facilities: hotelId
         ? this.facilityService.getActiveByHotelId(hotelId).pipe(catchError(() => of([] as FacilityResponse[])))
-        : of([] as FacilityResponse[])
+        : of([] as FacilityResponse[]),
+      legalEntities: hotelId
+        ? this.legalEntityService.getByHotelId(hotelId).pipe(catchError(() => of([] as LegalEntityResponse[])))
+        : of([] as LegalEntityResponse[]),
+      companies: this.companyService.getAll().pipe(catchError(() => of([] as CompanyResponse[]))),
+      profiles: this.profileService.getAll().pipe(catchError(() => of([] as ProfileResponse[])))
     }).subscribe({
-      next: ({ folios, accruals, facilities }) => {
-        this.folios.set(folios ?? []);
+      next: ({ groupFolios, reservationFolios, accruals, facilities, legalEntities, companies, profiles }) => {
+        const allFolios = [...(groupFolios ?? []), ...reservationFolios.flat()]
+          .filter((folio, index, list) => list.findIndex(item => item.id === folio.id) === index)
+          .sort((a, b) => a.id - b.id);
+        this.folios.set(allFolios);
         this.groupAccruals.set(accruals ?? []);
         this.facilities.set(facilities ?? []);
-        if (!this.openFolios().some(folio => folio.id === this.selectedFolioId())) {
+        this.legalEntities.set(legalEntities ?? []);
+        this.companies.set(companies ?? []);
+        this.profiles.set(profiles ?? []);
+        if (!this.openFolios().some(folio => folio.id === this.selectedFolioId()) && !this.folioDetailsOpen()) {
           this.selectedFolioId.set(this.openFolios()[0]?.id ?? null);
         }
+        const openIds = new Set(this.openFolios().map(f => f.id));
+        this.selectedFolioIds.set(this.selectedFolioIds().filter(id => openIds.has(id)));
         this.selectedAccrualIds.set(this.selectedAccrualIds().filter(id =>
           accruals.some(accrual => accrual.id === id && accrual.active && accrual.folioId === null)
         ));
@@ -215,6 +268,46 @@ export class AccrualsTab implements OnChanges {
     this.selectedAccrualIds.set((event.target as HTMLInputElement).checked ? this.selectableAccrualIds() : []);
   }
 
+  isFolioSelected(id: number): boolean {
+    return this.selectedFolioIds().includes(id);
+  }
+
+  toggleFolioSelection(id: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.selectedFolioIds.update(ids => checked
+      ? Array.from(new Set([...ids, id]))
+      : ids.filter(selectedId => selectedId !== id));
+  }
+
+  canSelectFolioForConsolidation(folio: FolioResponse): boolean {
+    return folio.status === FolioStatus.OPEN;
+  }
+
+  consolidateSelectedToNewFolio(): void {
+    const groupId = this.group?.group.id;
+    const folioIds = this.selectedFolioIds();
+    const accrualIds = this.selectedAccrualIds();
+    if (!groupId || folioIds.length === 0 || this.saving()) return;
+
+    this.saving.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.groupsApi.consolidateFolios(groupId, { folioIds, accrualIds }).subscribe({
+      next: folio => {
+        this.saving.set(false);
+        this.selectedFolioIds.set([]);
+        this.selectedAccrualIds.set([]);
+        this.selectedFolioId.set(folio.id);
+        this.success.set(`Рахунки об’єднано у новий рахунок групи №${folio.id}.`);
+        this.loadData();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message || 'Не вдалося об’єднати рахунки.');
+      }
+    });
+  }
+
   attachSelectedAccrualsToFolio(): void {
     const groupId = this.group?.group.id;
     const folio = this.selectedFolio();
@@ -277,7 +370,7 @@ export class AccrualsTab implements OnChanges {
   }
 
   cancelAccrual(accrual: AccrualResponse): void {
-    if (!confirm(`Анульовати нарахування «${accrual.name}» на суму ${accrual.amount} ₴?`)) return;
+    if (!confirm(`Анулювати нарахування «${accrual.name}» на суму ${accrual.amount} ₴?`)) return;
     this.saving.set(true);
     this.accrualService.delete(accrual.id).subscribe({
       next: () => {
@@ -308,7 +401,122 @@ export class AccrualsTab implements OnChanges {
   }
 
   openFolioDetails(folio: FolioResponse): void {
-    this.viewFolio.emit(folio.id);
+    this.selectedFolioId.set(folio.id);
+    this.folioDetailsOpen.set(true);
+    this.onFolioPayerChanged(folio.payerId);
+  }
+
+  closeFolioDetails(): void {
+    this.folioDetailsOpen.set(false);
+  }
+
+  onFolioPayerChanged(payerId: number | null): void {
+    const hotelId = this.group?.group.hotelId;
+    if (!payerId || !hotelId) {
+      this.folioPayerBalance.set(0);
+      return;
+    }
+    this.balanceAccountService.getAllByProfileAndHotel(payerId, hotelId).pipe(
+      catchError(() => of([] as BalanceAccountResponse[]))
+    ).subscribe(accounts => {
+      const total = accounts
+        .filter(account => account.status === BalanceAccountStatus.ACTIVE)
+        .reduce((sum, account) => sum + Number(account.balance ?? 0), 0);
+      this.folioPayerBalance.set(total);
+    });
+  }
+
+  saveFolioParties(folio: FolioResponse, request: FolioPartiesRequest): void {
+    this.saving.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.folioService.updateParties(folio.id, request).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.success.set(`Дані рахунку №${folio.id} оновлено.`);
+        this.loadData();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message || 'Не вдалося оновити сторони рахунку.');
+      }
+    });
+  }
+
+  addPayment(folio: FolioResponse, request: PaymentRequest): void {
+    this.saving.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.paymentService.create(request).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.success.set(`Оплату для рахунку №${folio.id} зареєстровано.`);
+        this.loadData();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message || 'Не вдалося зареєструвати оплату.');
+      }
+    });
+  }
+
+  closeFolio(folio: FolioResponse): void {
+    if (Number(folio.balance) !== 0) {
+      this.error.set('Неможливо закрити рахунок із ненульовим залишком.');
+      return;
+    }
+    this.saving.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.folioService.close(folio.id).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.success.set(`Рахунок №${folio.id} закрито.`);
+        this.loadData();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message || 'Не вдалося закрити рахунок.');
+      }
+    });
+  }
+
+  reopenFolio(folio: FolioResponse): void {
+    const reason = window.prompt(`Причина повторного відкриття рахунку №${folio.id}:`, 'Коригування рахунку');
+    if (!reason || !reason.trim()) return;
+    this.saving.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.folioService.reopen(folio.id, { reason: reason.trim() }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.success.set(`Рахунок №${folio.id} знову відкрито.`);
+        this.loadData();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message || 'Не вдалося повторно відкрити рахунок.');
+      }
+    });
+  }
+
+  deleteFolio(folio: FolioResponse): void {
+    if (!confirm(`Видалити порожній рахунок №${folio.id}?`)) return;
+    this.saving.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.folioService.delete(folio.id).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.folioDetailsOpen.set(false);
+        this.success.set(`Рахунок №${folio.id} видалено.`);
+        this.loadData();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message || 'Не вдалося видалити рахунок.');
+      }
+    });
   }
 
   folioAccruals(folio: FolioResponse): AccrualResponse[] {

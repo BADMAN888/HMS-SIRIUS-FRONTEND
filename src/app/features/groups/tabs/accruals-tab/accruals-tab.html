@@ -104,6 +104,33 @@
 
     <app-accrual-billing-panels [tab]="this" />
 
+    @if (folioDetailsOpen()) {
+      @if (detailFolio(); as invoice) {
+        <app-folio-details
+          [folio]="invoice"
+          [availableBalance]="folioPayerBalance()"
+          [profiles]="profiles()"
+          [reservations]="reservations()"
+          [currentReservationId]="invoice.reservationId"
+          [legalEntities]="legalEntities()"
+          [companies]="companies()"
+          [defaultCompanyId]="group?.group?.sourceCompanyId ?? null"
+          [allowGroupPayerActions]="true"
+          [saving]="saving()"
+          [error]="error()"
+          [success]="success()"
+          (payerChanged)="onFolioPayerChanged($event)"
+          (close)="closeFolioDetails()"
+          (partiesSave)="saveFolioParties(invoice, $event)"
+          (paymentSubmit)="addPayment(invoice, $event)"
+          (accrualCancel)="cancelAccrual($event)"
+          (folioClose)="closeFolio(invoice)"
+          (folioReopen)="reopenFolio(invoice)"
+          (folioDelete)="deleteFolio(invoice)"
+        />
+      }
+    }
+
     <section class="billing-summary">
       <div>
         <span>Загалом нараховано</span>
