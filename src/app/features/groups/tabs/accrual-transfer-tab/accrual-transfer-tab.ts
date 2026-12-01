@@ -34,6 +34,7 @@ export class AccrualTransferTab implements OnInit, OnChanges {
   readonly selectedFolioId = signal<number | null>(null);
 
   readonly selectedAccrualIds = signal<Set<number>>(new Set());
+  readonly transferableAccruals = computed(() => this.accruals().filter(item => item.active));
 
   // Filter
   readonly filterStatus = signal<'all' | 'guest' | 'group'>('all');
@@ -47,6 +48,8 @@ export class AccrualTransferTab implements OnInit, OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['group'] && this.group) {
+      this.selectedFolioId.set(null);
+      this.selectedAccrualIds.set(new Set());
       this.loadData();
     }
   }
@@ -59,9 +62,10 @@ export class AccrualTransferTab implements OnInit, OnChanges {
     const groupId = this.group.group.id;
     this.groupsApi.getGroupFolios(groupId).subscribe({
       next: folios => {
-        this.folios.set(folios);
-        if (folios.length > 0 && !this.selectedFolioId()) {
-          this.selectedFolioId.set(folios[0].id);
+        const openFolios = folios.filter(folio => folio.status === 'OPEN');
+        this.folios.set(openFolios);
+        if (!openFolios.some(folio => folio.id === this.selectedFolioId())) {
+          this.selectedFolioId.set(openFolios[0]?.id ?? null);
         }
       },
       error: err => this.error.set(err?.error?.message || err?.message || 'Помилка завантаження рахунків')
@@ -80,7 +84,7 @@ export class AccrualTransferTab implements OnInit, OnChanges {
   }
 
   readonly filteredAccruals = computed(() => {
-    const list = this.accruals();
+    const list = this.transferableAccruals();
     const status = this.filterStatus();
     const query = this.searchQuery.trim().toLowerCase();
 
@@ -172,7 +176,7 @@ export class AccrualTransferTab implements OnInit, OnChanges {
 
   selectScenarioAll(): void {
     const ids = new Set<number>();
-    for (const a of this.accruals()) {
+    for (const a of this.transferableAccruals()) {
       ids.add(a.id);
     }
     this.selectedAccrualIds.set(ids);
@@ -181,7 +185,7 @@ export class AccrualTransferTab implements OnInit, OnChanges {
 
   selectScenarioPrimary(): void {
     const ids = new Set<number>();
-    for (const a of this.accruals()) {
+    for (const a of this.transferableAccruals()) {
       if (a.isAccommodation || a.isTouristTax) {
         ids.add(a.id);
       }
@@ -192,7 +196,7 @@ export class AccrualTransferTab implements OnInit, OnChanges {
 
   selectScenarioPrimaryAndMinibar(): void {
     const ids = new Set<number>();
-    for (const a of this.accruals()) {
+    for (const a of this.transferableAccruals()) {
       if (a.isAccommodation || a.isTouristTax || a.isMinibar) {
         ids.add(a.id);
       }

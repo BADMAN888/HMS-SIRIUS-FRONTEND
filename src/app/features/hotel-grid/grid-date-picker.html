@@ -1,0 +1,20 @@
+<div class="calendar-control">
+  <button type="button" class="calendar-trigger" (click)="toggle()" [attr.aria-expanded]="open" aria-controls="hotel-grid-calendar">
+    ▦ {{ date | date:'dd MMM yyyy':'':'uk' }}
+  </button>
+  @if (open) {
+    <div class="grid-calendar" id="hotel-grid-calendar" role="dialog" aria-label="Вибір дати початку періоду">
+      <div class="grid-calendar-header">
+        <button type="button" aria-label="Попередній місяць" (click)="shiftMonth(-1)">‹</button>
+        <strong>{{ month() | date:'LLLL yyyy':'':'uk' }}</strong>
+        <button type="button" aria-label="Наступний місяць" (click)="shiftMonth(1)">›</button>
+      </div>
+      <div class="grid-calendar-days">
+        @for (weekday of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track weekday) { <span>{{ weekday }}</span> }
+        @for (day of days(); track day.iso) {
+          <button type="button" [class.other-month]="!day.currentMonth" [class.selected]="day.iso === date" [attr.aria-label]="'Вибрати ' + (day.date | date:'d MMMM yyyy':'':'uk')" [attr.aria-pressed]="day.iso === date" (click)="selectDate(day.iso)">{{ day.date | date:'d' }}</button>
+        }
+      </div>
+    </div>
+  }
+</div>

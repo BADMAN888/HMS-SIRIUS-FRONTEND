@@ -1,0 +1,104 @@
+<div class="stay-period-field">
+  <span class="field-label">{{ label() }}</span>
+  <button
+    class="stay-period-input"
+    type="button"
+    (click)="toggle()"
+    [attr.aria-expanded]="isOpen()"
+  >
+    <span aria-hidden="true">▦</span>
+    <span>{{ periodLabel() }}</span>
+    <span class="stay-period-chevron">{{ isOpen() ? '⌃' : '⌄' }}</span>
+  </button>
+
+  @if (isOpen()) {
+    <div class="stay-picker" role="dialog" aria-label="Вибір періоду проживання">
+      <div class="stay-time-controls">
+        <div class="stay-time-field">
+          <span class="stay-time-label">Час заїзду</span>
+          <button
+            class="stay-time-input"
+            type="button"
+            [disabled]="checkInTimeDisabled()"
+            [class.open]="activeTimePicker() === 'checkIn'"
+            (click)="toggleTimePicker('checkIn')"
+          >
+            <span aria-hidden="true">🕒</span><strong>{{ checkInTime() }}</strong>
+          </button>
+          @if (activeTimePicker() === 'checkIn') {
+            <div class="stay-time-picker">
+              <div class="stay-time-picker-heading">Час заїзду: <strong>{{ checkInTime() }}</strong></div>
+              <div class="stay-time-wheel-labels"><span>ГОД</span><span>ХВ</span></div>
+              <div class="stay-time-wheels">
+                <div class="stay-time-wheel">
+                  @for (hour of hours; track hour) {
+                    <button type="button" [class.selected]="checkInTime().slice(0, 2) === hour" (click)="selectTimePart('checkIn', 'hour', hour)">{{ hour }}</button>
+                  }
+                </div>
+                <div class="stay-time-wheel">
+                  @for (minute of minutes; track minute) {
+                    <button type="button" [class.selected]="checkInTime().slice(3, 5) === minute" (click)="selectTimePart('checkIn', 'minute', minute)">{{ minute }}</button>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="stay-time-field">
+          <span class="stay-time-label">Час виїзду</span>
+          <button
+            class="stay-time-input"
+            type="button"
+            [class.open]="activeTimePicker() === 'checkOut'"
+            (click)="toggleTimePicker('checkOut')"
+          >
+            <span aria-hidden="true">🕒</span><strong>{{ checkOutTime() }}</strong>
+          </button>
+          @if (activeTimePicker() === 'checkOut') {
+            <div class="stay-time-picker">
+              <div class="stay-time-picker-heading">Час виїзду: <strong>{{ checkOutTime() }}</strong></div>
+              <div class="stay-time-wheel-labels"><span>ГОД</span><span>ХВ</span></div>
+              <div class="stay-time-wheels">
+                <div class="stay-time-wheel">
+                  @for (hour of hours; track hour) {
+                    <button type="button" [class.selected]="checkOutTime().slice(0, 2) === hour" (click)="selectTimePart('checkOut', 'hour', hour)">{{ hour }}</button>
+                  }
+                </div>
+                <div class="stay-time-wheel">
+                  @for (minute of minutes; track minute) {
+                    <button type="button" [class.selected]="checkOutTime().slice(3, 5) === minute" (click)="selectTimePart('checkOut', 'minute', minute)">{{ minute }}</button>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="stay-calendar-header">
+        <button type="button" aria-label="Попередній місяць" (click)="shiftMonth(-1)">‹</button>
+        <strong>{{ calendarMonth() | date:'LLLL yyyy':'':'uk' }}</strong>
+        <button type="button" aria-label="Наступний місяць" (click)="shiftMonth(1)">›</button>
+      </div>
+      <div class="stay-calendar-grid">
+        @for (weekday of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track weekday) {
+          <span class="stay-weekday">{{ weekday }}</span>
+        }
+        @for (day of calendarDays(); track day.iso) {
+          <button
+            type="button"
+            class="stay-day"
+            [disabled]="datesDisabled()"
+            [class.other-month]="!day.currentMonth"
+            [class.selected]="isDateSelected(day.iso)"
+            [class.in-range]="isDateInRange(day.iso)"
+            (click)="selectDate(day.iso)"
+          >{{ day.date | date:'d' }}</button>
+        }
+      </div>
+      <div class="stay-picker-hint">Оберіть дату заїзду, потім дату виїзду</div>
+      <button class="stay-picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+    </div>
+  }
+</div>

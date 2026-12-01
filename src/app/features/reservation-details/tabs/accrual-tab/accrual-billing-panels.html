@@ -1,0 +1,208 @@
+<div class="billing-layout">
+      <section class="panel accruals-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Нарахування</h2>
+            <p>Нарахування за рахунками та ще не прив’язані до рахунку</p>
+          </div>
+          <span class="count-badge">{{ tab.accruals().length }}</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="accrual-table">
+            <thead>
+            <tr>
+              <th class="accrual-select-cell">
+                <input type="checkbox" aria-label="Вибрати всі доступні нарахування"
+                  [checked]="tab.allAccrualsSelected()"
+                  [disabled]="tab.saving() || tab.selectableAccrualIds().length === 0"
+                  (change)="tab.toggleAllAccrualSelection($event)" />
+              </th>
+              <th>Найменування</th>
+              <th>Дата послуги</th>
+              <th>Кількість</th>
+              <th>Ціна</th>
+              <th>Сума</th>
+              <th aria-label="Дії"></th>
+            </tr>
+            </thead>
+
+            <tbody>
+              @for (accrual of tab.accruals(); track tab.trackAccrual($index, accrual)) {
+                <tr>
+                  <td class="accrual-select-cell">
+                    <input
+                      type="checkbox"
+                      [checked]="tab.isAccrualSelected(accrual.id)"
+                      [disabled]="tab.saving() || !!accrual.folioId"
+                      [attr.aria-label]="'Вибрати нарахування: ' + accrual.name"
+                      (change)="tab.toggleAccrualSelection(accrual.id, $event)"
+                    />
+                  </td>
+                  <td>
+                    <div class="accrual-name">
+                      <span class="type-indicator"></span>
+                      <div>
+                        <strong>{{ accrual.name }}</strong>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="date-cell">
+                    {{ accrual.serviceDate | date: 'dd.MM.yyyy' : '' : 'uk-UA' }}
+                  </td>
+                  <td>{{ accrual.quantity }}</td>
+                  <td>
+                    {{ accrual.unitPrice | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}
+                  </td>
+                  <td class="amount-cell">
+                    {{ accrual.amount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}
+                  </td>
+                  <td class="actions-cell">
+                    <button class="icon-button delete-button" type="button"
+                      [disabled]="tab.saving()" [attr.aria-label]="'Анулювати нарахування: ' + accrual.name"
+                      title="Анулювати" (click)="tab.cancelAccrual(accrual)">
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7">
+                    <div class="table-empty">
+                      <span class="empty-symbol">₴</span>
+                      <strong>Нарахувань поки немає</strong>
+                      <span>Додай послугу через форму вище.</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (tab.unassignedError()) {
+          <p class="message error-message">{{ tab.unassignedError() }}</p>
+        }
+
+        <div class="panel-footer total-footer">
+          <span>Усього нараховано</span>
+          <strong>
+            {{ tab.totalAmount() | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}
+          </strong>
+        </div>
+        <div class="create-folio-footer">
+          <span>Вибрано: {{ tab.selectedAccruals().length }} · {{ tab.selectedAccrualTotal() | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</span>
+          @if (tab.selectedFolio() && tab.selectedAccruals().length > 0) {
+            <button
+              class="secondary-button"
+              type="button"
+              [disabled]="tab.saving()"
+              (click)="tab.attachSelectedAccrualsToFolio()"
+            >
+              Додати до рахунку №{{ tab.selectedFolio()?.id }}
+            </button>
+          }
+          <button
+            class="primary-button"
+            type="button"
+            [disabled]="tab.saving() || tab.selectedAccruals().length === 0"
+            (click)="tab.openFolioForm()"
+          >
+            Створити рахунок
+          </button>
+        </div>
+      </section>
+
+      <div class="right-column">
+        <section class="panel invoice-panel">
+          <div class="panel-heading">
+          <div>
+            <h2>Відкриті рахунки</h2>
+            <p>Натисни на рахунок, щоб переглянути його вміст</p>
+          </div>
+            <span class="status-dot open-dot"></span>
+          </div>
+
+          @if (tab.openFolios().length > 0) {
+          <div class="folio-list">
+            @for (folio of tab.openFolios(); track tab.trackFolio($index, folio)) {
+              <button class="folio-list-item" type="button" [disabled]="tab.saving()" (click)="tab.openFolioDetails(folio)">
+                <span class="folio-list-icon" aria-hidden="true">₴</span>
+                <span class="folio-list-copy">
+                  <strong>Рахунок №{{ folio.id }}</strong>
+                  <small>{{ tab.folioAccruals(folio).length }} нарахувань · Створено {{ folio.createdAt | date: 'dd.MM.yyyy' }}</small>
+                </span>
+                <span class="folio-list-total">{{ folio.totalAmount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</span>
+                <span class="folio-list-chevron" aria-hidden="true">›</span>
+              </button>
+            }
+          </div>
+          } @else {
+            <div class="invoice-empty">
+              <strong>Відкритих рахунків немає</strong>
+              <span>
+                Для цього бронювання немає рахунку, за яким можна проводити операції.
+              </span>
+            </div>
+          }
+        </section>
+
+        <section class="panel invoice-panel closed-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Закриті рахунки</h2>
+              <p>Завершені фінансові операції</p>
+            </div>
+            <span class="status-dot closed-dot"></span>
+          </div>
+
+          @if (tab.closedFolios().length > 0) {
+            <div class="closed-folio-list">
+              @for (invoice of tab.closedFolios(); track tab.trackFolio($index, invoice)) {
+                <button class="closed-invoice-row" type="button" [disabled]="tab.saving()" (click)="tab.openFolioDetails(invoice)">
+                  <div><span>Рахунок №{{ invoice.id }}</span><strong>{{ invoice.totalAmount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</strong></div>
+                  <div><span>Сплачено</span><strong>{{ invoice.paidAmount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</strong></div>
+                  <div><span>Баланс</span><strong>{{ invoice.balance | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</strong></div>
+                  <span class="closed-label">Закрито</span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="compact-empty">
+              Закритих рахунків для цього бронювання немає.
+            </div>
+          }
+        </section>
+
+      </div>
+    </div>
+<section class="panel cancelled-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Анульовані нарахування</h2>
+          <p>Нарахування, які більше не беруть участі в розрахунках</p>
+        </div>
+        <span class="count-badge">{{ tab.cancelledAccruals().length }}</span>
+      </div>
+      @if (tab.cancelledAccruals().length) {
+        <div class="table-scroll">
+          <table class="accrual-table">
+            <thead><tr><th>Найменування</th><th>Рахунок</th><th>Дата послуги</th><th>Кількість</th><th>Сума</th><th></th></tr></thead>
+            <tbody>
+              @for (accrual of tab.cancelledAccruals(); track accrual.id) {
+                <tr>
+                  <td><div class="accrual-name"><span class="type-indicator"></span><div><strong>{{ accrual.name }}</strong><span>Анульовано</span></div></div></td>
+                  <td>{{ accrual.folioId ? '№' + accrual.folioId : 'Не прив’язане' }}</td>
+                  <td class="date-cell">{{ accrual.serviceDate | date: 'dd.MM.yyyy' : '' : 'uk-UA' }}</td>
+                  <td>{{ accrual.quantity }}</td>
+                  <td class="amount-cell">{{ accrual.amount | currency: 'UAH' : 'symbol-narrow' : '1.2-2' : 'uk-UA' }}</td>
+                  <td class="actions-cell"><button class="secondary-button reactivate-button" type="button" [disabled]="tab.saving()" (click)="tab.reactivateAccrual(accrual)">Активувати</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="compact-empty">Анульованих нарахувань поки немає.</div>
+      }
+    </section>

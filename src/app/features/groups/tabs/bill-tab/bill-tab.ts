@@ -27,6 +27,7 @@ import { catchError } from 'rxjs/operators';
 })
 export class BillTab implements OnInit, OnChanges {
   @Input() group: GroupBookingDetails | null = null;
+  @Input() requestedFolioId: number | null = null;
 
   private readonly groupsApi = inject(GroupBookingService);
   private readonly facilityService = inject(FacilityService);
@@ -98,7 +99,10 @@ export class BillTab implements OnInit, OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['group'] && this.group) {
+      this.selectedFolioId.set(null);
       this.loadData();
+    } else if (changes['requestedFolioId'] && this.requestedFolioId !== null) {
+      this.selectedFolioId.set(this.requestedFolioId);
     }
   }
 
@@ -107,17 +111,33 @@ export class BillTab implements OnInit, OnChanges {
     this.loading.set(true);
     this.error.set('');
 
-    const hotelId = this.group.group.hotelId ?? 1;
+    const group = this.group;
+    const reservationIds = [...new Set((group.reservations ?? []).map(item => item.reservation.id))];
+    const reservationFolios$ = reservationIds.length
+      ? forkJoin(reservationIds.map(id =>
+        this.folioService.getByReservationId(id).pipe(catchError(() => of([] as FolioResponse[])))
+      ))
+      : of([] as FolioResponse[][]);
+    const hotelId = group.group.hotelId;
 
     forkJoin({
-      folios: this.groupsApi.getGroupFolios(this.group.group.id),
-      facilities: this.facilityService.getActiveByHotelId(hotelId).pipe(catchError(() => of([])))
+      groupFolios: this.groupsApi.getGroupFolios(group.group.id),
+      reservationFolios: reservationFolios$,
+      facilities: hotelId
+        ? this.facilityService.getActiveByHotelId(hotelId).pipe(catchError(() => of([])))
+        : of([] as FacilityResponse[])
     }).subscribe({
-      next: ({ folios, facilities }) => {
-        this.folios.set(folios);
+      next: ({ groupFolios, reservationFolios, facilities }) => {
+        const allFolios = [...groupFolios, ...reservationFolios.flat()]
+          .filter((folio, index, list) => list.findIndex(item => item.id === folio.id) === index)
+          .sort((a, b) => a.id - b.id);
+        this.folios.set(allFolios);
         this.facilities.set(facilities);
-        if (folios.length > 0 && !this.selectedFolioId()) {
-          this.selectedFolioId.set(folios[0].id);
+        const requestedFolioId = this.requestedFolioId;
+        if (requestedFolioId !== null && allFolios.some(folio => folio.id === requestedFolioId)) {
+          this.selectedFolioId.set(requestedFolioId);
+        } else if (!allFolios.some(folio => folio.id === this.selectedFolioId())) {
+          this.selectedFolioId.set(allFolios[0]?.id ?? null);
         }
         this.loading.set(false);
       },
@@ -126,6 +146,13 @@ export class BillTab implements OnInit, OnChanges {
         this.loading.set(false);
       }
     });
+  }
+
+  folioScope(folio: FolioResponse): string {
+    if (folio.groupBookingId === this.group?.group?.id) return 'Рахунок групи';
+    const reservation = this.group?.reservations.find(item => item.reservation.id === folio.reservationId)?.reservation;
+    const roomNumber = reservation?.room?.roomNumber;
+    return `Бронювання №${folio.reservationId}${roomNumber ? ` · номер ${roomNumber}` : ''}`;
   }
 
   selectFolio(folioId: number): void {

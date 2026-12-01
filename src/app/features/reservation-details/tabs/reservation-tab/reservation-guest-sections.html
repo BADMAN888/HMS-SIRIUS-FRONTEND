@@ -1,0 +1,196 @@
+<section class="block">
+        <h2>Додаткові гості</h2>
+
+        @if (tab.hasPrimaryGuestDraft()) {
+          <button
+            class="secondary-button full-width"
+            type="button"
+            (click)="tab.createPrimaryGuestProfile()"
+          >
+            Додати профайл основного гостя
+          </button>
+        }
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Знайти гостя</mat-label>
+
+          <input
+            matInput
+            [value]="tab.additionalGuestSearch()"
+            (input)="tab.onAdditionalGuestSearch($any($event.target).value)"
+            [matAutocomplete]="additionalGuestAutocomplete"
+            placeholder="ПІБ або телефон"
+          />
+
+          <mat-autocomplete
+            #additionalGuestAutocomplete="matAutocomplete"
+            (optionSelected)="tab.addAdditionalGuest($event.option.value)"
+          >
+            @for (profile of tab.filteredAdditionalGuests(); track profile.id) {
+              <mat-option [value]="profile">
+                {{ tab.getProfileFullName(profile) }}
+                ·
+                {{ profile.phoneNumber || 'Без телефону' }}
+              </mat-option>
+            }
+          </mat-autocomplete>
+        </mat-form-field>
+
+        @if (
+          tab.additionalGuestSearch().trim().length >= 2 &&
+          !tab.hasAdditionalGuestMatch()
+        ) {
+          <button
+            class="secondary-button full-width"
+            type="button"
+            (click)="tab.createAdditionalGuestProfile()"
+          >
+            Додати профайл нового додаткового гостя
+          </button>
+        }
+
+        <div class="additional-guests">
+          @for (guestId of tab.editGuestIds(); track guestId) {
+            @if (tab.getProfileById(guestId); as guest) {
+              <div class="additional-guest">
+                <button
+                  class="additional-guest-profile"
+                  type="button"
+                  (click)="tab.openProfile(guestId)"
+                  [attr.aria-label]="'Відкрити профайл ' + tab.getProfileFullName(guest)"
+                >
+                  <div class="additional-guest-copy">
+                  <div class="additional-guest-heading">
+                    <span class="profile-link">
+                      {{ tab.getProfileFullName(guest) }}
+                    </span>
+                    @if (guest.comment) {
+                      <small class="profile-comment">{{ guest.comment }}</small>
+                    }
+                  </div>
+                  <small>
+                    {{ guest.phoneNumber || 'Телефон не вказаний' }}
+                  </small>
+                  </div>
+                </button>
+
+                <button
+                  class="remove-button"
+                  type="button"
+                  [attr.aria-label]="'Видалити ' + tab.getProfileFullName(guest)"
+                  (click)="$event.stopPropagation(); tab.removeAdditionalGuest(guestId)"
+                >
+                  ×
+                </button>
+              </div>
+            }
+          } @empty {
+            <p class="muted">Додаткових гостей немає.</p>
+          }
+        </div>
+      </section>
+@if (tab.isCreateMode()) {
+        <section class="block">
+          <h2>Коментар</h2>
+          <textarea
+            class="text-input comment-input"
+            [value]="tab.autoComment()"
+            (input)="tab.autoComment.set($any($event.target).value)"
+            placeholder="Додайте коментар до бронювання..."
+            rows="4"
+          ></textarea>
+        </section>
+      } @else {
+        <section class="block">
+          <h2>Коментарі</h2>
+          @if (tab.commentsLoading()) {
+            <p class="muted">Завантаження коментарів…</p>
+          } @else {
+            <div class="comments-list">
+              @for (comment of tab.comments(); track comment.id) {
+                <div class="comment-item">
+                  <div class="comment-content">
+                    <span>{{ comment.text }}</span>
+                    <small>{{ comment.createdAt | date:'dd.MM.yyyy HH:mm' }}</small>
+                  </div>
+                  <button class="remove-button comment-remove" type="button" [disabled]="tab.commentBusy()" aria-label="Видалити коментар" (click)="tab.deleteComment(comment.id)">×</button>
+                </div>
+              } @empty {
+                <p class="muted">Коментарів поки немає.</p>
+              }
+            </div>
+          }
+          <textarea
+            class="text-input comment-input"
+            [value]="tab.newComment()"
+            (input)="tab.newComment.set($any($event.target).value)"
+            placeholder="Введіть коментар..."
+            rows="4"
+          ></textarea>
+          <button class="secondary-button" type="button" [disabled]="tab.commentBusy() || !tab.newComment().trim()" (click)="tab.addComment()">
+            Зберегти коментар
+          </button>
+        </section>
+      }
+@if (tab.cancellationDialogOpen()) {
+    <div class="cancel-dialog-backdrop" (click)="tab.closeCancellationDialog()">
+      <section
+        class="cancel-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cancel-dialog-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="cancel-dialog-heading">
+          <div>
+            <span class="cancel-dialog-eyebrow">Скасування бронювання</span>
+            <h2 id="cancel-dialog-title">Оберіть причину</h2>
+          </div>
+          <button
+            class="cancel-dialog-close"
+            type="button"
+            aria-label="Закрити"
+            [disabled]="tab.actionBusy()"
+            (click)="tab.closeCancellationDialog()"
+          >×</button>
+        </div>
+
+        <div class="cancel-reason-list">
+          @for (reason of tab.cancellationReasons; track reason.value) {
+            <label class="cancel-reason-option">
+              <input
+                type="radio"
+                name="reservation-cancellation-reason"
+                [value]="reason.value"
+                [checked]="tab.selectedCancellationReason() === reason.value"
+                [disabled]="tab.actionBusy()"
+                (change)="tab.selectedCancellationReason.set(reason.value)"
+              />
+              <span>{{ reason.label }}</span>
+            </label>
+          }
+        </div>
+
+        @if (tab.cancellationError()) {
+          <div class="cancel-dialog-error" role="alert">{{ tab.cancellationError() }}</div>
+        }
+
+        <div class="cancel-dialog-actions">
+          <button
+            class="secondary-button"
+            type="button"
+            [disabled]="tab.actionBusy()"
+            (click)="tab.closeCancellationDialog()"
+          >Скасувати</button>
+          <button
+            class="danger-button"
+            type="button"
+            [disabled]="!tab.selectedCancellationReason() || tab.actionBusy()"
+            (click)="tab.confirmCancellation()"
+          >
+            {{ tab.actionBusy() ? 'Скасування…' : 'Підтвердити скасування' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }

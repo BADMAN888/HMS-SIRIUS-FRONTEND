@@ -1,4 +1,5 @@
 import { ReservationResponse } from './reservation-response.model';
+import { AccrualResponse } from '../billing/accrual-response.model';
 
 export interface GroupBookingRoomRequest {
   roomId: number;
@@ -120,19 +121,10 @@ export interface GroupManager {
   hotelId: number | null;
 }
 
-export interface GroupAccrualItem {
-  id: number;
-  reservationId: number | null;
+export interface GroupAccrualItem extends AccrualResponse {
   roomNumber: string;
   guestName: string;
-  folioId: number | null;
   isGroupFolio: boolean;
-  facilityId: number | null;
-  name: string;
-  unitPrice: number;
-  quantity: number;
-  amount: number;
-  serviceDate: string;
   isAccommodation: boolean;
   isTouristTax: boolean;
   isMinibar: boolean;

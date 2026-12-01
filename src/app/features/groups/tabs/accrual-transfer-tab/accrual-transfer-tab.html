@@ -44,7 +44,7 @@
         [class.active]="filterStatus() === 'all'"
         (click)="filterStatus.set('all')"
       >
-        Всі ({{ accruals().length }})
+        Всі ({{ transferableAccruals().length }})
       </button>
       <button
         type="button"

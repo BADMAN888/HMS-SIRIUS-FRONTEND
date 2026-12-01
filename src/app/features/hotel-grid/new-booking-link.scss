@@ -1,0 +1,22 @@
+:host { display: inline-flex; }
+.new-booking-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid #2684c4;
+  border-radius: 7px;
+  background: #176b9f;
+  color: #f2f8ff;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+  &:hover { background: #2082bd; }
+  &:focus-visible { outline: 2px solid #4ba3e8; outline-offset: 2px; }
+}
+@media (max-width: 1200px) { :host { align-self: flex-end; } }
+@media (max-width: 700px) { :host { align-self: flex-start; } }

@@ -1,0 +1,340 @@
+<section class="content-card documents-card">
+            <header class="section-header">
+              <div>
+                <h3>Документи</h3>
+                <p>Паспортні та інші документи гостя</p>
+              </div>
+
+              <button
+                type="button"
+                class="secondary-button"
+                (click)="tab.openNewDocumentForm()"
+              >
+                <span>+</span>
+                Додати документ
+              </button>
+            </header>
+
+            @if (tab.showDocumentForm()) {
+              <div class="document-form">
+                <h4>
+                  {{ tab.editingDocumentId() ? 'Редагування документа' : 'Новий документ' }}
+                </h4>
+
+                <div class="document-form-grid">
+                  <div class="form-field">
+                    <label>Тип документа</label>
+                    <select
+                      [ngModel]="tab.documentForm().documentType"
+                      (ngModelChange)="tab.updateDocumentField('documentType', $event)"
+                    >
+                      @for (type of tab.documentTypes; track type.value) {
+                        <option [value]="type.value">
+                          {{ type.label }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="form-field">
+                    <label>Номер документа *</label>
+                    <input
+                      [ngModel]="tab.documentForm().documentNumber"
+                      (ngModelChange)="tab.updateDocumentField('documentNumber', $event)"
+                    />
+                  </div>
+
+                  <div class="form-field">
+                    <label>Дата видачі</label>
+                    <input
+                      type="date"
+                      [ngModel]="tab.documentForm().issueDate"
+                      (ngModelChange)="tab.updateDocumentField('issueDate', $event)"
+                    />
+                  </div>
+
+                  <div class="form-field">
+                    <label>Дійсний до</label>
+                    <input
+                      type="date"
+                      [ngModel]="tab.documentForm().expiryDate"
+                      (ngModelChange)="tab.updateDocumentField('expiryDate', $event)"
+                    />
+                  </div>
+
+                  <div class="form-field">
+                    <label>Орган видачі</label>
+                    <input
+                      [ngModel]="tab.documentForm().issuingAuthority"
+                      (ngModelChange)="tab.updateDocumentField('issuingAuthority', $event)"
+                    />
+                  </div>
+
+                  <div class="form-field">
+                    <label>Номер запису</label>
+                    <input
+                      [ngModel]="tab.documentForm().recordNumber"
+                      (ngModelChange)="tab.updateDocumentField('recordNumber', $event)"
+                    />
+                  </div>
+                </div>
+
+                <div class="document-form-actions">
+                  <button
+                    type="button"
+                    class="secondary-button"
+                    (click)="tab.cancelDocumentForm()"
+                  >
+                    Скасувати
+                  </button>
+
+                  <button
+                    type="button"
+                    class="primary-button"
+                    [disabled]="tab.savingDocument()"
+                    (click)="tab.saveDocument()"
+                  >
+                    {{ tab.savingDocument() ? 'Збереження...' : 'Зберегти документ' }}
+                  </button>
+                </div>
+              </div>
+            }
+
+            <div class="documents-list">
+              @for (document of profile.guestDocuments; track document.id) {
+                <article class="document-item">
+                  <div class="document-icon">▤</div>
+
+                  <div class="document-info">
+                    <strong>
+                      {{ tab.documentTypeLabels[document.documentType] }}
+                    </strong>
+
+                    <span>№ {{ document.documentNumber }}</span>
+
+                    <small>
+                      @if (document.issueDate) {
+                        Виданий: {{ document.issueDate | date:'dd.MM.yyyy' }}
+                      }
+
+                      @if (document.expiryDate) {
+                        · Дійсний до: {{ document.expiryDate | date:'dd.MM.yyyy' }}
+                      }
+                    </small>
+
+                    @if (document.issuingAuthority) {
+                      <small>{{ document.issuingAuthority }}</small>
+                    }
+                  </div>
+
+                  <div class="document-actions">
+                    <button
+                      type="button"
+                      (click)="tab.editDocument(document)"
+                    >
+                      Редагувати
+                    </button>
+
+                    <button
+                      type="button"
+                      class="delete-action"
+                      (click)="tab.deleteDocument(document)"
+                    >
+                      Видалити
+                    </button>
+                  </div>
+                </article>
+              } @empty {
+                <p class="empty-message">Документи ще не додані.</p>
+              }
+            </div>
+          </section>
+<section class="content-card history-card">
+            <header class="section-header">
+              <div>
+                <h3>Історія проживання</h3>
+              </div>
+            </header>
+
+            @if (tab.loadingHistory()) {
+              <p class="empty-message">Завантаження історії...</p>
+            } @else {
+              <div class="history-table-wrapper">
+                <table class="history-table">
+                  <thead>
+                  <tr>
+                    <th>Бронювання</th>
+                    <th>Заїзд</th>
+                    <th>Виїзд</th>
+                    <th>Категорія</th>
+                    <th>Номер</th>
+                    <th>Тариф</th>
+                  </tr>
+                  </thead>
+
+                  <tbody>
+                    @for (item of tab.history(); track item.reservationId) {
+                      <tr
+                        class="history-reservation-row"
+                        role="link"
+                        tabindex="0"
+                        [attr.aria-label]="'Відкрити бронювання ' + item.confirmationNumber"
+                        (click)="tab.openReservationFromHistory(item.reservationId)"
+                        (keydown.enter)="tab.openReservationFromHistory(item.reservationId)"
+                        (keydown.space)="$event.preventDefault(); tab.openReservationFromHistory(item.reservationId)"
+                      >
+                        <td>
+                          {{ item.confirmationNumber }}
+                        </td>
+                        <td>{{ item.checkIn | date:'dd.MM.yyyy HH:mm' }}</td>
+                        <td>{{ item.checkOut | date:'dd.MM.yyyy HH:mm' }}</td>
+                        <td>{{ item.roomCategory }}</td>
+                        <td>{{ item.roomNumber }}</td>
+                        <td>{{ item.rateName }}</td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="6" class="empty-cell">
+                          Історія проживання відсутня.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+
+@if (!tab.creatingProfile()) {
+<section class="content-card balance-card">
+            <header class="section-header">
+              <div>
+                <h3>Авансові рахунки</h3>
+              </div>
+              <button
+                type="button"
+                class="secondary-button"
+                [disabled]="!tab.reservation()?.room?.hotelId || tab.balanceActionBusy()"
+                (click)="tab.createBalanceAccount()"
+              >
+                + Новий рахунок
+              </button>
+            </header>
+
+            @if (!tab.reservation()?.room?.hotelId) {
+              <p class="empty-message">Балансові рахунки доступні після збереження бронювання.</p>
+            } @else if (tab.loadingBalanceAccounts()) {
+              <p class="empty-message">Завантаження рахунків...</p>
+            } @else if (tab.balanceAccounts().length > 0) {
+              <div class="balance-accounts">
+                @for (account of tab.balanceAccounts(); track account.id) {
+                  <article class="balance-account">
+                    <header class="balance-account-header">
+                      <div>
+                        <strong>Рахунок №{{ account.id }}</strong>
+                        <small>{{ account.status === tab.balanceAccountStatuses.ACTIVE ? 'Активний' : account.status === tab.balanceAccountStatuses.CLOSED ? 'Закритий' : 'Заблокований' }}</small>
+                      </div>
+                      <strong class="balance-amount">
+                        {{ account.balance | number:'1.2-2' }} {{ account.currency }}
+                      </strong>
+                    </header>
+
+                    @if (account.status === tab.balanceAccountStatuses.ACTIVE) {
+                      <div class="balance-operation-form">
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          placeholder="Сума"
+                          [ngModel]="tab.accountAmounts()[account.id] ?? ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="tab.setAccountAmount(account.id, $event)"
+                        />
+                        <input
+                          placeholder="Коментар до операції"
+                          [ngModel]="tab.accountDescriptions()[account.id] ?? ''"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="tab.setAccountDescription(account.id, $event)"
+                        />
+                        <div class="balance-actions">
+                          <button
+                            type="button"
+                            class="secondary-button"
+                            [disabled]="tab.balanceActionBusy()"
+                            (click)="tab.depositToAccount(account)"
+                          >
+                            Внести депозит
+                          </button>
+                          <button
+                            type="button"
+                            class="secondary-button"
+                            [disabled]="tab.balanceActionBusy() || account.balance <= 0"
+                            (click)="tab.refundDeposit(account)"
+                          >
+                            Повернути депозит
+                          </button>
+                          <button
+                            type="button"
+                            class="secondary-button"
+                            [disabled]="tab.balanceActionBusy() || account.balance !== 0"
+                            (click)="tab.closeBalanceAccount(account)"
+                          >
+                            Закрити рахунок
+                          </button>
+                          <button
+                            type="button"
+                            class="secondary-button transactions-toggle"
+                            (click)="tab.toggleAccountTransactions(account.id)"
+                          >
+                            {{ tab.expandedAccountId() === account.id ? 'Сховати історію' : 'Історія операцій' }}
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="balance-actions balance-actions-closed">
+                        <button
+                          type="button"
+                          class="secondary-button transactions-toggle"
+                          (click)="tab.toggleAccountTransactions(account.id)"
+                        >
+                          {{ tab.expandedAccountId() === account.id ? 'Сховати історію' : 'Історія операцій' }}
+                        </button>
+                      </div>
+                    }
+
+                    @if (tab.expandedAccountId() === account.id) {
+                      <div class="balance-transactions">
+                        @for (transaction of tab.balanceTransactions()[account.id] ?? []; track transaction.id) {
+                          <div class="balance-transaction">
+                            <span>
+                              {{ tab.getBalanceTransactionLabel(transaction.type) }}
+                              · {{ transaction.description || 'Без коментаря' }}
+                              <small>
+                                @if (transaction.folioId) { · рахунок №{{ transaction.folioId }} }
+                                @if (transaction.paymentId) { · оплата №{{ transaction.paymentId }} }
+                                @if (transaction.performedByUserId) { · користувач №{{ transaction.performedByUserId }} }
+                                · баланс після операції {{ transaction.balanceAfter | number:'1.2-2' }} {{ account.currency }}
+                              </small>
+                            </span>
+                            <strong [class.transaction-credit]="tab.isCreditTransaction(transaction.type)" [class.transaction-debit]="!tab.isCreditTransaction(transaction.type)">
+                              {{ tab.isCreditTransaction(transaction.type) ? 'Плюс +' : 'Мінус −' }}{{ transaction.amount | number:'1.2-2' }} {{ account.currency }}
+                            </strong>
+                          </div>
+                        } @empty {
+                          <p class="empty-message">Операцій ще немає.</p>
+                        }
+                      </div>
+                    }
+                  </article>
+                }
+              </div>
+            }
+
+            @if (tab.balanceError()) {
+              <p class="feedback error">{{ tab.balanceError() }}</p>
+            }
+            @if (tab.balanceSuccess()) {
+              <p class="feedback success">{{ tab.balanceSuccess() }}</p>
+            }
+          </section>
+}

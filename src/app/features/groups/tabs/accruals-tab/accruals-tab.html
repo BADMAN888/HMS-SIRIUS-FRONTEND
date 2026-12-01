@@ -1,1 +1,122 @@
-<app-group-tab-placeholder title="Accruals" [group]="group" />
+<section class="accrual-page">
+  @if (loading()) {
+    <div class="state-message">Завантаження нарахувань групи…</div>
+  } @else {
+    @if (error()) {
+      <div class="message error-message">{{ error() }}</div>
+    }
+    @if (success()) {
+      <div class="message success-message">{{ success() }}</div>
+    }
+
+    <section class="service-card">
+      <form class="service-form" (ngSubmit)="addAccrual()">
+        <div class="form-field service-field">
+          <label for="groupFacilityId">Послуга</label>
+          <select
+            id="groupFacilityId"
+            name="groupFacilityId"
+            [ngModel]="selectedFacilityId()"
+            (ngModelChange)="selectFacility($event)"
+            [disabled]="saving() || facilities().length === 0"
+            required
+          >
+            @for (facility of facilities(); track facility.id) {
+              <option [ngValue]="facility.id">{{ facility.name }}{{ facility.unit ? ' (' + facility.unit + ')' : '' }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="form-field quantity-field">
+          <label for="groupAccrualQuantity">Кількість</label>
+          <input
+            id="groupAccrualQuantity"
+            name="groupAccrualQuantity"
+            type="number"
+            min="1"
+            step="1"
+            [(ngModel)]="quantity"
+            [disabled]="saving()"
+            required
+          />
+        </div>
+
+        <div class="form-field date-field">
+          <label for="groupAccrualDate">Дата послуги</label>
+          <input
+            id="groupAccrualDate"
+            name="groupAccrualDate"
+            type="date"
+            [ngModel]="serviceDate"
+            (ngModelChange)="onServiceDateChange($event)"
+            [disabled]="saving()"
+            required
+          />
+        </div>
+
+        <div class="form-field destination-field">
+          <label for="groupAccrualFolio">Зарахувати до</label>
+          <select
+            id="groupAccrualFolio"
+            name="groupAccrualFolio"
+            [ngModel]="selectedFolioId()"
+            (ngModelChange)="selectedFolioId.set(+$event)"
+            [disabled]="saving() || openFolios().length === 0"
+          >
+            @for (folio of openFolios(); track folio.id) {
+              <option [ngValue]="folio.id">Рахунок групи №{{ folio.id }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="form-field price-field">
+          <label>Ціна за одиницю</label>
+          <div class="readonly-value">
+            @if (priceLoading()) {
+              Завантаження ціни…
+            } @else if (facilityPrice() !== null) {
+              {{ facilityPrice() | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}
+            } @else {
+              Не визначена
+            }
+          </div>
+        </div>
+
+        @if (priceError()) {
+          <div class="price-error">{{ priceError() }}</div>
+        }
+
+        <div class="service-form-footer">
+          <div class="calculated-total">
+            <span>Сума до нарахування</span>
+            <strong>{{ estimatedTotal() | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong>
+          </div>
+          <button
+            class="primary-button"
+            type="submit"
+            [disabled]="saving() || priceLoading() || !selectedFacilityId() || !selectedFolio() || facilityPrice() === null"
+          >
+            {{ saving() ? 'Збереження…' : 'Додати нарахування' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <app-accrual-billing-panels [tab]="this" />
+
+    <section class="billing-summary">
+      <div>
+        <span>Загалом нараховано</span>
+        <strong>{{ totalAmount() | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong>
+      </div>
+      <div>
+        <span>Загалом сплачено</span>
+        <strong>{{ paidAmount() | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong>
+      </div>
+      <div>
+        <span>Загальний баланс</span>
+        <strong>{{ balance() | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong>
+      </div>
+    </section>
+  }
+</section>

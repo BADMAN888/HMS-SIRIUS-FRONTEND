@@ -50,6 +50,7 @@ export class Groups {
   readonly activeTab = signal<GroupsTabId>('group-card');
   readonly selectedGroup = signal<GroupBookingDetails | null>(null);
   readonly workspaceOpen = signal(false);
+  readonly requestedFolioId = signal<number | null>(null);
 
   readonly tabs: GroupsTab[] = [
     { id: 'group-card', label: 'Group Card' },
@@ -66,8 +67,14 @@ export class Groups {
 
   updateSelectedGroup(group: GroupBookingDetails | null): void {
     this.selectedGroup.set(group);
+    this.requestedFolioId.set(null);
     this.workspaceOpen.set(group !== null);
     if (group) this.activeTab.set('group-card');
+  }
+
+  openGroupFolio(folioId: number): void {
+    this.requestedFolioId.set(folioId);
+    this.activeTab.set('bill');
   }
 
   handleWorkspaceRequest(open: boolean): void {
@@ -80,6 +87,7 @@ export class Groups {
 
   selectTab(tab: GroupsTabId): void {
     if (!this.selectedGroup() && tab !== 'group-card') return;
+    if (tab === 'bill') this.requestedFolioId.set(null);
     this.activeTab.set(tab);
   }
 }

@@ -1,0 +1,66 @@
+:host { display: block; min-width: 0; }
+.field-label { display: grid; gap: 6px; color: #9db7d5; font-size: 12px; font-weight: 650; }
+
+.stay-period-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stay-period-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  background: #10243b;
+  color: #edf5ff;
+  border: 1px solid #294764;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.stay-period-input:hover { border-color: #4b8bc0; }
+.stay-period-chevron { margin-left: auto; color: #7997b8; font-size: 14px; }
+
+.stay-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  width: 320px;
+  padding: 14px;
+  background: #081a2e;
+  border: 1px solid #254668;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+}
+
+.stay-time-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.stay-time-field { position: relative; }
+.stay-time-label { display: block; margin-bottom: 4px; color: #85a4c5; font-size: 10px; font-weight: 600; }
+.stay-time-input { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 0 8px; background: #0e243c; color: #e4f0ff; border: 1px solid #234261; border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; }
+.stay-time-picker { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; width: 160px; padding: 8px; background: #0a1b2d; border: 1px solid #365b82; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); }
+.stay-time-picker-heading { margin-bottom: 6px; color: #8da9c8; font-size: 11px; text-align: center; }
+.stay-time-wheel-labels { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 4px; color: #6d8ba9; font-size: 9px; font-weight: 700; text-align: center; }
+.stay-time-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 140px; overflow: hidden; }
+.stay-time-wheel { display: flex; flex-direction: column; gap: 2px; max-height: 140px; overflow-y: auto; padding: 2px; }
+.stay-time-wheel button { padding: 4px 0; border: 0; border-radius: 4px; background: transparent; color: #d1e3f8; font-size: 11px; cursor: pointer; text-align: center; }
+.stay-time-wheel button:hover { background: #173859; }
+.stay-time-wheel button.selected { background: #1679be; color: #fff; font-weight: 700; }
+.stay-calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.stay-calendar-header button { width: 26px; height: 26px; background: #122840; border: 1px solid #254464; border-radius: 4px; color: #bcd4ee; cursor: pointer; }
+.stay-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.stay-weekday { padding: 4px 0; color: #6d8ba9; font-size: 10px; font-weight: 700; }
+.stay-day { min-height: 28px; border: 0; border-radius: 4px; background: transparent; color: #dceaf9; font-size: 11px; cursor: pointer; }
+.stay-day:hover, .stay-day.in-range { background: #153c61; }
+.stay-day.selected { background: #1679be; color: #fff; font-weight: 700; }
+.stay-day.other-month { color: #48637e; }
+.stay-picker-hint { margin-top: 8px; color: #7998b9; font-size: 10px; text-align: center; }
+.stay-picker-done { display: block; margin: 8px 0 0 auto; padding: 5px 12px; border: 0; border-radius: 6px; background: #1679be; color: #fff; font-size: 11px; font-weight: 650; cursor: pointer; }

@@ -13,7 +13,7 @@
     <!-- Folios Selector Header / Tabs -->
     <div class="folios-header-bar">
       <div class="folios-tabs">
-        <span class="folios-label">Рахунки групи:</span>
+          <span class="folios-label">Рахунки групи та бронювань:</span>
         @for (f of folios(); track f.id) {
           <button
             type="button"
@@ -22,7 +22,10 @@
             [class.closed]="f.status === 'CLOSED'"
             (click)="selectFolio(f.id)"
           >
-            <span class="folio-num">Рахунок №{{ f.id }}</span>
+            <span class="folio-copy">
+              <span class="folio-num">Рахунок №{{ f.id }}</span>
+              <small>{{ folioScope(f) }}</small>
+            </span>
             <span class="folio-balance" [class.debt]="f.balance > 0">
               {{ f.balance | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}
             </span>
@@ -40,7 +43,7 @@
           [disabled]="saving()"
           (click)="createAdditionalFolio()"
         >
-          + Створити додатковий рахунок
+          + Створити додатковий рахунок групи
         </button>
       </div>
     </div>
