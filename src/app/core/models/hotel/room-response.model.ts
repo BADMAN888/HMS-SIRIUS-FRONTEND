@@ -4,10 +4,11 @@ import { RoomView } from '../enums/room-view.enum';
 export interface RoomResponse {
   id: number;
   roomNumber: string;
-  floor: number | null;
+  floor: number;
   status: RoomStatus;
-  clean: boolean;
   roomView: RoomView;
-  hotelId: number | null;
-  categoryId: number | null;
+  clean: boolean;
+  hotelId: number;
+  categoryId: number;
+  building?: string | null;
 }

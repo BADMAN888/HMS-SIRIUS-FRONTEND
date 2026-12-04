@@ -8,4 +8,5 @@ export interface RoomRequest {
   roomView: RoomView;
   hotelId: number;
   categoryId: number;
+  building?: string | null;
 }

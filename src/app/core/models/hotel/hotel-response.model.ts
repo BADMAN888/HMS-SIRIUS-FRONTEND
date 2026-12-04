@@ -11,5 +11,12 @@ export interface HotelResponse {
   earlyCheckInTime: string | null;
   checkOutTime: string | null;
   lateCheckOutTime: string | null;
+  earlyCheckInFeePercent: number;
+  lateCheckOutFeePercent: number;
+  childFreeMaxAge: number;
+  childMaxAge: number;
+  vatPercent: number;
+  touristTaxResidentRate: number;
+  touristTaxNonResidentRate: number;
   legalEntities: LegalEntityResponse[];
 }

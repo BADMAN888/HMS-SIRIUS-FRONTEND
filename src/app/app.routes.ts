@@ -54,7 +54,7 @@ export const routes: Routes = [
       },
       {
         path: 'pricing',
-        loadComponent: () => import('./features/pricing-admin/pricing-admin').then(m => m.PricingAdmin)
+        loadComponent: () => import('./features/pricing-settings/pricing-settings').then(m => m.PricingSettings)
       },
       {
         path: 'housekeeping',
