@@ -1,6 +1,7 @@
 ﻿import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { catchError, forkJoin, of } from 'rxjs';
 import { HotelContextService } from '../../core/services/hotel-context.service';
 import { RoomCategoryService } from '../../core/services/room-category.service';
@@ -27,11 +28,11 @@ import { ComponentQuantityBasis } from '../../core/models/enums/component-quanti
 import { apiErrorMessage } from '../../core/utils/api-error-message';
 
 type Section = 'rates'|'facilities'|'price-list';
-@Component({selector:'app-pricing-admin',standalone:true,imports:[FormsModule,DecimalPipe],templateUrl:'./pricing-admin.html',styleUrl:'./pricing-admin.scss'})
+@Component({selector:'app-pricing-admin',standalone:true,imports:[FormsModule,DecimalPipe,MatIconModule],templateUrl:'./pricing-admin.html',styleUrl:'./pricing-admin.scss'})
 export class PricingAdmin implements OnInit {
   private readonly hotelContext=inject(HotelContextService); private readonly categoryApi=inject(RoomCategoryService); private readonly facilityApi=inject(FacilityService);
   private readonly facilityPriceApi=inject(FacilityPriceService); private readonly rateApi=inject(RateService); private readonly priceApi=inject(PriceService); private readonly componentApi=inject(ServiceComponentService);
-  readonly section=signal<Section>('rates'); readonly hotels=this.hotelContext.hotels; readonly hotelId=this.hotelContext.selectedHotelId; readonly categories=signal<RoomCategoryResponse[]>([]);
+  readonly section=signal<Section>('rates'); readonly hotelId=this.hotelContext.selectedHotelId; readonly categories=signal<RoomCategoryResponse[]>([]);
   readonly facilities=signal<FacilityResponse[]>([]); readonly rates=signal<RateResponse[]>([]); readonly busy=signal(false); readonly error=signal(''); readonly notice=signal('');
   readonly selectedRate=signal<RateResponse|null>(null); readonly selectedFacility=signal<FacilityResponse|null>(null); readonly ratePrices=signal<PriceResponse[]>([]); readonly facilityPrices=signal<FacilityPriceResponse[]>([]); readonly components=signal<ServiceComponentResponse[]>([]); readonly quote=signal<RateQuoteResponse|null>(null); readonly listPrices=signal<Record<number,FacilityPriceResponse|null>>({}); readonly dateHistory=signal<FacilityPriceResponse[]>([]);
   readonly facilityTypes=Object.values(FacilityType); readonly taxStatuses=Object.values(TaxStatus); readonly priceSources=Object.values(ComponentPriceSource); readonly quantityBases=Object.values(ComponentQuantityBasis);
@@ -44,7 +45,6 @@ export class PricingAdmin implements OnInit {
   private lastLoadedHotelId:number|null|undefined;
   constructor(){effect(()=>{if(!this.hotelContext.ready())return;const id=this.hotelContext.selectedHotelId();if(id===this.lastLoadedHotelId)return;this.lastLoadedHotelId=id;this.clearHotelData();if(id!==null)this.loadHotel(id);else this.busy.set(false);});}
   ngOnInit():void{this.busy.set(true);this.hotelContext.loadHotels().subscribe({error:e=>this.fail(e)});}
-  selectHotel(id:number):void{this.hotelContext.selectHotel(Number(id));}
   private loadHotel(id:number):void{this.busy.set(true);forkJoin({categories:this.categoryApi.getAllByHotelId(id),facilities:this.facilityApi.getAllByHotelId(id)}).subscribe({next:x=>{if(this.hotelContext.selectedHotelId()!==id)return;this.categories.set(x.categories??[]);this.facilities.set(x.facilities??[]);this.facilityForm={...this.facilityForm,hotelId:id};this.loadRates();this.loadPriceList();},error:e=>{if(this.hotelContext.selectedHotelId()===id)this.fail(e);}});}
   private clearHotelData():void{this.categories.set([]);this.facilities.set([]);this.rates.set([]);this.selectedRate.set(null);this.selectedFacility.set(null);this.ratePrices.set([]);this.facilityPrices.set([]);this.components.set([]);this.quote.set(null);this.listPrices.set({});this.dateHistory.set([]);this.error.set('');this.notice.set('');}
   private loadRates():void{this.rateApi.getAll().subscribe({next:r=>{const categoryIds=new Set(this.categories().map(c=>c.id));this.rates.set((r??[]).filter(rate=>categoryIds.has(rate.categoryId)));this.busy.set(false);},error:e=>this.fail(e)});}
