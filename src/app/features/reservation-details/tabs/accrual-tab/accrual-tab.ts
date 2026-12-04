@@ -48,6 +48,7 @@ import { catchError, concatMap, forkJoin, from, of, tap, toArray } from 'rxjs';
   styleUrl: './accrual-tab.scss'
 })
 export class AccrualTab implements OnInit {
+  private pendingAccrualBatch: { fingerprint: string; key: string } | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly reservationService = inject(ReservationService);
@@ -824,17 +825,26 @@ export class AccrualTab implements OnInit {
     this.success.set('');
 
     let createdCount = 0;
+    const batchFingerprint = JSON.stringify([
+      reservationId, facilityId, destinationFolioId, this.quantity, serviceDates
+    ]);
+    if (this.pendingAccrualBatch?.fingerprint !== batchFingerprint) {
+      this.pendingAccrualBatch = { fingerprint: batchFingerprint, key: crypto.randomUUID() };
+    }
+    const batchKey = this.pendingAccrualBatch.key;
     from(serviceDates).pipe(
       concatMap(serviceDate => this.accrualService.create({
         facilityId,
         reservationId,
         serviceDate,
         quantity: this.quantity,
+        idempotencyKey: `${batchKey}:${serviceDate}`,
         ...(destinationFolioId === null ? {} : { folioId: destinationFolioId })
       } satisfies AccrualRequest).pipe(tap(() => createdCount++))),
       toArray()
     ).subscribe({
       next: () => {
+        this.pendingAccrualBatch = null;
         this.quantity = 1;
         this.success.set(destinationFolioId === null
           ? `Додано ${createdCount} нарахувань до списку «Нарахування».`

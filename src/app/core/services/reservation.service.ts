@@ -15,6 +15,7 @@ import { ReservationResponse } from '../models/reservation/reservation-response.
 import { ReservationIncludedBreakfastResponse } from '../models/reservation/reservation-included-breakfast-response.model';
 import { ReservationIncludedBreakfastServedRequest } from '../models/reservation/reservation-included-breakfast-served-request.model';
 import { ReservationHistoryResponse } from '../models/reservation/reservation-history-response.model';
+import { fetchAllPages } from '../utils/fetch-all-pages';
 
 @Injectable({
   providedIn: 'root'
@@ -28,7 +29,7 @@ export class ReservationService {
   }
 
   getAll(): Observable<ReservationResponse[]> {
-    return this.http.get<ReservationResponse[]>(this.apiUrl);
+    return fetchAllPages<ReservationResponse>(this.http, this.apiUrl);
   }
 
   getById(id: number): Observable<ReservationResponse> {
@@ -66,7 +67,7 @@ export class ReservationService {
   }
 
   getByStatus(status: ReservationStatus): Observable<ReservationResponse[]> {
-    return this.http.get<ReservationResponse[]>(`${this.apiUrl}/status/${status}`);
+    return fetchAllPages<ReservationResponse>(this.http, `${this.apiUrl}/status/${status}`);
   }
 
   update(id: number, request: ReservationRequest): Observable<ReservationResponse> {

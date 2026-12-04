@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 import { AccrualRequest } from '../models/billing/accrual-request.model';
 import { AccrualResponse } from '../models/billing/accrual-response.model';
 import { PackageAccrualRequest } from '../models/billing/package-accrual-request.model';
+import { fetchAllPages } from '../utils/fetch-all-pages';
 
 @Injectable({
   providedIn: 'root'
@@ -15,7 +16,7 @@ export class AccrualService {
   private readonly apiUrl = `${environment.apiUrl}/api/accruals`;
 
   getAll(): Observable<AccrualResponse[]> {
-    return this.http.get<AccrualResponse[]>(this.apiUrl);
+    return fetchAllPages<AccrualResponse>(this.http, this.apiUrl);
   }
 
   getById(id: number): Observable<AccrualResponse> {
@@ -43,11 +44,17 @@ export class AccrualService {
   }
 
   create(request: AccrualRequest): Observable<AccrualResponse> {
-    return this.http.post<AccrualResponse>(this.apiUrl, request);
+    return this.http.post<AccrualResponse>(this.apiUrl, {
+      ...request,
+      idempotencyKey: request.idempotencyKey ?? crypto.randomUUID()
+    });
   }
 
   createPackage(request: PackageAccrualRequest): Observable<AccrualResponse[]> {
-    return this.http.post<AccrualResponse[]>(`${this.apiUrl}/package`, request);
+    return this.http.post<AccrualResponse[]>(`${this.apiUrl}/package`, {
+      ...request,
+      idempotencyKey: request.idempotencyKey ?? crypto.randomUUID()
+    });
   }
 
   delete(id: number): Observable<void> {

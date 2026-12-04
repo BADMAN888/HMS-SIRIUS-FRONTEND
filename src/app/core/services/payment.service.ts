@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { PaymentRequest } from '../models/billing/payment-request.model';
 import { PaymentResponse } from '../models/billing/payment-response.model';
 import { PaymentRefundRequest } from '../models/billing/payment-refund-request.model';
+import { fetchAllPages } from '../utils/fetch-all-pages';
 
 @Injectable({
   providedIn: 'root'
@@ -22,7 +23,7 @@ export class PaymentService {
   }
 
   getAll(): Observable<PaymentResponse[]> {
-    return this.http.get<PaymentResponse[]>(this.apiUrl);
+    return fetchAllPages<PaymentResponse>(this.http, this.apiUrl);
   }
 
   getByFolioId(folioId: number): Observable<PaymentResponse[]> {

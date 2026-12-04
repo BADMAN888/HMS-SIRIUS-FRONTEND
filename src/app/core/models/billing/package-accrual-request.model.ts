@@ -6,4 +6,5 @@ export interface PackageAccrualRequest {
   serviceDate: string;
   quantity: number;
   guestCount?: number | null;
+  idempotencyKey?: string;
 }

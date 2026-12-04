@@ -5,4 +5,5 @@ export interface AccrualRequest {
   folioId?: number | null;
   serviceDate: string;
   quantity: number;
+  idempotencyKey?: string;
 }

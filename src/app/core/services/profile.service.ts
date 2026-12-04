@@ -8,6 +8,7 @@ import { ProfileRequest } from '../models/profile/profile-request.model';
 import { ProfileResponse } from '../models/profile/profile-response.model';
 import { ProfileReservationResponse } from '../models/profile/profile-reservation-response.model';
 import { HttpParams } from '@angular/common/http';
+import { fetchAllPages } from '../utils/fetch-all-pages';
 
 export interface ProfilePage {
   content: ProfileResponse[];
@@ -35,7 +36,7 @@ export class ProfileService {
   }
 
   getAll(): Observable<ProfileResponse[]> {
-    return this.http.get<ProfileResponse[]>(this.apiUrl);
+    return fetchAllPages<ProfileResponse>(this.http, this.apiUrl);
   }
 
   search(filters: Record<string, string | number | boolean | null>, page = 0): Observable<ProfilePage> {

@@ -39,6 +39,7 @@ import { AccrualBillingPanels } from '../../../reservation-details/tabs/accrual-
 })
 export class AccrualsTab implements OnChanges {
   @Input() group: GroupBookingDetails | null = null;
+  private pendingAccrualAttempt: { fingerprint: string; key: string } | null = null;
 
   private readonly groupsApi = inject(GroupBookingService);
   private readonly facilityService = inject(FacilityService);
@@ -229,17 +230,23 @@ export class AccrualsTab implements OnChanges {
       return;
     }
 
+    const fingerprint = JSON.stringify([group.group.id, facilityId, folio.id, this.serviceDate, this.quantity]);
+    if (this.pendingAccrualAttempt?.fingerprint !== fingerprint) {
+      this.pendingAccrualAttempt = { fingerprint, key: crypto.randomUUID() };
+    }
     const request: AccrualRequest = {
       facilityId,
       folioId: folio.id,
       serviceDate: this.serviceDate,
-      quantity: this.quantity
+      quantity: this.quantity,
+      idempotencyKey: this.pendingAccrualAttempt.key
     };
     this.saving.set(true);
     this.error.set('');
     this.success.set('');
     this.accrualService.create(request).subscribe({
       next: accrual => {
+        this.pendingAccrualAttempt = null;
         this.success.set(`Нарахування «${accrual.name}» додано до рахунку №${folio.id}.`);
         this.quantity = 1;
         this.saving.set(false);
