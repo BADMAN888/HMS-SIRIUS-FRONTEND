@@ -38,7 +38,7 @@
             @let task = taskFor(room.id);
             @let repair = repairFor(room.id);
             <tr [class.priority-row]="task?.priority===1 || task?.priority===2">
-              <td><strong class="room-number">{{room.roomNumber}}</strong><small>{{room.floor??'—'}} поверх</small></td>
+              <td><strong class="room-number">{{room.roomNumber}}</strong><small>{{ room.floor }} поверх</small></td>
               <td><div class="room-state"><span class="clean-indicator" [class.clean]="room.clean"></span><span>{{room.status}}</span></div><select class="status-select" [ngModel]="room.status" [ngModelOptions]="{standalone:true}" [disabled]="saving()" (ngModelChange)="roomStatusChanged(room,$event)">@for(status of roomStatuses;track status){<option [ngValue]="$any(status)">{{status}}</option>}</select><small>{{room.clean?'Чистий':'Потребує прибирання'}}</small></td>
               <td>@if(task){<span class="task-chip" [class.urgent]="task.priority<=2">{{taskTypeLabel(task.taskType)}}</span><small>{{task.estimatedMinutes}} хв</small>}@else if(repair){<span class="repair-chip">{{repairStatusLabel(repair.status)}}</span>}@else{<span class="muted">{{plan()?'Робота не потрібна':'План ще не підготовлено'}}</span>}</td>
               <td>@if(task){<span>{{guestLabel(task)}}</span>@if(bookingSchedule(task)){<small>{{bookingSchedule(task)}}</small>}}@else{<span class="muted">—</span>}</td>

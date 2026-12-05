@@ -22,6 +22,12 @@ html {
   );
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined Variable';
   font-style: normal;
@@ -41,10 +47,56 @@ body {
   color-scheme: light;
 
   margin: 0;
-  height: 100%;
+  min-height: 100%;
+  min-width: 320px;
+  overflow-x: hidden;
 
-  background-color: #ffffff;
-  color: #1f2937;
+  background-color: #050b14;
+  color: #e8f0fa;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 700px) {
+  [class$='-page'],
+  .admin-page,
+  .page {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+
+@media (min-width: 1600px) {
+  .finance-page,
+  .reports-page,
+  .guests-page,
+  .groups-page,
+  .housekeeping-page,
+  .search-page,
+  .reservation-page,
+  .admin-page,
+  .page {
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .room-status-badge {

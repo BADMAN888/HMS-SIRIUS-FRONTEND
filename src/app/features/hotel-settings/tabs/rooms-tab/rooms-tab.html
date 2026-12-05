@@ -44,7 +44,7 @@
       <tbody>
         @for (r of tab.rooms(); track r.id) {
           <tr>
-            <td>{{ r.roomNumber }}</td><td>{{ tab.categoryName(r.categoryId) }}</td><td>{{ r.floor ?? '—' }}</td><td>{{ r.status }}</td><td>{{ r.clean ? 'Чистий' : 'Потребує прибирання' }}</td><td>{{ r.roomView }}</td>
+            <td>{{ r.roomNumber }}</td><td>{{ tab.categoryName(r.categoryId) }}</td><td>{{ r.floor }}</td><td>{{ r.status }}</td><td>{{ r.clean ? 'Чистий' : 'Потребує прибирання' }}</td><td>{{ r.roomView }}</td>
             <td>
               <button class="button secondary" (click)="tab.editRoom(r)">Змінити</button>
               <button class="button secondary" (click)="tab.toggleCleanliness(r)">{{ r.clean ? 'Позначити брудним' : 'Позначити чистим' }}</button>

@@ -217,7 +217,7 @@ export class HotelSettings implements OnInit {
 
   editRoom(r: RoomResponse): void {
     this.editingRoom = r.id;
-    this.roomForm = { roomNumber: r.roomNumber, floor: r.floor ?? 1, status: r.status, roomView: r.roomView, hotelId: r.hotelId ?? this.hotel()?.id ?? 0, categoryId: r.categoryId ?? 0 };
+    this.roomForm = { roomNumber: r.roomNumber, floor: r.floor, status: r.status, roomView: r.roomView, hotelId: r.hotelId ?? this.hotel()?.id ?? 0, categoryId: r.categoryId ?? 0 };
   }
 
   cancelRoom(): void { this.editingRoom = null; this.roomForm = this.emptyRoom(); }
