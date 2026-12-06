@@ -18,13 +18,14 @@ import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { RoomUnavailabilityService } from '../../core/services/room-unavailability.service';
 import { HousekeepingService } from '../../core/services/housekeeping.service';
+import { StayPeriodPicker } from '../../shared/stay-period-picker/stay-period-picker';
 
 type HousekeepingSection = 'day' | 'repairs';
 
 @Component({
   selector: 'app-housekeeping',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, StayPeriodPicker],
   templateUrl: './housekeeping.html',
   styleUrl: './housekeeping.scss'
 })
@@ -55,10 +56,14 @@ export class Housekeeping implements OnInit {
   readonly repairStatuses = Object.values(RoomUnavailabilityStatus);
 
   attendantCount = 3;
-  repairStartAt = `${this.localDate(new Date())}T08:00`;
-  repairEndAt = `${this.localDate(this.addDays(new Date(), 1))}T18:00`;
+  readonly repairStartAt = signal(`${this.localDate(new Date())}T08:00`);
+  readonly repairEndAt = signal(`${this.localDate(this.addDays(new Date(), 1))}T18:00`);
   repairStatus = RoomUnavailabilityStatus.OUT_OF_SERVICE;
   repairReason = '';
+  readonly editingRepairId = signal<number | null>(null);
+  readonly editingRepairStartAt = signal('');
+  readonly editingRepairEndAt = signal('');
+  editingRepairReason = '';
   private lastLoadedHotelId: number | null | undefined;
   private dayRequestVersion = 0;
   private repairRequestVersion = 0;
@@ -202,12 +207,14 @@ export class Housekeeping implements OnInit {
   createRepair(): void {
     const hotelId = this.hotelId();
     const selectedIds = this.repairRoomIds();
-    if (!hotelId || !selectedIds.length || !this.repairReason.trim() || !this.repairStartAt || !this.repairEndAt) {
-      this.error.set('Оберіть номери, період і вкажіть причину ремонту.');
+    const startAt = this.repairStartAt();
+    const endAt = this.repairEndAt();
+    if (!hotelId || !selectedIds.length || !this.repairReason.trim() || !startAt || !endAt) {
+      this.error.set('Оберіть номер(и), період і вкажіть причину ремонту.');
       return;
     }
-    if (this.repairEndAt <= this.repairStartAt) {
-      this.error.set('Завершення ремонту має бути пізніше початку.');
+    if (endAt <= startAt) {
+      this.error.set('Закінчення ремонту має бути пізніше початку.');
       return;
     }
     this.saving.set(true);
@@ -216,8 +223,8 @@ export class Housekeeping implements OnInit {
       hotelId,
       roomIds: selectedIds,
       status: this.repairStatus,
-      startAt: `${this.repairStartAt}:00`,
-      endAt: `${this.repairEndAt}:00`,
+      startAt: `${startAt}:00`,
+      endAt: `${endAt}:00`,
       reason: this.repairReason.trim()
     }).subscribe({
       next: created => {
@@ -225,7 +232,7 @@ export class Housekeeping implements OnInit {
         this.repairReason = '';
         this.repairs.update(items => [...created, ...items]);
         this.saving.set(false);
-        this.notice.set(`Додано ремонтів: ${created.length}.`);
+        this.notice.set(`Створено ремонтів: ${created.length}.`);
         this.loadDay(true);
       },
       error: error => this.fail(error)
@@ -233,13 +240,55 @@ export class Housekeeping implements OnInit {
   }
 
   finishRepair(repair: RoomUnavailabilityResponse): void {
-    if (repair.completedAt || !confirm(`Завершити ремонт номера ${repair.roomNumber} зараз?`)) return;
+    if (repair.completedAt || !confirm(`Завершити ремонт кімнати ${repair.roomNumber} зараз?`)) return;
     this.saving.set(true);
     this.repairApi.finishEarly(repair.id).subscribe({
       next: updated => {
         this.repairs.update(items => items.map(item => item.id === updated.id ? updated : item));
         this.saving.set(false);
-        this.notice.set(`Ремонт номера ${updated.roomNumber} завершено.`);
+        this.notice.set(`Ремонт кімнати ${updated.roomNumber} завершено.`);
+        this.loadDay(true);
+      },
+      error: error => this.fail(error)
+    });
+  }
+
+  startEditRepair(repair: RoomUnavailabilityResponse): void {
+    if (repair.completedAt) return;
+    this.editingRepairId.set(repair.id);
+    this.editingRepairStartAt.set(repair.startAt.slice(0, 16));
+    this.editingRepairEndAt.set(repair.endAt.slice(0, 16));
+    this.editingRepairReason = repair.reason;
+    this.error.set('');
+  }
+
+  cancelEditRepair(): void {
+    this.editingRepairId.set(null);
+    this.editingRepairStartAt.set('');
+    this.editingRepairEndAt.set('');
+    this.editingRepairReason = '';
+  }
+
+  saveRepairEdit(repair: RoomUnavailabilityResponse): void {
+    const startAt = this.editingRepairStartAt();
+    const endAt = this.editingRepairEndAt();
+    const reason = this.editingRepairReason.trim();
+    if (!startAt || !endAt || !reason) {
+      this.error.set('Вкажіть період і коментар ремонту.');
+      return;
+    }
+    if (endAt <= startAt) {
+      this.error.set('Закінчення ремонту має бути пізніше початку.');
+      return;
+    }
+    this.saving.set(true);
+    this.error.set('');
+    this.repairApi.update(repair.id, { startAt: `${startAt}:00`, endAt: `${endAt}:00`, reason }).subscribe({
+      next: updated => {
+        this.repairs.update(items => items.map(item => item.id === updated.id ? updated : item));
+        this.cancelEditRepair();
+        this.saving.set(false);
+        this.notice.set(`Ремонт кімнати ${updated.roomNumber} оновлено.`);
         this.loadDay(true);
       },
       error: error => this.fail(error)

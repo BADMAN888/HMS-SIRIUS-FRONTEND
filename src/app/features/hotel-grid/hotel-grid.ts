@@ -5,6 +5,7 @@ import { catchError, finalize, of } from 'rxjs';
 import { HotelGridService } from '../../core/services/hotel-grid.service';
 import { HotelGridReservationResponse } from '../../core/models/hotel-grid/hotel-grid-reservation-response.model';
 import {HotelGridRoomResponse} from '../../core/models/hotel-grid/hotel-grid-room-response.model';
+import { HotelGridRepairResponse } from '../../core/models/hotel-grid/hotel-grid-repair-response.model';
 import { ReservationService } from '../../core/services/reservation.service';
 import { ReservationRequest } from '../../core/models/reservation/reservation-request.model';
 import { ReservationResponse } from '../../core/models/reservation/reservation-response.model';
@@ -206,7 +207,8 @@ export class HotelGrid implements OnInit {
               ...room,
               reservations: (room.reservations ?? []).filter(reservation =>
                 reservation.status !== 'CANCELLED' && reservation.status !== 'NO_SHOW'
-              )
+              ),
+              repairs: room.repairs ?? []
             })));
         }
 
@@ -218,6 +220,33 @@ export class HotelGrid implements OnInit {
     room: HotelGridRoomResponse
   ): HotelGridReservationResponse[] {
     return room.reservations ?? [];
+  }
+
+  getRepairsForRoom(room: HotelGridRoomResponse): HotelGridRepairResponse[] {
+    return room.repairs ?? [];
+  }
+
+  getRepairLeft(repair: HotelGridRepairResponse): number {
+    const start = this.parseDateTime(repair.startAt);
+    const visibleStart = start < this.gridStart ? this.gridStart : start;
+    return this.roomColumnWidth + this.getTimelineOffset(visibleStart) * this.dayWidth;
+  }
+
+  getRepairWidth(repair: HotelGridRepairResponse): number {
+    const start = this.parseDateTime(repair.startAt);
+    const end = this.parseDateTime(repair.endAt);
+    const visibleStart = start < this.gridStart ? this.gridStart : start;
+    const visibleEnd = end > this.gridEnd ? this.gridEnd : end;
+    const visibleDuration = this.getTimelineOffset(visibleEnd) - this.getTimelineOffset(visibleStart);
+    return Math.max(18, visibleDuration * this.dayWidth - 6);
+  }
+
+  getRepairLabel(repair: HotelGridRepairResponse): string {
+    return repair.status === 'OUT_OF_ORDER' ? 'Ремонт (OOO)' : 'Ремонт (OOS)';
+  }
+
+  formatRepairRange(repair: HotelGridRepairResponse): string {
+    return `${this.formatReservationDate(repair.startAt)} - ${this.formatReservationDate(repair.endAt)}`;
   }
 
   openRoomStatusMenu(event: MouseEvent, room: HotelGridRoomResponse): void {

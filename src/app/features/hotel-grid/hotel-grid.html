@@ -92,6 +92,22 @@
                 ></div>
               }
 
+              @for (repair of getRepairsForRoom(room); track repair.id) {
+                <div
+                  class="reservation repair-block"
+                  [class.out-of-order]="repair.status === 'OUT_OF_ORDER'"
+                  [class.out-of-service]="repair.status === 'OUT_OF_SERVICE'"
+                  [style.left.px]="getRepairLeft(repair) - roomColumnWidth"
+                  [style.width.px]="getRepairWidth(repair)"
+                  [attr.title]="getRepairLabel(repair) + ' · ' + formatRepairRange(repair) + (repair.reason ? ' · ' + repair.reason : '')"
+                >
+                  <div class="reservation-content">
+                    <div class="reservation-guest">{{ getRepairLabel(repair) }}</div>
+                    <div class="reservation-phone">{{ formatRepairRange(repair) }}</div>
+                  </div>
+                </div>
+              }
+
               @for (reservation of getReservationsForRoom(room); track reservation.id) {
                 <div
                   class="reservation"

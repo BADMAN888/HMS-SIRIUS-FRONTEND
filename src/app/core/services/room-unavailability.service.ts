@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import {RoomUnavailabilityRequest} from '../models/hotel/room-unavailability-request.model';
 import {RoomUnavailabilityResponse} from '../models/hotel/room-unavailability-response.model';
 import { RoomUnavailabilityBatchRequest } from '../models/hotel/room-unavailability-batch-request.model';
+import { RoomUnavailabilityUpdateRequest } from '../models/hotel/room-unavailability-update-request.model';
 
 @Injectable({
   providedIn: 'root'
@@ -47,5 +48,9 @@ export class RoomUnavailabilityService {
       `${this.apiUrl}/${repairId}/finish`,
       null
     );
+  }
+
+  update(repairId: number, request: RoomUnavailabilityUpdateRequest): Observable<RoomUnavailabilityResponse> {
+    return this.http.patch<RoomUnavailabilityResponse>(`${this.apiUrl}/${repairId}`, request);
   }
 }

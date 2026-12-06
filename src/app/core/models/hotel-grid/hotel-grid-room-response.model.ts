@@ -1,6 +1,7 @@
-import { RoomStatus } from '../enums/room-status.enum';
+﻿import { RoomStatus } from '../enums/room-status.enum';
 import { RoomView } from '../enums/room-view.enum';
 import { HotelGridReservationResponse } from './hotel-grid-reservation-response.model';
+import { HotelGridRepairResponse } from './hotel-grid-repair-response.model';
 
 export interface HotelGridRoomResponse {
   id: number;
@@ -14,4 +15,7 @@ export interface HotelGridRoomResponse {
   categoryId: number;
   categoryName: string;
   reservations: HotelGridReservationResponse[];
+  repairs: HotelGridRepairResponse[];
 }
+
+
