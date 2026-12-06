@@ -95,8 +95,9 @@ export class HotelSettings implements OnInit {
   }
 
   canManageUsers(): boolean {
-    const role = this.me()?.role;
-    return role === 'ADMIN' || role === 'HOTEL_ADMIN';
+    const me = this.me();
+    const role = me?.role;
+    return role === 'ADMIN' || role === 'HOTEL_ADMIN' || Boolean(me?.permissions?.includes('USERS_MANAGE'));
   }
 
   private emptyHotel(): HotelRequest {
@@ -104,11 +105,29 @@ export class HotelSettings implements OnInit {
   }
 
   private emptyCategory(): RoomCategoryRequest {
-    return { name: '', description: '', countOfBeds: 1, hotelId: this.hotel()?.id ?? 0 };
+    return {
+      name: '',
+      description: '',
+      countOfBeds: 1,
+      hotelId: this.hotel()?.id ?? 0,
+      areaSqm: null,
+      maxAdults: 2,
+      maxChildren: 1,
+      bedType: '',
+      amenities: ''
+    };
   }
 
   private emptyRoom(): RoomRequest {
-    return { roomNumber: '', floor: 1, status: RoomStatus.AVAILABLE, roomView: RoomView.CITY, hotelId: this.hotel()?.id ?? 0, categoryId: 0 };
+    return {
+      roomNumber: '',
+      floor: 1,
+      status: RoomStatus.AVAILABLE,
+      roomView: RoomView.CITY,
+      hotelId: this.hotel()?.id ?? 0,
+      categoryId: 0,
+      building: ''
+    };
   }
 
   selectHotel(hotel: HotelResponse): void { this.hotelContext.selectHotel(hotel.id); }
@@ -192,7 +211,17 @@ export class HotelSettings implements OnInit {
 
   editCategory(c: RoomCategoryResponse): void {
     this.editingCategory = c.id;
-    this.categoryForm = { name: c.name, description: c.description, countOfBeds: c.countOfBeds, hotelId: c.hotelId };
+    this.categoryForm = {
+      name: c.name,
+      description: c.description ?? '',
+      countOfBeds: c.countOfBeds,
+      hotelId: c.hotelId,
+      areaSqm: c.areaSqm ?? null,
+      maxAdults: c.maxAdults ?? 2,
+      maxChildren: c.maxChildren ?? 1,
+      bedType: c.bedType ?? '',
+      amenities: c.amenities ?? ''
+    };
   }
 
   cancelCategory(): void { this.editingCategory = null; this.categoryForm = this.emptyCategory(); }
@@ -217,7 +246,15 @@ export class HotelSettings implements OnInit {
 
   editRoom(r: RoomResponse): void {
     this.editingRoom = r.id;
-    this.roomForm = { roomNumber: r.roomNumber, floor: r.floor, status: r.status, roomView: r.roomView, hotelId: r.hotelId ?? this.hotel()?.id ?? 0, categoryId: r.categoryId ?? 0 };
+    this.roomForm = {
+      roomNumber: r.roomNumber,
+      floor: r.floor,
+      status: r.status,
+      roomView: r.roomView,
+      hotelId: r.hotelId ?? this.hotel()?.id ?? 0,
+      categoryId: r.categoryId ?? 0,
+      building: r.building ?? ''
+    };
   }
 
   cancelRoom(): void { this.editingRoom = null; this.roomForm = this.emptyRoom(); }

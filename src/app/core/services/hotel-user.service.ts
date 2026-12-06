@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuditLogResponse, HotelUserRequest, HotelUserResponse, HotelUserUpdateRequest, UserInvitationResponse } from '../models/user.model';
+import { AuditLogResponse, HotelUserRequest, HotelUserResponse, HotelUserUpdateRequest } from '../models/user.model';
 
 @Injectable({ providedIn: 'root' })
 export class HotelUserService {
@@ -17,7 +17,7 @@ export class HotelUserService {
   }
 
   create(hotelId: number, request: HotelUserRequest): Observable<HotelUserResponse> {
-    return this.http.post<HotelUserResponse>(this.url(hotelId), request);
+    return this.http.post<HotelUserResponse>(this.url(hotelId), { ...request, hotelId });
   }
 
   update(hotelId: number, userId: number, request: HotelUserUpdateRequest): Observable<HotelUserResponse> {
@@ -26,14 +26,6 @@ export class HotelUserService {
 
   resetPassword(hotelId: number, userId: number, newPassword: string): Observable<void> {
     return this.http.put<void>(this.url(hotelId, `/${userId}/password`), { newPassword });
-  }
-
-  invite(hotelId: number, request: { fullName: string; email: string; role: string }): Observable<UserInvitationResponse> {
-    return this.http.post<UserInvitationResponse>(`${environment.apiUrl}/api/hotels/${hotelId}/invitations`, request);
-  }
-
-  getInvitations(hotelId: number): Observable<UserInvitationResponse[]> {
-    return this.http.get<UserInvitationResponse[]>(`${environment.apiUrl}/api/hotels/${hotelId}/invitations`);
   }
 
   getAudit(hotelId: number): Observable<AuditLogResponse[]> {

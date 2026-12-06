@@ -8,16 +8,6 @@
 
   <!-- INITIAL SCREEN: GROUPS LIST -->
   @if (!isCreateMode() && !selected()) {
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">БРОНЮВАННЯ</p>
-        <h1>Групи</h1>
-        <p class="subtitle">Групові заїзди, розміщення та зведення рахунків</p>
-      </div>
-      <button class="primary-button" type="button" (click)="startCreateGroup()">
-        + Створити нову групу
-      </button>
-    </header>
 
     <section class="list-card">
       <div class="section-heading">
@@ -32,14 +22,9 @@
         >
           {{ endedGroups() ? 'До актуальних груп' : 'Переглянути завершені групи' }}
         </button>
-        <label class="hotel-filter">
-          Готель
-          <select name="hotelFilter" [ngModel]="hotelId()" (ngModelChange)="changeHotel($event)">
-            @for (hotel of hotels(); track hotel.id) {
-              <option [ngValue]="hotel.id">{{ hotel.hotelName }}</option>
-            }
-          </select>
-        </label>
+        <button class="primary-button" type="button" (click)="startCreateGroup()">
+          + Створити нову групу
+        </button>
       </div>
 
       <form class="filters" (ngSubmit)="loadGroups(0)">

@@ -1,21 +1,8 @@
 <main class="admin-page">
-  <header class="heading">
-    <span class="eyebrow">ADMINISTRATION</span>
-    <h1>Hotel Settings</h1>
-    <p>Інформація про готель, номерний фонд та користувачі</p>
-  </header>
+
 
   @if (error()) { <div class="alert error">{{ error() }}</div> }
   @if (notice()) { <div class="alert success">{{ notice() }}</div> }
-
-  <section class="panel hotel-select">
-    <label>Готель
-      <select [ngModel]="hotel()?.id ?? null" (ngModelChange)="selectHotel(hotels().find(h => h.id === +$event)!)">
-        <option [ngValue]="null" disabled>Оберіть готель</option>
-        @for (h of hotels(); track h.id) { <option [ngValue]="h.id">{{ h.hotelName }}</option> }
-      </select>
-    </label>
-  </section>
 
   @if (!hotel() && !busy()) {
     <section class="panel empty">Не знайдено доступних готелів.</section>

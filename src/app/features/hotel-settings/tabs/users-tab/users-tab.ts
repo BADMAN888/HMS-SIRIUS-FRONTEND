@@ -1,8 +1,17 @@
-import { Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { HotelUserService } from '../../../../core/services/hotel-user.service';
-import { AuditLogResponse, HOTEL_USER_ROLES, HotelUserResponse, UserInvitationResponse, UserRole } from '../../../../core/models/user.model';
+import { HotelContextService } from '../../../../core/services/hotel-context.service';
+import {
+  AuditLogResponse,
+  HOTEL_PERMISSIONS,
+  HOTEL_USER_ROLES,
+  HotelUserResponse,
+  ROLE_DEFAULT_PERMISSIONS,
+  UserPermission,
+  UserRole
+} from '../../../../core/models/user.model';
 import { apiErrorMessage } from '../../../../core/utils/api-error-message';
 
 interface UserForm {
@@ -11,6 +20,7 @@ interface UserForm {
   role: UserRole;
   password: string;
   enabled: boolean;
+  permissions: UserPermission[];
 }
 
 @Component({
@@ -22,54 +32,77 @@ interface UserForm {
 })
 export class UsersTab implements OnChanges {
   private readonly usersApi = inject(HotelUserService);
+  private readonly hotelContext = inject(HotelContextService);
 
-  @Input({ required: true }) hotelId!: number;
+  @Input() hotelId: number | null = null;
   @Input() currentUserId: number | null = null;
 
   readonly roles = HOTEL_USER_ROLES;
+  readonly allPermissions = HOTEL_PERMISSIONS;
   readonly users = signal<HotelUserResponse[]>([]);
-  readonly invitations = signal<UserInvitationResponse[]>([]);
   readonly audit = signal<AuditLogResponse[]>([]);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
   readonly editingUserId = signal<number | null>(null);
-  readonly passwordUserId = signal<number | null>(null);
+  readonly showPasswordSection = signal(false);
+  readonly showPasswordText = signal(false);
   readonly newPassword = signal('');
-  readonly inviteForm = signal({ fullName: '', email: '', role: 'RECEPTIONIST' as UserRole });
 
   form: UserForm = this.emptyForm();
+  private lastLoadedHotelId: number | null = null;
+
+  constructor() {
+    effect(() => {
+      const id = this.activeHotelId();
+      if (!id || id === this.lastLoadedHotelId) return;
+      this.lastLoadedHotelId = id;
+      this.startCreate();
+      this.load(id);
+    });
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['hotelId'] && this.hotelId) this.load();
+    if (changes['hotelId']) {
+      const id = this.activeHotelId();
+      if (id && id !== this.lastLoadedHotelId) {
+        this.lastLoadedHotelId = id;
+        this.startCreate();
+        this.load(id);
+      }
+    }
   }
 
-  load(): void {
+  private activeHotelId(): number | null {
+    return this.hotelContext.selectedHotelId() ?? this.hotelId ?? null;
+  }
+
+  load(targetHotelId?: number | null): void {
+    const hotelId = targetHotelId ?? this.activeHotelId();
+    if (!hotelId) return;
     this.loading.set(true);
     this.error.set('');
-    this.usersApi.getByHotel(this.hotelId).subscribe({
-      next: users => { this.users.set(users ?? []); this.loading.set(false); },
-      error: e => { this.loading.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося завантажити користувачів.')); }
+    this.usersApi.getByHotel(hotelId).subscribe({
+      next: users => {
+        this.users.set(users ?? []);
+        this.loading.set(false);
+      },
+      error: e => {
+        this.loading.set(false);
+        this.error.set(apiErrorMessage(e, 'Не вдалося завантажити користувачів.'));
+      }
     });
-    this.usersApi.getInvitations(this.hotelId).subscribe({ next: list => this.invitations.set(list ?? []), error: () => this.invitations.set([]) });
-    this.usersApi.getAudit(this.hotelId).subscribe({ next: list => this.audit.set(list ?? []), error: () => this.audit.set([]) });
-  }
-
-  invite(): void {
-    const f = this.inviteForm();
-    if (!f.fullName.trim() || !f.email.trim()) return;
-    this.saving.set(true);
-    this.error.set(''); this.notice.set('');
-    this.usersApi.invite(this.hotelId, { fullName: f.fullName.trim(), email: f.email.trim(), role: f.role }).subscribe({
-      next: inv => { this.invitations.update(list => [inv, ...list]); this.inviteForm.set({ fullName: '', email: '', role: 'RECEPTIONIST' }); this.saving.set(false); this.notice.set('Запрошення створено.'); },
-      error: e => { this.saving.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося створити запрошення.')); }
+    this.usersApi.getAudit(hotelId).subscribe({
+      next: list => this.audit.set(list ?? []),
+      error: () => this.audit.set([])
     });
   }
 
   startCreate(): void {
     this.editingUserId.set(null);
-    this.passwordUserId.set(null);
+    this.showPasswordSection.set(false);
+    this.showPasswordText.set(false);
     this.newPassword.set('');
     this.form = this.emptyForm();
     this.error.set('');
@@ -77,15 +110,68 @@ export class UsersTab implements OnChanges {
   }
 
   edit(user: HotelUserResponse): void {
+    const role = this.normalizeRole(user.role);
+    const permissions = user.permissions && user.permissions.length
+      ? [...user.permissions]
+      : [...(ROLE_DEFAULT_PERMISSIONS[role] ?? [])];
     this.editingUserId.set(user.id);
-    this.passwordUserId.set(null);
+    this.showPasswordSection.set(false);
+    this.showPasswordText.set(false);
     this.newPassword.set('');
-    this.form = { fullName: user.fullName, email: user.email, role: this.normalizeRole(user.role), password: '', enabled: user.enabled };
+    this.form = {
+      fullName: user.fullName,
+      email: user.email,
+      role,
+      password: '',
+      enabled: user.enabled,
+      permissions
+    };
     this.error.set('');
     this.notice.set('');
   }
 
+  onRoleChange(role: UserRole): void {
+    this.form.role = role;
+    if (!this.editingUserId()) {
+      this.form.permissions = [...(ROLE_DEFAULT_PERMISSIONS[role] ?? [])];
+    }
+  }
+
+  applyRolePermissions(): void {
+    this.form.permissions = [...(ROLE_DEFAULT_PERMISSIONS[this.form.role] ?? [])];
+  }
+
+  hasPermission(permission: UserPermission): boolean {
+    return this.form.permissions.includes(permission);
+  }
+
+  togglePermission(permission: UserPermission, checked: boolean): void {
+    if (checked) {
+      if (!this.form.permissions.includes(permission)) {
+        this.form.permissions = [...this.form.permissions, permission];
+      }
+    } else {
+      this.form.permissions = this.form.permissions.filter(p => p !== permission);
+    }
+  }
+
+  togglePasswordSection(): void {
+    this.showPasswordSection.update(v => !v);
+    this.showPasswordText.set(false);
+    this.newPassword.set('');
+    this.error.set('');
+  }
+
+  togglePasswordText(): void {
+    this.showPasswordText.update(v => !v);
+  }
+
   save(): void {
+    const hotelId = this.activeHotelId();
+    if (!hotelId) {
+      this.error.set('Оберіть активний готель у бічному меню.');
+      return;
+    }
     const fullName = this.form.fullName.trim();
     const email = this.form.email.trim();
     if (!fullName || !email) return;
@@ -95,75 +181,77 @@ export class UsersTab implements OnChanges {
 
     const editingId = this.editingUserId();
     if (editingId) {
-      this.usersApi.update(this.hotelId, editingId, { fullName, email, role: this.form.role, enabled: this.form.enabled }).subscribe({
+      this.usersApi.update(hotelId, editingId, {
+        fullName,
+        email,
+        role: this.form.role,
+        enabled: this.form.enabled,
+        permissions: this.form.permissions
+      }).subscribe({
         next: updated => {
           this.users.update(list => list.map(u => u.id === updated.id ? updated : u));
           this.saving.set(false);
+          this.edit(updated);
           this.notice.set('Користувача оновлено.');
-          this.startCreate();
         },
-        error: e => { this.saving.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося зберегти користувача.')); }
+        error: e => {
+          this.saving.set(false);
+          this.error.set(apiErrorMessage(e, 'Не вдалося зберегти користувача.'));
+        }
       });
       return;
     }
 
-    if (this.form.password.length < 12) {
+    if (this.form.password.length < 8) {
       this.saving.set(false);
-      this.error.set('Пароль має містити щонайменше 12 символів.');
+      this.showPasswordSection.set(true);
+      this.error.set('Пароль має містити щонайменше 8 символів.');
       return;
     }
-    this.usersApi.create(this.hotelId, { fullName, email, role: this.form.role, password: this.form.password }).subscribe({
+    this.usersApi.create(hotelId, {
+      fullName,
+      email,
+      role: this.form.role,
+      password: this.form.password,
+      permissions: this.form.permissions
+    }).subscribe({
       next: created => {
         this.users.update(list => [...list, created].sort((a, b) => a.fullName.localeCompare(b.fullName)));
         this.saving.set(false);
+        this.edit(created);
         this.notice.set('Користувача створено.');
-        this.startCreate();
       },
-      error: e => { this.saving.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося створити користувача.')); }
-    });
-  }
-
-  toggleEnabled(user: HotelUserResponse): void {
-    if (this.saving()) return;
-    this.saving.set(true);
-    this.error.set('');
-    this.notice.set('');
-    this.usersApi.update(this.hotelId, user.id, {
-      fullName: user.fullName,
-      email: user.email,
-      role: this.normalizeRole(user.role),
-      enabled: !user.enabled
-    }).subscribe({
-      next: updated => {
-        this.users.update(list => list.map(u => u.id === updated.id ? updated : u));
+      error: e => {
         this.saving.set(false);
-        this.notice.set(updated.enabled ? 'Користувача увімкнено.' : 'Користувача вимкнено.');
-      },
-      error: e => { this.saving.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося змінити статус користувача.')); }
+        this.error.set(apiErrorMessage(e, 'Не вдалося створити користувача.'));
+      }
     });
   }
 
-  openPasswordReset(user: HotelUserResponse): void {
-    this.passwordUserId.set(user.id);
-    this.newPassword.set('');
-    this.error.set('');
-    this.notice.set('');
-  }
-
-  submitPasswordReset(user: HotelUserResponse): void {
+  submitPasswordReset(): void {
+    const hotelId = this.activeHotelId();
+    const editingId = this.editingUserId();
+    if (!hotelId || !editingId) return;
     const password = this.newPassword().trim();
-    if (password.length < 12) { this.error.set('Новий пароль має містити щонайменше 12 символів.'); return; }
+    if (password.length < 8) {
+      this.error.set('Новий пароль має містити щонайменше 8 символів.');
+      return;
+    }
     this.saving.set(true);
     this.error.set('');
     this.notice.set('');
-    this.usersApi.resetPassword(this.hotelId, user.id, password).subscribe({
+    this.usersApi.resetPassword(hotelId, editingId, password).subscribe({
       next: () => {
         this.saving.set(false);
-        this.passwordUserId.set(null);
+        this.showPasswordSection.set(false);
+        this.showPasswordText.set(false);
         this.newPassword.set('');
         this.notice.set('Пароль оновлено.');
       },
-      error: e => { this.saving.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося оновити пароль.')); }
+      error: e => {
+        this.saving.set(false);
+        this.error.set(apiErrorMessage(e, 'Не вдалося оновити пароль.'));
+      }
     });
   }
 
@@ -176,6 +264,14 @@ export class UsersTab implements OnChanges {
   }
 
   private emptyForm(): UserForm {
-    return { fullName: '', email: '', role: 'RECEPTIONIST', password: '', enabled: true };
+    const defaultRole: UserRole = 'RECEPTIONIST';
+    return {
+      fullName: '',
+      email: '',
+      role: defaultRole,
+      password: '',
+      enabled: true,
+      permissions: [...(ROLE_DEFAULT_PERMISSIONS[defaultRole] ?? [])]
+    };
   }
 }
