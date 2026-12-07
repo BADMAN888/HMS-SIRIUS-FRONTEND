@@ -1,0 +1,64 @@
+<div class="date-field">
+  @if (label()) {
+    <span class="field-label">{{ label() }}</span>
+  }
+  <button
+    type="button"
+    class="date-input"
+    [class.open]="isOpen()"
+    [class.placeholder]="!hasValue()"
+    [disabled]="isDisabled()"
+    [attr.aria-expanded]="isOpen()"
+    (click)="toggle()"
+  >
+    <span aria-hidden="true">▦</span>
+    <span class="date-input-text">{{ displayLabel() }}</span>
+    @if (clearable() && hasValue() && !isDisabled()) {
+      <span class="date-clear" role="button" tabindex="-1" aria-label="Очистити дату" (click)="clear($event)">×</span>
+    }
+    <span class="date-chevron">{{ isOpen() ? '⌃' : '⌄' }}</span>
+  </button>
+
+  @if (isOpen()) {
+    <div class="date-popover" role="dialog" aria-label="Вибір дати">
+      <div class="calendar-header">
+        <button type="button" aria-label="Попередній місяць" (click)="shiftMonth(-1)">‹</button>
+        <div class="calendar-month-year">
+          <strong>{{ calendarMonth() | date:'LLLL':'':'uk' }}</strong>
+          <select
+            class="year-select"
+            aria-label="Рік"
+            [value]="calendarMonth().getFullYear()"
+            (change)="setYear($any($event.target).value)"
+          >
+            @for (y of years; track y) {
+              <option [value]="y">{{ y }}</option>
+            }
+          </select>
+        </div>
+        <button type="button" aria-label="Наступний місяць" (click)="shiftMonth(1)">›</button>
+      </div>
+
+      <div class="calendar-grid">
+        @for (weekday of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track weekday) {
+          <span class="weekday">{{ weekday }}</span>
+        }
+        @for (day of calendarDays(); track day.iso) {
+          <button
+            type="button"
+            class="day-btn"
+            [class.other-month]="!day.currentMonth"
+            [class.selected]="isDateSelected(day.iso)"
+            [class.in-range]="isDateInRange(day.iso)"
+            (click)="selectDate(day.iso)"
+          >{{ day.date | date:'d' }}</button>
+        }
+      </div>
+
+      @if (mode() === 'range') {
+        <div class="picker-hint">Оберіть початкову та кінцеву дату</div>
+        <button class="picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+      }
+    </div>
+  }
+</div>

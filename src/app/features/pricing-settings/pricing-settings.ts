@@ -38,7 +38,7 @@ import { ComponentPriceSource } from '../../core/models/enums/component-price-so
 import { ComponentQuantityBasis } from '../../core/models/enums/component-quantity-basis.enum';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
 
-type Section = 'rates' | 'price-lists' | 'calendar' | 'facilities';
+type PricingTab = 'rates' | 'price-lists' | 'calendar' | 'facilities';
 
 const DAY_LABELS: { value: number; label: string }[] = [
   { value: 1, label: 'Пн' },
@@ -67,7 +67,7 @@ export class PricingSettings implements OnInit {
   private readonly priceListApi = inject(PriceListService);
   private readonly componentApi = inject(ServiceComponentService);
 
-  readonly section = signal<Section>('rates');
+  readonly activeTab = signal<PricingTab>('rates');
   readonly hotelId = this.hotelContext.selectedHotelId;
   readonly categories = signal<RoomCategoryResponse[]>([]);
   readonly facilities = signal<FacilityResponse[]>([]);
@@ -272,11 +272,11 @@ export class PricingSettings implements OnInit {
     });
   }
 
-  setSection(v: Section): void {
-    this.section.set(v);
+  selectTab(tab: PricingTab): void {
+    this.activeTab.set(tab);
     this.notice.set('');
     this.error.set('');
-    if (v === 'calendar') this.loadCalendar();
+    if (tab === 'calendar') this.loadCalendar();
   }
 
   categoryName(id: number): string {

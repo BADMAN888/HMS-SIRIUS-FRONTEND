@@ -1,16 +1,19 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input, OnInit, output, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import { TimePicker } from '../time-picker/time-picker';
 
 type StayDateField = 'checkIn' | 'checkOut';
 
 @Component({
   selector: 'app-stay-period-picker',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, TimePicker],
   templateUrl: './stay-period-picker.html',
   styleUrl: './stay-period-picker.scss'
 })
 export class StayPeriodPicker implements OnInit {
+  private readonly host = inject(ElementRef<HTMLElement>);
+
   readonly label = input('Заїзд / виїзд (з часом) *');
   readonly initiallyOpen = input(false);
   readonly checkIn = input('');
@@ -22,11 +25,17 @@ export class StayPeriodPicker implements OnInit {
 
   readonly isOpen = signal(false);
   readonly calendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  readonly activeTimePicker = signal<StayDateField | null>(null);
-  readonly hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
-  readonly minutes = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0'));
 
   private dateSelection: StayDateField = 'checkIn';
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.isOpen()) return;
+    const target = event.target as Node | null;
+    if (target && !this.host.nativeElement.contains(target)) {
+      this.isOpen.set(false);
+    }
+  }
 
   ngOnInit(): void {
     this.isOpen.set(this.initiallyOpen());
@@ -105,18 +114,7 @@ export class StayPeriodPicker implements OnInit {
     return Boolean(start && end && iso > start && iso < end);
   }
 
-  toggleTimePicker(which: StayDateField): void {
-    this.activeTimePicker.set(this.activeTimePicker() === which ? null : which);
-  }
-
-  selectTimePart(which: StayDateField, part: 'hour' | 'minute', value: string): void {
-    const current = which === 'checkIn' ? this.checkInTime() : this.checkOutTime();
-    const [hour, minute] = current.split(':');
-    this.setTime(which, part === 'hour' ? `${value}:${minute}` : `${hour}:${value}`);
-    if (part === 'minute') this.activeTimePicker.set(null);
-  }
-
-  private setTime(which: StayDateField, value: string): void {
+  setTime(which: StayDateField, value: string): void {
     const current = which === 'checkIn' ? this.checkIn() : this.checkOut();
     const date = current.slice(0, 10);
     const next = date ? `${date}T${value}` : '';

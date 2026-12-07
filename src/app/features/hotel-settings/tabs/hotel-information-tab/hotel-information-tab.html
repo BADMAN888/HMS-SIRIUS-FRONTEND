@@ -6,10 +6,10 @@
     <label>Email<input type="email" name="email" [(ngModel)]="tab.hotelForm.email" maxlength="50"></label>
     <label class="wide">Адреса<input name="address" [(ngModel)]="tab.hotelForm.address" maxlength="100"></label>
     <label class="wide">Опис<textarea name="description" [(ngModel)]="tab.hotelForm.description" maxlength="100"></textarea></label>
-    <label>Check-in<input type="time" name="checkIn" [(ngModel)]="tab.hotelForm.checkInTime"></label>
-    <label>Early check-in<input type="time" name="earlyCheckIn" [(ngModel)]="tab.hotelForm.earlyCheckInTime"></label>
-    <label>Check-out<input type="time" name="checkOut" [(ngModel)]="tab.hotelForm.checkOutTime"></label>
-    <label>Late check-out<input type="time" name="lateCheckOut" [(ngModel)]="tab.hotelForm.lateCheckOutTime"></label>
+    <app-time-picker label="Check-in" [(ngModel)]="tab.hotelForm.checkInTime" name="checkIn" />
+    <app-time-picker label="Early check-in" [(ngModel)]="tab.hotelForm.earlyCheckInTime" name="earlyCheckIn" />
+    <app-time-picker label="Check-out" [(ngModel)]="tab.hotelForm.checkOutTime" name="checkOut" />
+    <app-time-picker label="Late check-out" [(ngModel)]="tab.hotelForm.lateCheckOutTime" name="lateCheckOut" />
     <div class="form-actions"><button class="button primary" [disabled]="tab.busy()">Зберегти інформацію</button></div>
   </form>
 </section>

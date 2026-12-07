@@ -23,12 +23,13 @@ import { AccrualService } from '../../core/services/accrual.service';
 import { CashRegisterService } from '../../core/services/cash-register.service';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
 import { ReportDocumentFormat, ReportDocumentRequest, ReportDocumentService } from '../../core/services/report-document.service';
+import { DatePicker } from '../../shared/date-picker/date-picker';
 
 interface ReportDefinition { id: string; category: string; title: string; description: string; }
 type ReportRow = (string | number)[];
 
 @Component({
-  selector: 'app-reports', standalone: true, imports: [FormsModule, DatePipe],
+  selector: 'app-reports', standalone: true, imports: [FormsModule, DatePipe, DatePicker],
   templateUrl: './reports.html', styleUrl: './reports.scss'
 })
 export class Reports implements OnInit, OnDestroy {

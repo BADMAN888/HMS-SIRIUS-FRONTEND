@@ -47,10 +47,10 @@ export class HotelGrid implements OnInit {
   error = '';
   readonly roomStatus = RoomStatus;
   readonly roomStatusOptions = [
-    { status: RoomStatus.AVAILABLE, label: 'Доступний' },
-    { status: RoomStatus.OCCUPIED, label: 'Зайнятий' },
-    { status: RoomStatus.CLEANING, label: 'Прибирання' },
-    { status: RoomStatus.DIRTY, label: 'Брудний' }
+    { status: RoomStatus.AVAILABLE, label: 'Р”РѕСЃС‚СѓРїРЅРёР№' },
+    { status: RoomStatus.OCCUPIED, label: 'Р—Р°Р№РЅСЏС‚РёР№' },
+    { status: RoomStatus.CLEANING, label: 'РџСЂРёР±РёСЂР°РЅРЅСЏ' },
+    { status: RoomStatus.DIRTY, label: 'Р‘СЂСѓРґРЅРёР№' }
   ];
   readonly updatingRoomStatus = new Set<number>();
   roomStatusMenuRoomId: number | null = null;
@@ -59,8 +59,13 @@ export class HotelGrid implements OnInit {
   private gridStart!: Date;
   private gridEnd!: Date;
   private cellSelection: { roomId: number; startIndex: number; endIndex: number } | null = null;
-  private reservationMove: { reservation: HotelGridReservationResponse; fromRoomId: number; startX: number; startY: number; moved: boolean } | null = null;
+  reservationMove: { reservation: HotelGridReservationResponse; fromRoomId: number; startX: number; startY: number; moved: boolean } | null = null;
   private suppressReservationClick = false;
+  movingReservationId: number | null = null;
+  moveTargetRoomId: number | null = null;
+  private reservationHoldTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingReservationMove: { reservation: HotelGridReservationResponse; fromRoomId: number; startX: number; startY: number; pointerId: number; target: HTMLElement | null } | null = null;
+  reservationMoveArmed = false;
   private lastLoadedHotelId: number | null | undefined;
   private gridRequestVersion = 0;
 
@@ -112,7 +117,7 @@ export class HotelGrid implements OnInit {
 
     this.syncDateInputs();
     this.updateDays();
-    this.hotelContext.loadHotels().subscribe({ error: error => { this.error = error?.error?.message ?? 'Не вдалося завантажити доступні готелі.'; this.cdr.detectChanges(); } });
+    this.hotelContext.loadHotels().subscribe({ error: error => { this.error = error?.error?.message ?? 'РќРµ РІРґР°Р»РѕСЃСЏ Р·Р°РІР°РЅС‚Р°Р¶РёС‚Рё РґРѕСЃС‚СѓРїРЅС– РіРѕС‚РµР»С–.'; this.cdr.detectChanges(); } });
   }
 
   movePeriod(offset: number): void {
@@ -135,14 +140,14 @@ export class HotelGrid implements OnInit {
 
   applyDateRange(): void {
     if (!this.startDateValue) {
-      this.error = 'Вибери початкову дату.';
+      this.error = 'Р’РёР±РµСЂРё РїРѕС‡Р°С‚РєРѕРІСѓ РґР°С‚Сѓ.';
       return;
     }
 
     const start = this.parseInputDate(this.startDateValue);
 
     if (Number.isNaN(start.getTime())) {
-      this.error = 'Вкажи коректну дату.';
+      this.error = 'Р’РєР°Р¶Рё РєРѕСЂРµРєС‚РЅСѓ РґР°С‚Сѓ.';
       return;
     }
 
@@ -189,7 +194,7 @@ export class HotelGrid implements OnInit {
         catchError(error => {
           if (requestVersion === this.gridRequestVersion && this.hotelContext.selectedHotelId() === hotelId) {
             this.rooms.set([]);
-            this.error = apiErrorMessage(error, 'Не вдалося завантажити шахматку.');
+            this.error = apiErrorMessage(error, 'РќРµ РІРґР°Р»РѕСЃСЏ Р·Р°РІР°РЅС‚Р°Р¶РёС‚Рё С€Р°С…РјР°С‚РєСѓ.');
           }
 
           return of(null);
@@ -242,7 +247,7 @@ export class HotelGrid implements OnInit {
   }
 
   getRepairLabel(repair: HotelGridRepairResponse): string {
-    return repair.status === 'OUT_OF_ORDER' ? 'Ремонт (OOO)' : 'Ремонт (OOS)';
+    return repair.status === 'OUT_OF_ORDER' ? 'Р РµРјРѕРЅС‚ (OOO)' : 'Р РµРјРѕРЅС‚ (OOS)';
   }
 
   formatRepairRange(repair: HotelGridRepairResponse): string {
@@ -273,7 +278,7 @@ export class HotelGrid implements OnInit {
         this.cdr.detectChanges();
       },
       error: error => {
-        this.error = apiErrorMessage(error, 'Не вдалося змінити статус номера.');
+        this.error = apiErrorMessage(error, 'РќРµ РІРґР°Р»РѕСЃСЏ Р·РјС–РЅРёС‚Рё СЃС‚Р°С‚СѓСЃ РЅРѕРјРµСЂР°.');
         this.updatingRoomStatus.delete(room.id);
         this.cdr.detectChanges();
       }
@@ -300,24 +305,53 @@ export class HotelGrid implements OnInit {
 
   startReservationMove(event: PointerEvent, reservation: HotelGridReservationResponse, room: HotelGridRoomResponse): void {
     if (reservation.roomLocked) return;
+    if (reservation.status === 'CANCELLED' || reservation.status === 'NO_SHOW' || reservation.status === 'COMPLETED') return;
+    if (this.updatingRoomStatus.has(room.id) || this.movingReservationId !== null) return;
     if (event.button !== 0) return;
-    event.preventDefault();
     event.stopPropagation();
-    this.reservationMove = {
+    this.clearReservationHold();
+    this.pendingReservationMove = {
       reservation,
       fromRoomId: room.id,
       startX: event.clientX,
       startY: event.clientY,
-      moved: false
+      pointerId: event.pointerId,
+      target: event.currentTarget as HTMLElement | null
     };
+    this.reservationHoldTimer = setTimeout(() => {
+      const pending = this.pendingReservationMove;
+      if (!pending) return;
+      this.pendingReservationMove = null;
+      this.reservationHoldTimer = null;
+      this.reservationMoveArmed = true;
+      this.moveTargetRoomId = pending.fromRoomId;
+      this.reservationMove = {
+        reservation: pending.reservation,
+        fromRoomId: pending.fromRoomId,
+        startX: pending.startX,
+        startY: pending.startY,
+        moved: false
+      };
+      try { pending.target?.setPointerCapture?.(pending.pointerId); } catch {}
+      this.suppressReservationClick = true;
+      this.cdr.detectChanges();
+    }, 1000);
   }
 
   openReservation(reservation: HotelGridReservationResponse): void {
-    if (this.suppressReservationClick) {
+    if (this.suppressReservationClick || this.reservationMoveArmed || this.reservationMove || this.pendingReservationMove) {
       this.suppressReservationClick = false;
       return;
     }
     void this.router.navigate(['/reservations', reservation.id]);
+  }
+
+  private clearReservationHold(): void {
+    if (this.reservationHoldTimer) {
+      clearTimeout(this.reservationHoldTimer);
+      this.reservationHoldTimer = null;
+    }
+    this.pendingReservationMove = null;
   }
 
   @HostListener('document:pointermove', ['$event'])
@@ -334,9 +368,43 @@ export class HotelGrid implements OnInit {
       }
     }
 
-    if (this.reservationMove) {
+    if (this.pendingReservationMove && !this.reservationMoveArmed) {
+      const distance = Math.hypot(event.clientX - this.pendingReservationMove.startX, event.clientY - this.pendingReservationMove.startY);
+      if (distance > 8) {
+        this.clearReservationHold(); // movement before hold completes => treat as normal gesture, allow click
+      }
+      return;
+    }
+
+    if (this.reservationMove && this.reservationMoveArmed) {
+      event.preventDefault();
       const distance = Math.hypot(event.clientX - this.reservationMove.startX, event.clientY - this.reservationMove.startY);
-      if (distance > 6) this.reservationMove.moved = true;
+      const becameMoving = !this.reservationMove.moved && distance > 6;
+      if (becameMoving) this.reservationMove.moved = true;
+      const elements = typeof document.elementsFromPoint === 'function'
+        ? document.elementsFromPoint(event.clientX, event.clientY)
+        : [document.elementFromPoint(event.clientX, event.clientY) as Element];
+      const row = elements
+        .map(el => (el as HTMLElement | null)?.closest?.('.room-row'))
+        .find((el): el is HTMLElement => !!el) as HTMLElement | undefined;
+      const roomId = Number(row?.dataset['roomId']);
+      const nextTarget = Number.isInteger(roomId) && roomId > 0 && roomId !== this.reservationMove.fromRoomId ? roomId : null;
+      if (nextTarget !== this.moveTargetRoomId || becameMoving) {
+        this.moveTargetRoomId = nextTarget;
+        this.cdr.detectChanges();
+      }
+    }
+  }
+
+  @HostListener('document:pointercancel')
+  onDocumentPointerCancel(): void {
+    this.clearReservationHold();
+    if (this.reservationMove || this.reservationMoveArmed) {
+      this.reservationMove = null;
+      this.moveTargetRoomId = null;
+      this.reservationMoveArmed = false;
+      this.suppressReservationClick = false;
+      this.cdr.detectChanges();
     }
   }
 
@@ -362,33 +430,58 @@ export class HotelGrid implements OnInit {
       }
     }
 
-    if (this.reservationMove) {
+    if (this.pendingReservationMove && !this.reservationMoveArmed) {
+      this.clearReservationHold(); // quick click -> click handler will open reservation
+    }
+
+    if (this.reservationMove || this.reservationMoveArmed) {
       const move = this.reservationMove;
+      this.clearReservationHold();
       this.reservationMove = null;
-      if (move.moved) {
+      this.moveTargetRoomId = null;
+      this.reservationMoveArmed = false;
+      if (move?.moved) {
         this.suppressReservationClick = true;
-        const target = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
-        const roomId = Number(target?.closest<HTMLElement>('.room-row')?.dataset['roomId']);
-        if (roomId && roomId !== move.fromRoomId) this.moveReservation(move.reservation, roomId);
+        const elements = typeof document.elementsFromPoint === 'function'
+          ? document.elementsFromPoint(event.clientX, event.clientY)
+          : [document.elementFromPoint(event.clientX, event.clientY) as Element];
+        const row = elements
+          .map(el => (el as HTMLElement | null)?.closest?.('.room-row'))
+          .find((el): el is HTMLElement => !!el) as HTMLElement | undefined;
+        const roomId = Number(row?.dataset['roomId']);
+        if (roomId && roomId !== move.fromRoomId) {
+          this.moveReservation(move.reservation, roomId);
+        }
+        window.setTimeout(() => this.suppressReservationClick = false, 0);
+      } else {
+        // held for 1s but not dragged to another room: exit move mode without navigation
+        this.suppressReservationClick = true;
         window.setTimeout(() => this.suppressReservationClick = false, 0);
       }
+      this.cdr.detectChanges();
     }
   }
 
   private moveReservation(reservation: HotelGridReservationResponse, roomId: number): void {
+    this.movingReservationId = reservation.id;
     this.reservationService.getById(reservation.id).subscribe({
       next: details => {
         const request: ReservationRequest = this.toReservationRequest(details, roomId);
         this.reservationService.update(details.id, request).subscribe({
-          next: () => this.loadGrid(),
+          next: () => {
+            this.movingReservationId = null;
+            this.loadGrid();
+          },
           error: error => {
-            this.error = apiErrorMessage(error, 'Не вдалося перемістити бронювання.');
+            this.movingReservationId = null;
+            this.error = apiErrorMessage(error, 'РќРµ РІРґР°Р»РѕСЃСЏ РїРµСЂРµРјС–СЃС‚РёС‚Рё Р±СЂРѕРЅСЋРІР°РЅРЅСЏ.');
             this.cdr.detectChanges();
           }
         });
       },
       error: error => {
-        this.error = apiErrorMessage(error, 'Не вдалося завантажити бронювання.');
+        this.movingReservationId = null;
+        this.error = apiErrorMessage(error, 'РќРµ РІРґР°Р»РѕСЃСЏ Р·Р°РІР°РЅС‚Р°Р¶РёС‚Рё Р±СЂРѕРЅСЋРІР°РЅРЅСЏ.');
         this.cdr.detectChanges();
       }
     });
@@ -445,7 +538,7 @@ export class HotelGrid implements OnInit {
   getReservationLabel(
     reservation: HotelGridReservationResponse
   ): string {
-    return `${reservation.confirmationNumber} · ${reservation.status}`;
+    return `${reservation.confirmationNumber} В· ${reservation.status}`;
   }
 
   formatReservationDate(value: string): string {

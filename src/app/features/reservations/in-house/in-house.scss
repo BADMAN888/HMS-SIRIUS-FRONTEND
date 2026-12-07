@@ -84,6 +84,22 @@ td {
 .date-cell span { color: #8190a8; font-size: 12px; }
 .comments { display: block; max-width: 220px; overflow: hidden; color: #9aa8bd; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 
+.booking-card {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #243653;
+  background: #0d1829;
+  
+  h4 { margin: 0 0 12px; color: #e5edf8; font-size: 14px; }
+  
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { margin: 6px 0; color: #9aa8bd; font-size: 13px; }
+  
+  mat-icon { vertical-align: middle; }
+}
+
+
 .table-footer {
   display: flex;
   justify-content: flex-end;

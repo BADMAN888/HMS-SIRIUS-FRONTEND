@@ -3,7 +3,7 @@
     <div><span class="eyebrow">ОПЕРАЦІЙНА РОБОТА</span><h1>Housekeeping</h1><p>Денний план прибирання, поточний стан номерів і ремонт</p></div>
     <div class="header-controls">
       <label>Готель<select [ngModel]="hotelId()" (ngModelChange)="selectHotel($event)">@for(hotel of hotels();track hotel.id){<option [ngValue]="hotel.id">{{hotel.hotelName}}</option>}</select></label>
-      <label>Дата<input type="date" [ngModel]="date()" (ngModelChange)="changeDate($event)"></label>
+      <app-date-picker label="Дата" [clearable]="false" [value]="date()" (valueChange)="changeDate($event)" />
     </div>
   </header>
 

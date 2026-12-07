@@ -1,0 +1,36 @@
+<div class="time-field" [class.compact]="compact()">
+  @if (label()) {
+    <span class="field-label">{{ label() }}</span>
+  }
+  <button
+    type="button"
+    class="time-input"
+    [class.open]="isOpen()"
+    [class.placeholder]="!currentValue()"
+    [disabled]="isDisabled()"
+    [attr.aria-expanded]="isOpen()"
+    (click)="toggle()"
+  >
+    <span aria-hidden="true">🕒</span>
+    <strong>{{ displayValue() }}</strong>
+  </button>
+
+  @if (isOpen()) {
+    <div class="time-popover" role="dialog" aria-label="Вибір часу">
+      <div class="time-popover-heading">Час: <strong>{{ currentValue() || displayValue() }}</strong></div>
+      <div class="time-wheel-labels"><span>ГОД</span><span>ХВ</span></div>
+      <div class="time-wheels">
+        <div class="time-wheel">
+          @for (hour of hours; track hour) {
+            <button type="button" [class.selected]="selectedHour() === hour" (click)="selectPart('hour', hour)">{{ hour }}</button>
+          }
+        </div>
+        <div class="time-wheel">
+          @for (minute of minutes; track minute) {
+            <button type="button" [class.selected]="selectedMinute() === minute" (click)="selectPart('minute', minute)">{{ minute }}</button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

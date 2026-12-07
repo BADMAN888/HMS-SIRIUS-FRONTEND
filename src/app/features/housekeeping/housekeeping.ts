@@ -19,13 +19,14 @@ import { ReservationService } from '../../core/services/reservation.service';
 import { RoomUnavailabilityService } from '../../core/services/room-unavailability.service';
 import { HousekeepingService } from '../../core/services/housekeeping.service';
 import { StayPeriodPicker } from '../../shared/stay-period-picker/stay-period-picker';
+import { DatePicker } from '../../shared/date-picker/date-picker';
 
 type HousekeepingSection = 'day' | 'repairs';
 
 @Component({
   selector: 'app-housekeeping',
   standalone: true,
-  imports: [FormsModule, DatePipe, StayPeriodPicker],
+  imports: [FormsModule, DatePipe, StayPeriodPicker, DatePicker],
   templateUrl: './housekeeping.html',
   styleUrl: './housekeeping.scss'
 })

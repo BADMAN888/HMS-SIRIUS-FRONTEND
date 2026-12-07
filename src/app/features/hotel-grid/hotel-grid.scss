@@ -538,3 +538,40 @@
   }
 
 }
+
+.room-row.move-target .room-cell {
+  background: #14385a;
+  box-shadow: inset 4px 0 0 #4ba3e8;
+}
+
+.room-row.move-target .room-number {
+  box-shadow: inset 0 0 0 2px #4ba3e8;
+}
+
+.room-row.move-target .room-day {
+  background: #113050;
+}
+
+.room-row.move-target .room-day:nth-child(even) {
+  background: #13375a;
+}
+
+.reservation.dragging {
+  opacity: 0.45;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.reservation.moving {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.reservation {
+  touch-action: none;
+  user-select: none;
+}
+
+.reservation.move-armed {
+  box-shadow: 0 0 0 2px #ffd36a, 0 8px 18px rgba(0, 0, 0, 0.45);
+  cursor: grabbing;
+}

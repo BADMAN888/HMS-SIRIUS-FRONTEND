@@ -34,7 +34,7 @@
         <label>По батькові<input [(ngModel)]="filters['middleName']" name="middleName" (ngModelChange)="applyFilters()"></label>
         <label>Телефон<input [(ngModel)]="filters['phoneNumber']" name="phoneNumber" (ngModelChange)="applyFilters()"></label>
         <label>Email<input type="email" [(ngModel)]="filters['email']" name="email" (ngModelChange)="applyFilters()"></label>
-        <label>Дата народження<input type="date" [(ngModel)]="filters['dateOfBirth']" name="dateOfBirth" (ngModelChange)="applyFilters()"></label>
+        <app-date-picker label="Дата народження" [(ngModel)]="filters['dateOfBirth']" name="dateOfBirth" (ngModelChange)="applyFilters()" />
         <label>Національність<select [(ngModel)]="filters['nationality']" name="nationality" (ngModelChange)="applyFilters()"><option value="">Усі</option>@for (nationality of nationalities; track nationality) {<option [value]="nationality">{{ nationality.replaceAll('_', ' ') }}</option>}</select></label>
         <label>VIP<select [(ngModel)]="filters['vip']" name="vip" (ngModelChange)="applyFilters()"><option value="">Усі</option><option value="true">Так</option><option value="false">Ні</option></select></label>
         <label>Чорний список<select [(ngModel)]="filters['inBlackList']" name="inBlackList" (ngModelChange)="applyFilters()"><option value="">Усі</option><option value="true">Так</option><option value="false">Ні</option></select></label>

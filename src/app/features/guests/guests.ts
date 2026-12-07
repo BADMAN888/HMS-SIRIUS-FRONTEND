@@ -5,11 +5,12 @@ import { ProfileResponse } from '../../core/models/profile/profile-response.mode
 import { ProfileService, SimilarProfilePair } from '../../core/services/profile.service';
 import { HotelContextService } from '../../core/services/hotel-context.service';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { DatePicker } from '../../shared/date-picker/date-picker';
 
 @Component({
   selector: 'app-guests',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, DatePicker],
   templateUrl: './guests.html',
   styleUrl: './guests.scss'
 })

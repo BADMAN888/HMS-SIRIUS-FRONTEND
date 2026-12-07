@@ -10,8 +10,7 @@
   <section class="report-builder panel">
     <div class="builder-copy"><span class="step">ОБРАНИЙ ЗВІТ</span><h2>{{selectedReport().title}}</h2><p>{{selectedReport().description}}</p></div>
     <div class="builder-fields">
-      <label>Період від<input type="date" [disabled]="loading() || loadingPreview()" [ngModel]="fromDate()" (ngModelChange)="changeFromDate($event)"></label>
-      <label>Період до<input type="date" [disabled]="loading() || loadingPreview()" [ngModel]="toDate()" (ngModelChange)="changeToDate($event)"></label>
+      <app-date-picker mode="range" label="Період" [disabled]="loading() || loadingPreview()" [clearable]="false" [startDate]="fromDate()" [endDate]="toDate()" (startDateChange)="changeFromDate($event)" (endDateChange)="changeToDate($event)" />
       <label>Формат файлу<select [disabled]="loading() || loadingPreview() || downloading()" [ngModel]="format()" (ngModelChange)="format.set($event)"><option value="PDF">PDF</option><option value="DOCX">Word (.docx)</option><option value="XLSX">Excel (.xlsx)</option></select></label>
       <button class="button primary" [disabled]="loading() || loadingPreview() || !hotelId()" (click)="generate()">{{loading()?'Збираємо дані…':loadingPreview()?'Формуємо перегляд…':'Підготувати перегляд'}}</button>
     </div>

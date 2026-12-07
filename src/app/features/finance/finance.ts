@@ -10,10 +10,11 @@ import { HotelContextService } from '../../core/services/hotel-context.service';
 import { LegalEntityService } from '../../core/services/legal-entity.service';
 import { LegalEntityResponse } from '../../core/models/legal-entity-response.model';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { DatePicker } from '../../shared/date-picker/date-picker';
 
 @Component({
   selector: 'app-finance', standalone: true,
-  imports: [A11yModule, FormsModule, CurrencyPipe, DatePipe, RouterLink],
+  imports: [A11yModule, FormsModule, CurrencyPipe, DatePipe, RouterLink, DatePicker],
   templateUrl: './finance.html', styleUrl: './finance.scss'
 })
 export class Finance implements OnInit {

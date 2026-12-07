@@ -20,6 +20,7 @@ import { RoomResponse } from '../../core/models/hotel/room-response.model';
 import { RateResponse } from '../../core/models/billing/rate-response.model';
 import { CompanyResponse } from '../../core/models/company-response.model';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { DatePicker } from '../../shared/date-picker/date-picker';
 
 interface SearchFilters {
   confirmationNumber: string; roomNumber: string; rate: string; checkInFrom: string; checkInTo: string;
@@ -32,7 +33,7 @@ interface SearchFilters {
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, DatePicker],
   templateUrl: './search.html',
   styleUrl: './search.scss'
 })

@@ -9,11 +9,12 @@ import { ReservationCheckInResponse } from '../../../core/models/reservation/res
 import { ReservationStatus } from '../../../core/models/enums/reservation-status.enum';
 import { HotelContextService } from '../../../core/services/hotel-context.service';
 import { apiErrorMessage } from '../../../core/utils/api-error-message';
+import { DatePicker } from '../../../shared/date-picker/date-picker';
 
 @Component({
   selector: 'app-check-in',
   standalone: true,
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, DatePicker],
   templateUrl: './check-in.html',
   styleUrl: './check-in.scss'
 })
@@ -57,14 +58,12 @@ export class CheckIn implements OnInit {
     this.hotelContext.loadHotels().subscribe({ error: error => this.error.set(error?.error?.message ?? 'Не вдалося завантажити доступні готелі.') });
   }
 
-  onDateChange(event: Event): void {
-    const input = event.target as HTMLInputElement;
-
-    if (!input.value) {
+  onDateSelected(value: string): void {
+    if (!value) {
       return;
     }
 
-    this.selectedDate.set(input.value);
+    this.selectedDate.set(value);
     this.loadCheckIns();
   }
 

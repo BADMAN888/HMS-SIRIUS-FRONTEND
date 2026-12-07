@@ -3,22 +3,22 @@
   @if(notice()){<div class="alert success">{{notice()}}</div>}
 
   <nav class="details-tabs" aria-label="Вкладки цін">
-    <button type="button" [class.active]="section()==='rates'" (click)="setSection('rates')">
+    <button type="button" [class.active]="activeTab() === 'rates'" (click)="selectTab('rates')">
       <mat-icon>sell</mat-icon><span>Тарифні плани</span>
     </button>
-    <button type="button" [class.active]="section()==='price-lists'" (click)="setSection('price-lists')">
+    <button type="button" [class.active]="activeTab() === 'price-lists'" (click)="selectTab('price-lists')">
       <mat-icon>price_check</mat-icon><span>Прайскуранти</span>
     </button>
-    <button type="button" [class.active]="section()==='calendar'" (click)="setSection('calendar')">
+    <button type="button" [class.active]="activeTab() === 'calendar'" (click)="selectTab('calendar')">
       <mat-icon>calendar_month</mat-icon><span>Календар цін</span>
     </button>
-    <button type="button" [class.active]="section()==='facilities'" (click)="setSection('facilities')">
+    <button type="button" [class.active]="activeTab() === 'facilities'" (click)="selectTab('facilities')">
       <mat-icon>room_service</mat-icon><span>Послуги</span>
     </button>
   </nav>
 
   <main class="tab-content">
-    @if(section()==='rates'){
+    @if(activeTab() === 'rates'){
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -266,7 +266,7 @@
       }
     }
 
-    @if(section()==='price-lists'){
+    @if(activeTab() === 'price-lists'){
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -429,7 +429,7 @@
       }
     }
 
-    @if(section()==='calendar'){
+    @if(activeTab() === 'calendar'){
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -514,7 +514,7 @@
       </section>
     }
 
-    @if(section()==='facilities'){
+    @if(activeTab() === 'facilities'){
       <section class="panel">
         <div class="panel-title">
           <div>

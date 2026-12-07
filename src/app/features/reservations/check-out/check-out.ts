@@ -14,11 +14,12 @@ import { AccrualResponse } from '../../../core/models/billing/accrual-response.m
 import { FolioStatus } from '../../../core/models/enums/folio-status.enum';
 import { HotelContextService } from '../../../core/services/hotel-context.service';
 import { apiErrorMessage } from '../../../core/utils/api-error-message';
+import { DatePicker } from '../../../shared/date-picker/date-picker';
 
 @Component({
   selector: 'app-check-out',
   standalone: true,
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, DatePicker],
   templateUrl: './check-out.html',
   styleUrl: './check-out.scss'
 })
@@ -91,14 +92,12 @@ export class CheckOut implements OnInit {
     this.hotelContext.loadHotels().subscribe({ error: error => this.error.set(error?.error?.message ?? 'Не вдалося завантажити доступні готелі.') });
   }
 
-  onDateChange(event: Event): void {
-    const input = event.target as HTMLInputElement;
-
-    if (!input.value) {
+  onDateSelected(value: string): void {
+    if (!value) {
       return;
     }
 
-    this.selectedDate.set(input.value);
+    this.selectedDate.set(value);
     this.loadCheckOuts();
   }
 

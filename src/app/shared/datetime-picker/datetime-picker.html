@@ -1,0 +1,54 @@
+<div class="datetime-field">
+  @if (label()) {
+    <span class="field-label">{{ label() }}</span>
+  }
+  <button
+    type="button"
+    class="datetime-input"
+    [class.open]="isOpen()"
+    [class.placeholder]="!currentDate()"
+    [disabled]="isDisabled()"
+    [attr.aria-expanded]="isOpen()"
+    (click)="toggle()"
+  >
+    <span aria-hidden="true">▦</span>
+    <span class="datetime-text">{{ displayLabel() }}</span>
+    <span class="datetime-chevron">{{ isOpen() ? '⌃' : '⌄' }}</span>
+  </button>
+
+  @if (isOpen()) {
+    <div class="datetime-popover" role="dialog" aria-label="Вибір дати та часу">
+      <div class="datetime-time-row">
+        <app-time-picker
+          label="Час"
+          [compact]="true"
+          [value]="currentTime()"
+          (valueChange)="onTimeChange($event)"
+        />
+      </div>
+
+      <div class="calendar-header">
+        <button type="button" aria-label="Попередній місяць" (click)="shiftMonth(-1)">‹</button>
+        <strong>{{ calendarMonth() | date:'LLLL yyyy':'':'uk' }}</strong>
+        <button type="button" aria-label="Наступний місяць" (click)="shiftMonth(1)">›</button>
+      </div>
+
+      <div class="calendar-grid">
+        @for (weekday of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']; track weekday) {
+          <span class="weekday">{{ weekday }}</span>
+        }
+        @for (day of calendarDays(); track day.iso) {
+          <button
+            type="button"
+            class="day-btn"
+            [class.other-month]="!day.currentMonth"
+            [class.selected]="day.iso === currentDate()"
+            (click)="selectDate(day.iso)"
+          >{{ day.date | date:'d' }}</button>
+        }
+      </div>
+
+      <button class="picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+    </div>
+  }
+</div>

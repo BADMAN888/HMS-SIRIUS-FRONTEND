@@ -1,0 +1,155 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.datetime-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  color: #9db7d5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.datetime-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 11px;
+  background: #0e243c;
+  color: #edf5ff;
+  border: 1px solid #294764;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.datetime-input:hover:not(:disabled),
+.datetime-input.open {
+  border-color: #4b8bc0;
+}
+
+.datetime-input.placeholder .datetime-text {
+  color: #7d9ab8;
+  font-weight: 500;
+}
+
+.datetime-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.datetime-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.datetime-chevron {
+  color: #7997b8;
+  font-size: 14px;
+}
+
+.datetime-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 70;
+  width: 300px;
+  padding: 14px;
+  background: #081a2e;
+  border: 1px solid #254668;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+}
+
+.datetime-time-row {
+  margin-bottom: 12px;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.calendar-header button {
+  width: 26px;
+  height: 26px;
+  background: #122840;
+  border: 1px solid #254464;
+  border-radius: 4px;
+  color: #bcd4ee;
+  cursor: pointer;
+}
+
+.calendar-header strong {
+  color: #eef5fc;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+}
+
+.weekday {
+  padding: 4px 0;
+  color: #6d8ba9;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.day-btn {
+  min-height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #dceaf9;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.day-btn:hover {
+  background: #153c61;
+}
+
+.day-btn.selected {
+  background: #1679be;
+  color: #fff;
+  font-weight: 700;
+}
+
+.day-btn.other-month {
+  color: #48637e;
+}
+
+.picker-done {
+  display: block;
+  margin: 10px 0 0 auto;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #1679be;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}

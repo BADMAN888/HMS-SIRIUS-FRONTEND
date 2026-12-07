@@ -17,13 +17,11 @@
       </button>
 
       <div class="date-selector">
-        <label for="check-in-date">Дата заїзду</label>
-
-        <input
-          id="check-in-date"
-          type="date"
+        <app-date-picker
+          label="Дата заїзду"
+          [clearable]="false"
           [value]="selectedDate()"
-          (change)="onDateChange($event)"
+          (valueChange)="onDateSelected($event)"
         />
       </div>
     </div>

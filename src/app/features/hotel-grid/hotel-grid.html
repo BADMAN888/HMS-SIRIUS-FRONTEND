@@ -66,7 +66,7 @@
         @for (group of roomGroups(); track group.categoryId) {
           <div class="category-heading">{{ group.categoryName }}</div>
           @for (room of group.rooms; track room.id) {
-          <div class="room-row" [attr.data-room-id]="room.id">
+          <div class="room-row" [attr.data-room-id]="room.id" [attr.data-testid]="'room-row-' + room.id" [class.move-target]="moveTargetRoomId === room.id">
             <div class="room-cell" [class.status-menu-open]="roomStatusMenuRoomId === room.id">
               <div class="room-heading">
                 <button type="button" class="room-number room-status-badge" [class.available]="room.status === roomStatus.AVAILABLE && room.clean" [class.occupied]="room.status === roomStatus.OCCUPIED" [class.cleaning]="room.status === roomStatus.CLEANING" [class.dirty]="room.status === roomStatus.DIRTY || (room.status === roomStatus.AVAILABLE && !room.clean)" [attr.aria-label]="'Номер ' + room.roomNumber + ', статус ' + room.status + '. Змінити статус'" aria-haspopup="menu" [attr.aria-expanded]="roomStatusMenuRoomId === room.id" [attr.aria-controls]="'room-status-menu-' + room.id" (click)="toggleRoomStatusMenu($event, room)" (contextmenu)="openRoomStatusMenu($event, room)">
@@ -113,6 +113,9 @@
                   class="reservation"
                   role="link"
                   tabindex="0"
+                  [class.dragging]="reservationMove?.moved && reservationMove.reservation.id === reservation.id"
+                  [class.move-armed]="reservationMoveArmed && reservationMove?.reservation?.id === reservation.id && !reservationMove?.moved"
+                  [class.moving]="movingReservationId === reservation.id"
                   [attr.aria-label]="getReservationLabel(reservation) + (reservation.roomLocked ? ' · Номер закріплений' : '') + ' · Відкрити бронювання'"
                   (pointerdown)="startReservationMove($event, reservation, room)"
                   (click)="openReservation(reservation)"
