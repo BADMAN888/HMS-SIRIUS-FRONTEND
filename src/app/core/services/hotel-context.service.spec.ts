@@ -6,8 +6,46 @@ import { HotelService } from './hotel.service';
 import { HotelContextService } from './hotel-context.service';
 
 const hotels: HotelResponse[] = [
-  { id: 1, hotelName: 'One', description: null, address: null, email: null, phone: null, checkInTime: null, earlyCheckInTime: null, checkOutTime: null, lateCheckOutTime: null, legalEntities: [] },
-  { id: 2, hotelName: 'Two', description: null, address: null, email: null, phone: null, checkInTime: null, earlyCheckInTime: null, checkOutTime: null, lateCheckOutTime: null, legalEntities: [] }
+  {
+    id: 1,
+    hotelName: 'One',
+    description: null,
+    address: null,
+    email: null,
+    phone: null,
+    checkInTime: null,
+    earlyCheckInTime: null,
+    checkOutTime: null,
+    lateCheckOutTime: null,
+    earlyCheckInFeePercent: 0,
+    lateCheckOutFeePercent: 0,
+    childFreeMaxAge: 6,
+    childMaxAge: 12,
+    vatPercent: 0,
+    touristTaxResidentRate: 0,
+    touristTaxNonResidentRate: 0,
+    legalEntities: []
+  },
+  {
+    id: 2,
+    hotelName: 'Two',
+    description: null,
+    address: null,
+    email: null,
+    phone: null,
+    checkInTime: null,
+    earlyCheckInTime: null,
+    checkOutTime: null,
+    lateCheckOutTime: null,
+    earlyCheckInFeePercent: 0,
+    lateCheckOutFeePercent: 0,
+    childFreeMaxAge: 6,
+    childMaxAge: 12,
+    vatPercent: 0,
+    touristTaxResidentRate: 0,
+    touristTaxNonResidentRate: 0,
+    legalEntities: []
+  }
 ];
 
 describe('HotelContextService', () => {

@@ -72,7 +72,7 @@
 
   @if (loadingPreview()) {
     <div class="preview-state">Формування перегляду…</div>
-  } @else if (previewUrl(); as imageUrl) {
-    <img class="document-preview" [style.width.%]="previewWidth()" [src]="imageUrl" alt="Підтвердження бронювання" />
+  } @else if (previewUrl()) {
+    <img class="document-preview" [style.width.%]="previewWidth()" [src]="previewUrl()!" alt="Підтвердження бронювання" />
   }
 </section>

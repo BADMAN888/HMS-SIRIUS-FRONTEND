@@ -143,6 +143,10 @@ export class Housekeeping implements OnInit {
     (this.plan()?.tasks ?? []).filter(t => t.status === HousekeepingTaskStatus.CLEANED)
   );
 
+  readonly activeRepairsCount = computed(() =>
+    this.repairs().filter(r => !r.completedAt).length
+  );
+
   readonly selectedTask = computed(() => {
     const id = this.selectedTaskId();
     if (!id) return null;

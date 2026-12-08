@@ -90,11 +90,11 @@
             <div class="form-error" role="alert">{{ card.error }}</div>
           } @else if (card.loading) {
             <div class="preview-state">Формування перегляду…</div>
-          } @else if (card.previewUrl; as imageUrl) {
+          } @else if (card.previewUrl) {
             <img
               class="document-preview"
               [style.width.%]="previewWidth()"
-              [src]="imageUrl"
+              [src]="card.previewUrl"
               [alt]="'Реєстраційна карта · Номер ' + card.roomNumber"
             />
           }

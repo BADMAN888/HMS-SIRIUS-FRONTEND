@@ -17,7 +17,7 @@
     </button>
     <button type="button" [class.active]="activeTab() === 'repairs'" (click)="selectTab('repairs')">
       <span>Ремонти</span>
-      <span class="tab-badge">{{repairs().filter(r => !r.completedAt).length}}</span>
+      <span class="tab-badge">{{activeRepairsCount()}}</span>
     </button>
     <button type="button" [class.active]="activeTab() === 'inspection'" (click)="selectTab('inspection')">
       <span>Перевірка</span>
@@ -29,7 +29,6 @@
   </nav>
 
   <div class="tab-content">
-    <!-- 1. ОГЛЯД -->
     @if(activeTab() === 'overview'){
       @if(dashboard(); as d){
         <section class="kpi-grid">
