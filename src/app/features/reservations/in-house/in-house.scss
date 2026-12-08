@@ -132,3 +132,36 @@ td {
   .page-header { align-items: stretch; flex-direction: column; }
   .page-header h1 { font-size: 24px; }
 }
+
+.empty-state {
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px solid #1e304d;
+  border-radius: 10px;
+  background: #0d1829;
+  text-align: center;
+
+  .empty-icon {
+    margin-bottom: 12px;
+    color: #8190a8;
+    line-height: 1;
+
+    mat-icon {
+      width: 32px;
+      height: 32px;
+      font-size: 32px;
+    }
+  }
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    color: #e8eef7;
+  }
+
+  p {
+    margin: 0;
+    color: #8190a8;
+    font-size: 14px;
+  }
+}

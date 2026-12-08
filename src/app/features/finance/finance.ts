@@ -21,7 +21,6 @@ export class Finance implements OnInit {
   private readonly hotelContext = inject(HotelContextService);
   private readonly legalApi = inject(LegalEntityService);
   private readonly cashApi = inject(CashRegisterService);
-  readonly hotels = this.hotelContext.hotels;
   readonly legalEntities = signal<LegalEntityResponse[]>([]);
   readonly registers = signal<CashRegister[]>([]);
   readonly selectedHotelId = this.hotelContext.selectedHotelId;
@@ -69,7 +68,6 @@ export class Finance implements OnInit {
   ngOnInit(): void {
     this.hotelContext.loadHotels().subscribe({ error: e => this.fail(e) });
   }
-  selectHotel(value: string): void { const id = Number(value) || null; if (this.hotelContext.selectHotel(id)) this.reportMode = false; }
   selectRegister(value: string): void { const id = Number(value) || null; this.selectedRegisterId.set(id); this.shift.set(null); this.operations.set([]); if (id) this.refreshShift(); }
   createRegister(legalEntityId: number): void {
     const legal = this.legalEntities().find(item => item.id === legalEntityId); const hotelId = this.selectedHotelId();

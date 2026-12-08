@@ -1,12 +1,7 @@
 <main class="housekeeping-page">
-  <header class="page-heading">
-    <div><span class="eyebrow">ОПЕРАЦІЙНА РОБОТА</span><h1>Housekeeping</h1><p>Денний план прибирання, поточний стан номерів і ремонт</p></div>
-    <div class="header-controls">
-      <label>Готель<select [ngModel]="hotelId()" (ngModelChange)="selectHotel($event)">@for(hotel of hotels();track hotel.id){<option [ngValue]="hotel.id">{{hotel.hotelName}}</option>}</select></label>
-      <app-date-picker label="Дата" [clearable]="false" [value]="date()" (valueChange)="changeDate($event)" />
-    </div>
-  </header>
-
+  <div class="page-controls">
+    <app-date-picker label="Дата" [clearable]="false" [value]="date()" (valueChange)="changeDate($event)" />
+  </div>
   @if(error()){<div class="alert error">{{error()}}</div>}
   @if(notice()){<div class="alert success">{{notice()}}</div>}
 

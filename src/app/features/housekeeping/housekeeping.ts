@@ -104,9 +104,7 @@ export class Housekeeping implements OnInit {
     this.hotelContext.loadHotels().subscribe({ error: error => this.fail(error) });
   }
 
-  selectHotel(id: number | string): void {
-    this.hotelContext.selectHotel(Number(id));
-  }
+
 
   changeDate(value: string): void {
     if (!value) return;

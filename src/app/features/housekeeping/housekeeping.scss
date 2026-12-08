@@ -11,3 +11,6 @@
 .editing-row td{background:#0d2238;vertical-align:top}
 .danger-btn{border-color:#6a3342}
 @media(max-width:950px){.repair-edit-period{min-width:260px}}
+
+.page-controls{display:flex;justify-content:flex-end;align-items:end;gap:12px;margin-bottom:16px}
+.page-controls app-date-picker{min-width:220px;max-width:280px}

@@ -1,20 +1,5 @@
 <section class="page" [attr.aria-busy]="loading()">
-  <header class="page-header">
-    <div>
-      <h1>Гості в готелі</h1>
-      <p>Список гостей, які наразі проживають у готелі</p>
-    </div>
-
-    <button
-      mat-flat-button
-      type="button"
-      (click)="loadGuests()"
-      [disabled]="loading() || !contextReady() || selectedHotelId() === null"
-    >
-      <mat-icon>refresh</mat-icon>
-      Оновити
-    </button>
-  </header>
+  
 
   @if (amountError()) {
     <p class="financial-error" role="alert">
@@ -48,8 +33,8 @@
       <p>Завантаження гостей...</p>
     </div>
   } @else if (guests().length === 0) {
-    <div class="state-container">
-      <mat-icon>hotel</mat-icon>
+    <div class="empty-state">
+      <div class="empty-icon"><mat-icon>bed</mat-icon></div>
       <h2>Немає заселених гостей</h2>
       <p>Зараз у готелі немає гостей зі статусом «проживає».</p>
     </div>

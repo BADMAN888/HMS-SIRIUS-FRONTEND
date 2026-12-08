@@ -1,14 +1,6 @@
 <main class="finance-page">
-  <header class="page-heading"><div><span class="eyebrow">ФІНАНСИ</span><h1>Касовий журнал</h1><p>Зміни, рух коштів та операції за юридичними особами</p></div></header>
   @if (error()) { <div class="alert error" role="alert" aria-live="assertive">{{ error() }}</div> }
   @if (notice()) { <div class="alert success" role="status" aria-live="polite">{{ notice() }}</div> }
-  <section class="panel selection-panel">
-    <label>Готель<select [ngModel]="selectedHotelId()" (ngModelChange)="selectHotel($event)"><option [ngValue]="null">Оберіть готель</option>@for (hotel of hotels(); track hotel.id) {<option [ngValue]="hotel.id">{{ hotel.hotelName }}</option>}</select></label>
-    @if (selectedHotelId()) {
-      <label>Каса<select [ngModel]="selectedRegisterId()" (ngModelChange)="selectRegister($event)"><option [ngValue]="null">Оберіть касу</option>@for (register of registers(); track register.id) {<option [ngValue]="register.id">{{ register.name }} · {{ register.legalEntityShortName }}</option>}</select></label>
-      <div class="register-actions">@for (legal of legalEntities(); track legal.id) {@if (!registers().some(register => register.legalEntityId === legal.id)) {<button type="button" class="button secondary" [disabled]="busy()" (click)="createRegister(legal.id)">Створити касу · {{ legal.shortName }}</button>}}</div>
-    }
-  </section>
   @if (selectedRegisterId()) {
     @if (shift(); as current) {
       <section class="summary-grid">
@@ -22,6 +14,16 @@
         <article class="metric"><span>Службові видачі</span><strong>{{ current.serviceOut | currency:'UAH':'symbol':'1.2-2':'uk-UA' }}</strong></article>
         <article class="metric"><span>Банківські перекази</span><strong>{{ current.bankTransferPayments | currency:'UAH':'symbol':'1.2-2':'uk-UA' }}</strong></article>
       </section>
+    }
+  }
+  @if (selectedHotelId()) {
+  <section class="panel selection-panel">
+      <label>Каса<select [ngModel]="selectedRegisterId()" (ngModelChange)="selectRegister($event)"><option [ngValue]="null">Оберіть касу</option>@for (register of registers(); track register.id) {<option [ngValue]="register.id">{{ register.name }} · {{ register.legalEntityShortName }}</option>}</select></label>
+      <div class="register-actions">@for (legal of legalEntities(); track legal.id) {@if (!registers().some(register => register.legalEntityId === legal.id)) {<button type="button" class="button secondary" [disabled]="busy()" (click)="createRegister(legal.id)">Створити касу · {{ legal.shortName }}</button>}}</div>
+  </section>
+  }
+  @if (selectedRegisterId()) {
+    @if (shift(); as current) {
       @if (current.status === 'OPEN') {<section class="panel actions-panel">
         <div class="panel-title"><div><h2>Дії касира</h2><p>Юридична особа: {{ registers().find(item => item.id === selectedRegisterId())?.legalEntityName }}</p></div><span class="status open">Зміна відкрита</span></div>
         <div class="actions-row">
@@ -30,9 +32,45 @@
           <button class="button secondary" [disabled]="busy()" (click)="showXReport()">X-звіт</button>
           <button class="button primary" [disabled]="busy()" (click)="openCloseModal()">Закрити зміну · Z-звіт</button>
         </div>
-      </section>} @else {<section class="panel closed-notice"><strong>Зміна закрита</strong><span>Фактичний залишок {{current.closingBalanceActual | currency:'UAH':'symbol':'1.2-2':'uk-UA'}} · різниця {{current.difference | currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</span><label class="compact">Початковий залишок нової зміни<input type="number" min="0" step="0.01" [(ngModel)]="openingBalance"></label><button class="button primary" [disabled]="busy()" (click)="openShift()">Відкрити наступну зміну</button></section>}
+      </section>} @else {<section class="panel shift-closed-panel">
+        <div class="shift-closed-head">
+          <div class="shift-closed-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><rect x="4" y="10" width="16" height="11" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <div class="shift-closed-copy">
+            <span class="eyebrow">КАСОВА ЗМІНА</span>
+            <h2>Зміна закрита</h2>
+            <p>Попередню зміну закрито. Перевірте фактичний залишок і відкрийте нову, щоб продовжити роботу каси.</p>
+          </div>
+          <span class="status closed">Закрито</span>
+        </div>
+        <div class="shift-closed-stats">
+          <div class="shift-stat"><span>Фактичний залишок</span><strong>{{current.closingBalanceActual | currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</strong></div>
+          <div class="shift-stat" [class.diff-ok]="(current.difference ?? 0) === 0" [class.diff-bad]="(current.difference ?? 0) !== 0"><span>Різниця</span><strong>{{current.difference | currency:'UAH':'symbol':'1.2-2':'uk-UA'}}</strong></div>
+        </div>
+        <div class="shift-closed-action">
+          <label class="compact">Початковий залишок нової зміни<input type="number" min="0" step="0.01" [(ngModel)]="openingBalance" placeholder="0,00"></label>
+          <button class="button primary" [disabled]="busy()" (click)="openShift()">Відкрити наступну зміну</button>
+        </div>
+      </section>}
     } @else {
-      <section class="panel open-panel"><div><h2>Зміна закрита</h2><p>Введіть фактичну готівку на початок і відкрийте нову зміну.</p></div><label class="compact">Початковий залишок<input type="number" min="0" step="0.01" [(ngModel)]="openingBalance"></label><button class="button primary" [disabled]="busy()" (click)="openShift()">Відкрити зміну</button></section>
+      <section class="panel shift-closed-panel">
+        <div class="shift-closed-head">
+          <div class="shift-closed-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><rect x="4" y="10" width="16" height="11" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <div class="shift-closed-copy">
+            <span class="eyebrow">КАСОВА ЗМІНА</span>
+            <h2>Зміна не відкрита</h2>
+            <p>Введіть фактичну готівку на початок і відкрийте нову зміну для роботи з касою.</p>
+          </div>
+          <span class="status closed">Закрито</span>
+        </div>
+        <div class="shift-closed-action solo">
+          <label class="compact">Початковий залишок<input type="number" min="0" step="0.01" [(ngModel)]="openingBalance" placeholder="0,00"></label>
+          <button class="button primary" [disabled]="busy()" (click)="openShift()">Відкрити зміну</button>
+        </div>
+      </section>
     }
   }
   <section class="panel operations-panel">

@@ -36,6 +36,7 @@ export class DatePicker implements ControlValueAccessor {
   readonly placeholder = input('Оберіть дату');
   readonly disabled = input(false);
   readonly clearable = input(true);
+  readonly align = input<'start' | 'end'>('start');
 
   readonly value = input<string | null | undefined>(undefined);
   readonly valueChange = output<string>();
