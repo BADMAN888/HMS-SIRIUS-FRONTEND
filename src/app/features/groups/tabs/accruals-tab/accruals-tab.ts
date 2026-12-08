@@ -29,11 +29,12 @@ import { PaymentService } from '../../../../core/services/payment.service';
 import { ProfileService } from '../../../../core/services/profile.service';
 import { FolioDetails } from '../../../../shared/folio-details/folio-details';
 import { AccrualBillingPanels } from '../../../reservation-details/tabs/accrual-tab/accrual-billing-panels';
+import { DatePicker } from '../../../../shared/date-picker/date-picker';
 
 @Component({
   selector: 'app-accruals-tab',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, AccrualBillingPanels, FolioDetails],
+  imports: [FormsModule, CurrencyPipe, AccrualBillingPanels, FolioDetails, DatePicker],
   templateUrl: './accruals-tab.html',
   styleUrl: './accruals-tab.scss'
 })

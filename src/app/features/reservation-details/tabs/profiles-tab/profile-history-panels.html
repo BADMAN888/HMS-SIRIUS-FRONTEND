@@ -45,20 +45,18 @@
                   </div>
 
                   <div class="form-field">
-                    <label>Дата видачі</label>
-                    <input
-                      type="date"
-                      [ngModel]="tab.documentForm().issueDate"
-                      (ngModelChange)="tab.updateDocumentField('issueDate', $event)"
+                    <app-date-picker
+                      label="Дата видачі"
+                      [value]="tab.documentForm().issueDate"
+                      (valueChange)="tab.updateDocumentField('issueDate', $event)"
                     />
                   </div>
 
                   <div class="form-field">
-                    <label>Дійсний до</label>
-                    <input
-                      type="date"
-                      [ngModel]="tab.documentForm().expiryDate"
-                      (ngModelChange)="tab.updateDocumentField('expiryDate', $event)"
+                    <app-date-picker
+                      label="Дійсний до"
+                      [value]="tab.documentForm().expiryDate"
+                      (valueChange)="tab.updateDocumentField('expiryDate', $event)"
                     />
                   </div>
 

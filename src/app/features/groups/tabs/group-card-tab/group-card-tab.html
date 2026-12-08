@@ -29,8 +29,7 @@
 
       <form class="filters" (ngSubmit)="loadGroups(0)">
         <input name="query" [(ngModel)]="query" placeholder="Назва, номер групи, контакт" />
-        <label>Від<input name="from" type="date" [(ngModel)]="fromDate" /></label>
-        <label>До<input name="to" type="date" [(ngModel)]="toDate" /></label>
+        <app-date-picker mode="range" label="Період" [startDate]="fromDate" [endDate]="toDate" (startDateChange)="fromDate = $event" (endDateChange)="toDate = $event" />
         <button class="secondary-button" type="submit">Знайти</button>
         <button class="text-button" type="button" (click)="query=''; fromDate=''; toDate=''; loadGroups(0)">Очистити</button>
       </form>
@@ -152,15 +151,15 @@
             <input [(ngModel)]="groupName" required placeholder="Наприклад, Конференція Sirius" />
           </label>
 
-          <label>
-            Заїзд *
-            <input type="date" [(ngModel)]="checkIn" required />
-          </label>
-
-          <label>
-            Виїзд *
-            <input type="date" [(ngModel)]="checkOut" required />
-          </label>
+          <app-date-picker
+            mode="range"
+            label="Заїзд / виїзд *"
+            [clearable]="false"
+            [startDate]="checkIn"
+            [endDate]="checkOut"
+            (startDateChange)="checkIn = $event"
+            (endDateChange)="checkOut = $event"
+          />
 
           <div class="counter-field">
             <span class="field-label">Кількість дорослих *</span>

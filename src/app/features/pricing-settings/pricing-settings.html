@@ -97,8 +97,8 @@
                 }
               </select>
             </label>
-            <label>Діє від<input type="date" name="rplFrom" [(ngModel)]="ratePriceListForm.validFrom" required></label>
-            <label>Діє до<input type="date" name="rplTo" [(ngModel)]="ratePriceListForm.validTo"></label>
+            <app-date-picker label="Діє від" name="rplFrom" [(ngModel)]="ratePriceListForm.validFrom" />
+            <app-date-picker label="Діє до" name="rplTo" [(ngModel)]="ratePriceListForm.validTo" />
             <label>Пріоритет
               <select name="rplPriority" [(ngModel)]="ratePriceListForm.priority">
                 <option [ngValue]="0">0 — Базовий</option>
@@ -120,7 +120,7 @@
           </div>
 
           <div class="inline-form">
-            <label>Перевірити ціну на дату<input type="date" [ngModel]="historyDate()" (ngModelChange)="historyDate.set($event)" name="rateHistoryDate"></label>
+            <app-date-picker label="Перевірити ціну на дату" [value]="historyDate()" (valueChange)="historyDate.set($event)" />
             <button type="button" class="button secondary" (click)="lookupRateDate()">Перевірити</button>
           </div>
 
@@ -213,8 +213,7 @@
             <p>Розрахунок враховує активний прайскурант на кожну ніч проживання (дати, дні тижня, пріоритет) та послуги в ньому.</p>
           </div>
           <form class="inline-form" (ngSubmit)="quoteRate()">
-            <label>Заїзд<input type="date" name="quoteIn" [(ngModel)]="quoteForm.checkIn" required></label>
-            <label>Виїзд<input type="date" name="quoteOut" [(ngModel)]="quoteForm.checkOut" required></label>
+            <app-date-picker mode="range" label="Період проживання" [clearable]="false" [startDate]="quoteForm.checkIn" [endDate]="quoteForm.checkOut" (startDateChange)="quoteForm.checkIn = $event" (endDateChange)="quoteForm.checkOut = $event" />
             <label>Дорослі<input type="number" min="1" name="adults" [(ngModel)]="quoteForm.adults"></label>
             <label>Діти<input type="number" min="0" name="children" [(ngModel)]="quoteForm.children"></label>
             <button class="button primary">Розрахувати</button>
@@ -246,8 +245,8 @@
           </div>
           <form class="inline-form" (ngSubmit)="addRatePrice()">
             <label>Ціна<input type="number" min="0.01" step="0.01" name="ratePrice" [(ngModel)]="priceForm.price" required></label>
-            <label>Від<input type="date" name="rateFrom" [(ngModel)]="priceForm.validFrom" required></label>
-            <label>До<input type="date" name="rateTo" [(ngModel)]="priceForm.validTo"></label>
+            <app-date-picker label="Від" name="rateFrom" [(ngModel)]="priceForm.validFrom" />
+            <app-date-picker label="До" name="rateTo" [(ngModel)]="priceForm.validTo" />
             <button class="button secondary">Додати резервну ціну</button>
           </form>
           <div class="table-wrap">
@@ -439,8 +438,7 @@
         </div>
 
         <div class="inline-form">
-          <label>Від<input type="date" name="calFrom" [(ngModel)]="calendarFrom"></label>
-          <label>До<input type="date" name="calTo" [(ngModel)]="calendarTo"></label>
+          <app-date-picker mode="range" label="Період" [clearable]="false" [startDate]="calendarFrom" [endDate]="calendarTo" (startDateChange)="calendarFrom = $event" (endDateChange)="calendarTo = $event" />
           <button type="button" class="button primary" (click)="loadCalendar()">Оновити</button>
           <button type="button" class="button secondary" (click)="setCalendarRangeDays(14)">14 днів</button>
           <button type="button" class="button secondary" (click)="setCalendarRangeDays(30)">30 днів</button>
@@ -500,8 +498,8 @@
               @for(pl of activePriceLists; track pl.id){<option [ngValue]="pl.id">{{pl.name}} ({{pl.basePrice | number:'1.2-2'}} {{pl.currency}})</option>}
             </select>
           </label>
-          <label>Від<input type="date" name="calAssignFrom" [(ngModel)]="calendarQuickForm.validFrom" required></label>
-          <label>До<input type="date" name="calAssignTo" [(ngModel)]="calendarQuickForm.validTo"></label>
+          <app-date-picker label="Від" name="calAssignFrom" [(ngModel)]="calendarQuickForm.validFrom" />
+          <app-date-picker label="До" name="calAssignTo" [(ngModel)]="calendarQuickForm.validTo" />
           <label>Пріоритет
             <select name="calPriority" [(ngModel)]="calendarQuickForm.priority">
               <option [ngValue]="0">0 — Базовий</option>
@@ -585,12 +583,12 @@
           <h3>Історія базових цін</h3>
           <form class="inline-form" (ngSubmit)="addFacilityPrice()">
             <label>Ціна<input type="number" min="0.01" step="0.01" name="facilityPrice" [(ngModel)]="facilityPriceForm.price" required></label>
-            <label>Від<input type="date" name="facilityFrom" [(ngModel)]="facilityPriceForm.validFrom" required></label>
-            <label>До<input type="date" name="facilityTo" [(ngModel)]="facilityPriceForm.validTo"></label>
+            <app-date-picker label="Від" name="facilityFrom" [(ngModel)]="facilityPriceForm.validFrom" />
+            <app-date-picker label="До" name="facilityTo" [(ngModel)]="facilityPriceForm.validTo" />
             <button class="button primary">Додати ціну</button>
           </form>
           <div class="inline-form">
-            <label>Ціна на дату<input type="date" name="facilityHistoryDate" [ngModel]="historyDate()" (ngModelChange)="historyDate.set($event)"></label>
+            <app-date-picker label="Ціна на дату" [value]="historyDate()" (valueChange)="historyDate.set($event)" />
             <button class="button secondary" (click)="lookupFacilityDate()">Перевірити</button>
           </div>
           <div class="table-wrap">

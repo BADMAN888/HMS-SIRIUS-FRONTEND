@@ -38,6 +38,7 @@ import { DocumentType } from '../../../../core/models/enums/document-type.enum';
 import { BalanceAccountStatus } from '../../../../core/models/enums/balance-account-status.enum';
 import { BalanceTransactionType } from '../../../../core/models/enums/balance-transaction-type.enum';
 import { ProfileHistoryPanels } from './profile-history-panels';
+import { DatePicker } from '../../../../shared/date-picker/date-picker';
 
 type ProfileField =
   | 'firstName'
@@ -82,7 +83,7 @@ interface DocumentForm {
 @Component({
   selector: 'app-profiles-tab',
   standalone: true,
-  imports: [FormsModule, ProfileHistoryPanels],
+  imports: [FormsModule, ProfileHistoryPanels, DatePicker],
   templateUrl: './profiles-tab.html',
   styleUrl: './profiles-tab.scss'
 })

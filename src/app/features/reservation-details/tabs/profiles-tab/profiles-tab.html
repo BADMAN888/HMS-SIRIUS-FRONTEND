@@ -155,11 +155,10 @@
               </div>
 
               <div class="form-field">
-                <label>Дата народження</label>
-                <input
-                  type="date"
-                  [ngModel]="profileForm().dateOfBirth"
-                  (ngModelChange)="updateProfileField('dateOfBirth', $event)"
+                <app-date-picker
+                  label="Дата народження"
+                  [value]="profileForm().dateOfBirth"
+                  (valueChange)="updateProfileField('dateOfBirth', $event)"
                 />
               </div>
 

@@ -20,7 +20,7 @@
   </button>
 
   @if (isOpen()) {
-    <div class="date-popover" [class.align-end]="align() === 'end'" role="dialog" aria-label="Вибір дати">
+    <div class="date-popover" [class.align-right]="alignRight()" [class.align-end]="align() === 'end'" role="dialog" aria-label="Вибір дати">
       <div class="calendar-header">
         <button type="button" aria-label="Попередній місяць" (click)="shiftMonth(-1)">‹</button>
         <div class="calendar-month-year">

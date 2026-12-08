@@ -80,11 +80,18 @@
   left: 0;
   z-index: 70;
   width: 300px;
+  max-width: calc(100vw - 24px);
   padding: 14px;
   background: #081a2e;
   border: 1px solid #254668;
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+}
+
+.date-popover.align-right,
+.date-popover.align-end {
+  left: auto;
+  right: 0;
 }
 
 .calendar-header {

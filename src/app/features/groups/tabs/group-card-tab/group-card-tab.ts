@@ -27,6 +27,7 @@ import { RateService } from '../../../../core/services/rate.service';
 import { CompanyService } from '../../../../core/services/company.service';
 import { apiErrorMessage } from '../../../../core/utils/api-error-message';
 import { StayPeriodPicker } from '../../../../shared/stay-period-picker/stay-period-picker';
+import { DatePicker } from '../../../../shared/date-picker/date-picker';
 
 export interface GroupReservationItem {
   reservationId?: number;
@@ -57,7 +58,7 @@ export interface GroupReservationItem {
 @Component({
   selector: 'app-group-card-tab',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, RouterLink, StayPeriodPicker],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, RouterLink, StayPeriodPicker, DatePicker],
   templateUrl: './group-card-tab.html',
   styleUrl: './group-card-tab.scss'
 })

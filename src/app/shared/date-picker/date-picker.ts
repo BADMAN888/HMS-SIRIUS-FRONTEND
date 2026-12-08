@@ -36,7 +36,7 @@ export class DatePicker implements ControlValueAccessor {
   readonly placeholder = input('Оберіть дату');
   readonly disabled = input(false);
   readonly clearable = input(true);
-  readonly align = input<'start' | 'end'>('start');
+  readonly align = input<'auto' | 'start' | 'end'>('auto');
 
   readonly value = input<string | null | undefined>(undefined);
   readonly valueChange = output<string>();
@@ -47,6 +47,7 @@ export class DatePicker implements ControlValueAccessor {
   readonly endDateChange = output<string>();
 
   readonly isOpen = signal(false);
+  readonly alignRight = signal(false);
   readonly calendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   private readonly internalValue = signal('');
   private readonly cvaDisabled = signal(false);
@@ -130,6 +131,7 @@ export class DatePicker implements ControlValueAccessor {
     if (this.isDisabled()) return;
     const open = !this.isOpen();
     if (open) {
+      this.updateAlignment();
       const seed = this.mode() === 'range'
         ? this.normalizeDate(this.startDate()) || this.normalizeDate(this.endDate())
         : this.currentSingleValue();
@@ -213,6 +215,20 @@ export class DatePicker implements ControlValueAccessor {
     const start = this.normalizeDate(this.startDate());
     const end = this.normalizeDate(this.endDate());
     return Boolean(start && end && iso > start && iso < end);
+  }
+
+  private updateAlignment(): void {
+    const mode = this.align();
+    if (mode === 'end') {
+      this.alignRight.set(true);
+      return;
+    }
+    if (mode === 'start' || typeof window === 'undefined') {
+      this.alignRight.set(false);
+      return;
+    }
+    const rect = this.host.nativeElement.getBoundingClientRect();
+    this.alignRight.set(rect.left + 312 > window.innerWidth && rect.right >= 312);
   }
 
   private normalizeDate(value: string | null | undefined): string {

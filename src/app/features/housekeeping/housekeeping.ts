@@ -21,7 +21,7 @@ import { HousekeepingService } from '../../core/services/housekeeping.service';
 import { StayPeriodPicker } from '../../shared/stay-period-picker/stay-period-picker';
 import { DatePicker } from '../../shared/date-picker/date-picker';
 
-type HousekeepingSection = 'day' | 'repairs';
+type HousekeepingTab = 'day' | 'repairs';
 
 @Component({
   selector: 'app-housekeeping',
@@ -44,7 +44,7 @@ export class Housekeeping implements OnInit {
   readonly reservations = signal<ReservationResponse[]>([]);
   readonly repairs = signal<RoomUnavailabilityResponse[]>([]);
   readonly plan = signal<HousekeepingPlanResponse | null>(null);
-  readonly section = signal<HousekeepingSection>('day');
+  readonly activeTab = signal<HousekeepingTab>('day');
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -112,10 +112,11 @@ export class Housekeeping implements OnInit {
     this.loadDay();
   }
 
-  setSection(section: HousekeepingSection): void {
-    this.section.set(section);
+  selectTab(tab: HousekeepingTab): void {
+    if (this.activeTab() === tab) return;
+    this.activeTab.set(tab);
     this.error.set('');
-    if (section === 'repairs') this.loadRepairs();
+    if (tab === 'repairs') this.loadRepairs();
   }
 
   loadDay(preserveNotice = false): void {

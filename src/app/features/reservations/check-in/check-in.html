@@ -1,9 +1,16 @@
 
 <div class="check-in-page">
   <div class="page-header">
-    <div>
-      <h1>Заїзди</h1>
-      <p>Гості, які прибувають у вибрану дату</p>
+    <div class="summary">
+      <div class="summary-card">
+        <span class="summary-label">Усього заїздів</span>
+        <strong>{{ reservations().length }}</strong>
+      </div>
+
+      <div class="summary-card">
+        <span class="summary-label">Очікують</span>
+        <strong>{{ pendingCheckIns() }}</strong>
+      </div>
     </div>
 
     <div class="header-actions">
@@ -52,18 +59,6 @@
       </p>
     </div>
   } @else {
-    <div class="summary">
-      <div class="summary-card">
-        <span class="summary-label">Усього заїздів</span>
-        <strong>{{ reservations().length }}</strong>
-      </div>
-
-      <div class="summary-card">
-        <span class="summary-label">Очікують</span>
-        <strong>{{ pendingCheckIns() }}</strong>
-      </div>
-    </div>
-
     <div class="table-wrapper">
       <table>
         <thead>

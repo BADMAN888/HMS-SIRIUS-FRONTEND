@@ -21,7 +21,12 @@
       <label>Національність<select name="nationality" [(ngModel)]="nationality"><option value="">Усі</option>@for (item of nationalities; track item) { <option [value]="item">{{ item.replaceAll('_', ' ') }}</option> }</select></label>
       <label>VIP<select name="vip" [(ngModel)]="vip"><option value="">Усі</option><option value="true">Так</option><option value="false">Ні</option></select></label>
       <label>Чорний список<select name="blacklisted" [(ngModel)]="blacklisted"><option value="">Усі</option><option value="true">Так</option><option value="false">Ні</option></select></label>
-      <div class="search-actions"><button class="primary-button" type="submit" [disabled]="loading()">Знайти профайли</button></div>
+      <div class="search-actions">
+        <button class="primary-button" type="submit" [disabled]="loading()">Знайти профайли</button>
+        <button class="secondary-button" type="button" (click)="findDuplicates()" [disabled]="duplicateScan()">
+          {{ duplicateScan() ? 'Ідеться пошук дублікатів…' : 'Знайти можливі дублікати' }}
+        </button>
+      </div>
     </form>
   </section>
 

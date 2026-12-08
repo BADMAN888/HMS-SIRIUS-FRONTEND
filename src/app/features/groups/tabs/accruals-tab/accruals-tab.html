@@ -42,15 +42,12 @@
         </div>
 
         <div class="form-field date-field">
-          <label for="groupAccrualDate">Дата послуги</label>
-          <input
-            id="groupAccrualDate"
-            name="groupAccrualDate"
-            type="date"
-            [ngModel]="serviceDate"
-            (ngModelChange)="onServiceDateChange($event)"
+          <app-date-picker
+            label="Дата послуги"
+            [clearable]="false"
             [disabled]="saving()"
-            required
+            [value]="serviceDate"
+            (valueChange)="onServiceDateChange($event)"
           />
         </div>
 

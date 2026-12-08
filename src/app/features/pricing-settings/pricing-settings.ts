@@ -37,6 +37,7 @@ import { TaxStatus } from '../../core/models/enums/tax-status.enum';
 import { ComponentPriceSource } from '../../core/models/enums/component-price-source.enum';
 import { ComponentQuantityBasis } from '../../core/models/enums/component-quantity-basis.enum';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { DatePicker } from '../../shared/date-picker/date-picker';
 
 type PricingTab = 'rates' | 'price-lists' | 'calendar' | 'facilities';
 
@@ -53,7 +54,7 @@ const DAY_LABELS: { value: number; label: string }[] = [
 @Component({
   selector: 'app-pricing-settings',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, MatIconModule],
+  imports: [FormsModule, DecimalPipe, MatIconModule, DatePicker],
   templateUrl: './pricing-settings.html',
   styleUrl: './pricing-settings.scss'
 })

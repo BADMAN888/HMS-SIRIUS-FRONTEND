@@ -5,9 +5,18 @@
   @if(error()){<div class="alert error">{{error()}}</div>}
   @if(notice()){<div class="alert success">{{notice()}}</div>}
 
-  <nav class="section-tabs"><button [class.active]="section()==='day'" (click)="setSection('day')">План дня</button><button [class.active]="section()==='repairs'" (click)="setSection('repairs')">Ремонт <span>{{repairs().filter(r=>!r.completedAt).length}}</span></button></nav>
+  <nav class="details-tabs" aria-label="Вкладки housekeeping">
+    <button type="button" [class.active]="activeTab() === 'day'" (click)="selectTab('day')">
+      <span>План дня</span>
+    </button>
+    <button type="button" [class.active]="activeTab() === 'repairs'" (click)="selectTab('repairs')">
+      <span>Ремонт</span>
+      <span class="tab-badge">{{repairs().filter(r=>!r.completedAt).length}}</span>
+    </button>
+  </nav>
 
-  @if(section()==='day'){
+  <div class="tab-content">
+  @if(activeTab()==='day'){
     <section class="plan-controls panel">
       <div><h2>Підготувати роботу</h2><p>Система зіставить усі номери з бронюваннями й розподілить завдання за покоївками.</p></div>
       <label>Кількість покоївок<input type="number" min="1" max="50" step="1" [(ngModel)]="attendantCount"></label>
@@ -47,7 +56,7 @@
     </section>
   }
 
-  @if(section()==='repairs'){
+  @if(activeTab()==='repairs'){
     <div class="repair-layout">
       <section class="panel repair-create"><div class="panel-title"><div><h2>Новий ремонт</h2><p>Оберіть номер(и), період та причину ремонту.</p></div></div>
         <app-stay-period-picker
@@ -67,4 +76,5 @@
       </section>
     </div>
   }
+  </div>
 </main>
