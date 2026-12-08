@@ -11,17 +11,27 @@ import { ReservationStatus } from '../../core/models/enums/reservation-status.en
 import { HousekeepingTaskStatus } from '../../core/models/housekeeping/housekeeping-task-status.enum';
 import { HousekeepingTaskType } from '../../core/models/housekeeping/housekeeping-task-type.enum';
 import { HousekeepingPlanResponse } from '../../core/models/housekeeping/housekeeping-plan-response.model';
-import { HousekeepingTaskResponse } from '../../core/models/housekeeping/housekeeping-task-response.model';
+import {
+  HousekeepingChecklistItemResponse,
+  HousekeepingTaskResponse
+} from '../../core/models/housekeeping/housekeeping-task-response.model';
+import {
+  HousekeepingDashboardResponse,
+  HousekeepingLogResponse,
+  HousekeepingStaffResponse
+} from '../../core/models/housekeeping/housekeeping-extended.model';
+import { HotelUserResponse } from '../../core/models/user.model';
 import { HotelContextService } from '../../core/services/hotel-context.service';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
 import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { RoomUnavailabilityService } from '../../core/services/room-unavailability.service';
 import { HousekeepingService } from '../../core/services/housekeeping.service';
+import { MeService } from '../../core/services/me.service';
 import { StayPeriodPicker } from '../../shared/stay-period-picker/stay-period-picker';
 import { DatePicker } from '../../shared/date-picker/date-picker';
 
-type HousekeepingTab = 'day' | 'repairs';
+type HousekeepingTab = 'overview' | 'tasks' | 'repairs' | 'inspection' | 'history';
 
 @Component({
   selector: 'app-housekeeping',
@@ -36,6 +46,7 @@ export class Housekeeping implements OnInit {
   private readonly reservationApi = inject(ReservationService);
   private readonly repairApi = inject(RoomUnavailabilityService);
   private readonly housekeepingApi = inject(HousekeepingService);
+  private readonly meApi = inject(MeService);
 
   readonly hotels = this.hotelContext.hotels;
   readonly hotelId = this.hotelContext.selectedHotelId;
@@ -44,18 +55,38 @@ export class Housekeeping implements OnInit {
   readonly reservations = signal<ReservationResponse[]>([]);
   readonly repairs = signal<RoomUnavailabilityResponse[]>([]);
   readonly plan = signal<HousekeepingPlanResponse | null>(null);
-  readonly activeTab = signal<HousekeepingTab>('day');
+  readonly dashboard = signal<HousekeepingDashboardResponse | null>(null);
+  readonly staff = signal<HousekeepingStaffResponse[]>([]);
+  readonly logs = signal<HousekeepingLogResponse[]>([]);
+  readonly activeTab = signal<HousekeepingTab>('overview');
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly canInspect = signal(false);
+
+  // Filters
   readonly query = signal('');
   readonly floorFilter = signal('');
+  readonly buildingFilter = signal('');
+  readonly statusFilter = signal('');
+  readonly staffFilter = signal('');
+  readonly logFilter = signal('');
+
+  // Task details drawer
+  readonly selectedTaskId = signal<number | null>(null);
+  readonly taskLogs = signal<HousekeepingLogResponse[]>([]);
+  readonly detailNotes = signal('');
+  readonly detailManualPriority = signal<number | null>(null);
+  readonly inspectNotes = signal('');
+  readonly rejectReason = signal('');
+  readonly rejectingTaskId = signal<number | null>(null);
+
+  // Repairs
   readonly repairRoomIds = signal<number[]>([]);
   readonly roomStatuses = Object.values(RoomStatus);
   readonly taskStatuses = Object.values(HousekeepingTaskStatus);
   readonly repairStatuses = Object.values(RoomUnavailabilityStatus);
-
   attendantCount = 3;
   readonly repairStartAt = signal(`${this.localDate(new Date())}T08:00`);
   readonly repairEndAt = signal(`${this.localDate(this.addDays(new Date(), 1))}T18:00`);
@@ -65,9 +96,9 @@ export class Housekeeping implements OnInit {
   readonly editingRepairStartAt = signal('');
   readonly editingRepairEndAt = signal('');
   editingRepairReason = '';
+
   private lastLoadedHotelId: number | null | undefined;
   private dayRequestVersion = 0;
-  private repairRequestVersion = 0;
 
   constructor() {
     effect(() => {
@@ -76,75 +107,133 @@ export class Housekeeping implements OnInit {
       if (hotelId === this.lastLoadedHotelId) return;
       this.lastLoadedHotelId = hotelId;
       this.clearHotelData();
-      if (hotelId !== null) this.loadDay();
+      if (hotelId !== null) this.loadAll();
     });
   }
 
-  readonly floors = computed(() => [...new Set(this.rooms().map(room => room.floor).filter((floor): floor is number => floor !== null))].sort((a,b)=>a-b));
+  readonly floors = computed(() =>
+    [...new Set(this.rooms().map(r => r.floor).filter((f): f is number => f !== null))].sort((a, b) => a - b)
+  );
+  readonly buildings = computed(() =>
+    [...new Set(this.rooms().map(r => r.building?.trim()).filter((b): b is string => Boolean(b)))].sort()
+  );
+
+  readonly filteredTasks = computed(() => {
+    const tasks = this.plan()?.tasks ?? [];
+    const q = this.query().trim().toLocaleLowerCase();
+    const floor = this.floorFilter();
+    const building = this.buildingFilter();
+    const status = this.statusFilter();
+    const staffId = this.staffFilter();
+
+    return tasks
+      .filter(task => {
+        if (q && !task.roomNumber.toLocaleLowerCase().includes(q)) return false;
+        if (floor && String(task.floor ?? '') !== floor) return false;
+        if (building && (task.building ?? '') !== building) return false;
+        if (status && task.status !== status) return false;
+        if (staffId && String(task.assignedStaffId ?? '') !== staffId) return false;
+        return true;
+      })
+      .slice()
+      .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.priority - b.priority || a.roomNumber.localeCompare(b.roomNumber, undefined, { numeric: true }));
+  });
+
+  readonly inspectionTasks = computed(() =>
+    (this.plan()?.tasks ?? []).filter(t => t.status === HousekeepingTaskStatus.CLEANED)
+  );
+
+  readonly selectedTask = computed(() => {
+    const id = this.selectedTaskId();
+    if (!id) return null;
+    return this.plan()?.tasks.find(t => t.id === id)
+      ?? this.dashboard()?.urgentTasks.find(t => t.id === id)
+      ?? null;
+  });
+
+  readonly filteredLogs = computed(() => {
+    const q = this.logFilter().trim().toLocaleLowerCase();
+    return this.logs().filter(log => {
+      if (!q) return true;
+      return (log.roomNumber ?? '').toLocaleLowerCase().includes(q)
+        || (log.staffName ?? '').toLocaleLowerCase().includes(q)
+        || (log.actorEmail ?? '').toLocaleLowerCase().includes(q)
+        || this.logEventLabel(log.eventType).toLocaleLowerCase().includes(q);
+    });
+  });
+
   readonly filteredRooms = computed(() => this.rooms().filter(room =>
     (!this.floorFilter() || String(room.floor) === this.floorFilter()) &&
     (!this.query().trim() || room.roomNumber.toLocaleLowerCase().includes(this.query().trim().toLocaleLowerCase()))
   ));
-  readonly taskCount = computed(() => this.plan()?.tasks.length ?? 0);
-  readonly completedCount = computed(() => this.plan()?.tasks.filter(task => task.status === HousekeepingTaskStatus.CLEANED || task.status === HousekeepingTaskStatus.INSPECTED).length ?? 0);
-  readonly totalWorkMinutes = computed(() => this.plan()?.tasks.reduce((sum, task) => sum + task.estimatedMinutes, 0) ?? 0);
-  readonly attendantWorkloads = computed(() => {
-    const plan = this.plan();
-    if (!plan) return [];
-    return Array.from({ length: plan.attendantCount }, (_, index) => {
-      const number = index + 1;
-      const tasks = plan.tasks.filter(task => task.attendantNumber === number)
-        .sort((a, b) => a.priority - b.priority || a.roomNumber.localeCompare(b.roomNumber, undefined, { numeric: true }));
-      return { number, tasks, minutes: tasks.reduce((total, task) => total + task.estimatedMinutes, 0) };
-    });
-  });
 
   ngOnInit(): void {
     this.loading.set(true);
+    this.meApi.getMe().subscribe({
+      next: me => {
+        const isHousekeepingOnly = me.role === 'HOUSEKEEPING';
+        const canInspect = !isHousekeepingOnly
+          || Boolean(me.permissions?.includes('HOTEL_SETTINGS_MANAGE') || me.permissions?.includes('RESERVATIONS_MANAGE'));
+        this.canInspect.set(canInspect);
+      },
+      error: () => this.canInspect.set(false)
+    });
     this.hotelContext.loadHotels().subscribe({ error: error => this.fail(error) });
   }
-
-
 
   changeDate(value: string): void {
     if (!value) return;
     this.date.set(value);
-    this.loadDay();
+    this.loadAll();
   }
 
   selectTab(tab: HousekeepingTab): void {
     if (this.activeTab() === tab) return;
     this.activeTab.set(tab);
     this.error.set('');
-    if (tab === 'repairs') this.loadRepairs();
+    const hotelId = this.hotelId();
+    if (!hotelId) return;
+    if (tab === 'history') this.loadLogs(hotelId);
   }
 
-  loadDay(preserveNotice = false): void {
+  loadAll(preserveNotice = false): void {
     const hotelId = this.hotelId();
     if (hotelId === null) return;
     const requestVersion = ++this.dayRequestVersion;
     const date = this.date();
     const startAt = `${date}T00:00:00`;
     const endAt = `${this.localDate(this.addDays(new Date(`${date}T12:00:00`), 1))}T00:00:00`;
+
     this.loading.set(true);
     this.error.set('');
     if (!preserveNotice) this.notice.set('');
+
     forkJoin({
       rooms: this.roomApi.getAllByHotelId(hotelId),
       reservations: this.reservationApi.getByDate(date),
       repairs: this.repairApi.getByHotelAndPeriod(hotelId, startAt, endAt),
-      plan: this.housekeepingApi.getPlan(hotelId, date).pipe(catchError(error => error?.status === 404 ? of(null) : throwError(() => error)))
+      dashboard: this.housekeepingApi.getDashboard(hotelId, date),
+      staff: this.housekeepingApi.getStaff(hotelId, date),
+      plan: this.housekeepingApi.getPlan(hotelId, date).pipe(
+        catchError(error => error?.status === 404 ? of(null) : throwError(() => error))
+      )
     }).subscribe({
       next: data => {
         if (requestVersion !== this.dayRequestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
         this.rooms.set(data.rooms ?? []);
-        this.reservations.set((data.reservations ?? []).filter(reservation => reservation.room.hotelId === hotelId && reservation.status !== ReservationStatus.CANCELLED && reservation.status !== ReservationStatus.NO_SHOW));
+        this.reservations.set((data.reservations ?? []).filter(
+          r => r.room.hotelId === hotelId && r.status !== ReservationStatus.CANCELLED && r.status !== ReservationStatus.NO_SHOW
+        ));
         this.repairs.set(data.repairs ?? []);
+        this.dashboard.set(data.dashboard);
+        this.staff.set(data.staff ?? []);
         this.plan.set(data.plan);
         if (data.plan) this.attendantCount = data.plan.attendantCount;
         this.loading.set(false);
       },
-      error: error => { if (requestVersion === this.dayRequestVersion && this.hotelContext.selectedHotelId() === hotelId) this.fail(error); }
+      error: error => {
+        if (requestVersion === this.dayRequestVersion && this.hotelContext.selectedHotelId() === hotelId) this.fail(error);
+      }
     });
   }
 
@@ -161,18 +250,140 @@ export class Housekeeping implements OnInit {
       next: plan => {
         this.plan.set(plan);
         this.saving.set(false);
-        this.notice.set(`План підготовлено: ${plan.tasks.length} завдань для ${plan.attendantCount} покоївок.`);
+        this.notice.set(`План оновлено: ${plan.tasks.length} завдань.`);
+        this.refreshDashboardAndStaff();
       },
       error: error => this.fail(error)
     });
   }
 
-  taskFor(roomId: number): HousekeepingTaskResponse | null {
-    return this.plan()?.tasks.find(task => task.roomId === roomId) ?? null;
+  openTaskDetails(task: HousekeepingTaskResponse): void {
+    this.selectedTaskId.set(task.id);
+    this.detailNotes.set(task.notes ?? '');
+    this.detailManualPriority.set(task.manualPriority);
+    this.housekeepingApi.getTaskLogs(task.id).subscribe({
+      next: list => this.taskLogs.set(list ?? []),
+      error: () => this.taskLogs.set([])
+    });
   }
 
-  repairFor(roomId: number): RoomUnavailabilityResponse | null {
-    return this.repairs().find(repair => repair.roomId === roomId && repair.completedAt === null) ?? null;
+  closeTaskDetails(): void {
+    this.selectedTaskId.set(null);
+    this.taskLogs.set([]);
+  }
+
+  assignStaffToTask(task: HousekeepingTaskResponse, staffIdValue: string | number): void {
+    const staffId = Number(staffIdValue) || null;
+    this.saving.set(true);
+    this.error.set('');
+    this.housekeepingApi.updateTask(task.id, {
+      attendantNumber: task.attendantNumber,
+      status: task.status,
+      notes: task.notes,
+      assignedStaffId: staffId,
+      manualPriority: task.manualPriority
+    }).subscribe({
+      next: updated => this.applyUpdatedTask(updated, 'Працівника призначено.'),
+      error: error => this.fail(error)
+    });
+  }
+
+  changeTaskStatus(task: HousekeepingTaskResponse, status: HousekeepingTaskStatus): void {
+    this.saving.set(true);
+    this.error.set('');
+    this.housekeepingApi.updateTask(task.id, {
+      attendantNumber: task.attendantNumber,
+      status,
+      notes: this.selectedTaskId() === task.id ? this.detailNotes() : task.notes,
+      assignedStaffId: task.assignedStaffId,
+      manualPriority: this.selectedTaskId() === task.id ? this.detailManualPriority() : task.manualPriority
+    }).subscribe({
+      next: updated => this.applyUpdatedTask(updated, `Статус змінено на «${this.taskStatusLabel(updated.status)}».`),
+      error: error => this.fail(error)
+    });
+  }
+
+  saveTaskDetails(task: HousekeepingTaskResponse): void {
+    this.saving.set(true);
+    this.error.set('');
+    this.housekeepingApi.updateTask(task.id, {
+      attendantNumber: task.attendantNumber,
+      status: task.status,
+      notes: this.detailNotes().trim() || null,
+      assignedStaffId: task.assignedStaffId,
+      manualPriority: this.detailManualPriority()
+    }).subscribe({
+      next: updated => this.applyUpdatedTask(updated, 'Деталі завдання збережено.'),
+      error: error => this.fail(error)
+    });
+  }
+
+  toggleChecklistItem(task: HousekeepingTaskResponse, item: HousekeepingChecklistItemResponse, completed: boolean): void {
+    this.saving.set(true);
+    this.error.set('');
+    this.housekeepingApi.updateChecklistItem(task.id, item.id, completed, item.notes).subscribe({
+      next: updatedItem => {
+        const patchTask = (t: HousekeepingTaskResponse): HousekeepingTaskResponse => {
+          if (t.id !== task.id) return t;
+          const nextItems = t.checklistItems.map(i => i.id === updatedItem.id ? updatedItem : i);
+          return {
+            ...t,
+            checklistItems: nextItems,
+            checklistCompletedCount: nextItems.filter(i => i.completed).length
+          };
+        };
+        this.plan.update(p => p ? { ...p, tasks: p.tasks.map(patchTask) } : p);
+        this.saving.set(false);
+        if (this.selectedTaskId() === task.id) {
+          this.housekeepingApi.getTaskLogs(task.id).subscribe({ next: list => this.taskLogs.set(list ?? []) });
+        }
+      },
+      error: error => this.fail(error)
+    });
+  }
+
+  approveInspection(task: HousekeepingTaskResponse): void {
+    this.saving.set(true);
+    this.error.set('');
+    this.housekeepingApi.inspectTask(task.id, {
+      approved: true,
+      inspectionNotes: this.inspectNotes().trim() || null
+    }).subscribe({
+      next: updated => {
+        this.inspectNotes.set('');
+        this.applyUpdatedTask(updated, `Номер ${updated.roomNumber} пройшов перевірку та готовий до заселення.`);
+      },
+      error: error => this.fail(error)
+    });
+  }
+
+  startRejectInspection(task: HousekeepingTaskResponse): void {
+    this.rejectingTaskId.set(task.id);
+    this.rejectReason.set('');
+    this.inspectNotes.set('');
+  }
+
+  submitRejectInspection(task: HousekeepingTaskResponse): void {
+    const reason = this.rejectReason().trim();
+    if (!reason) {
+      this.error.set('Вкажіть причину повернення на повторне прибирання.');
+      return;
+    }
+    this.saving.set(true);
+    this.error.set('');
+    this.housekeepingApi.inspectTask(task.id, {
+      approved: false,
+      rejectionReason: reason,
+      inspectionNotes: this.inspectNotes().trim() || null
+    }).subscribe({
+      next: updated => {
+        this.rejectingTaskId.set(null);
+        this.rejectReason.set('');
+        this.inspectNotes.set('');
+        this.applyUpdatedTask(updated, `Номер ${updated.roomNumber} повернуто на повторне прибирання.`);
+      },
+      error: error => this.fail(error)
+    });
   }
 
   roomStatusChanged(room: RoomResponse, status: RoomStatus): void {
@@ -183,21 +394,26 @@ export class Housekeeping implements OnInit {
       next: updated => {
         this.rooms.update(rooms => rooms.map(item => item.id === updated.id ? updated : item));
         this.saving.set(false);
+        this.notice.set(`Статус номера ${updated.roomNumber} оновлено.`);
+        this.refreshDashboardAndStaff();
       },
       error: error => this.fail(error)
     });
   }
 
-  taskStatusChanged(task: HousekeepingTaskResponse, status: HousekeepingTaskStatus): void {
-    this.updateTask(task, status, task.attendantNumber, task.notes);
+  roomStatusLabel(status: RoomStatus): string {
+    const labels: Record<RoomStatus, string> = {
+      [RoomStatus.AVAILABLE]: 'Доступний',
+      [RoomStatus.OCCUPIED]: 'Зайнятий',
+      [RoomStatus.CLEANING]: 'Прибирається',
+      [RoomStatus.DIRTY]: 'Потребує прибирання'
+    };
+    return labels[status] ?? status;
   }
 
-  attendantChanged(task: HousekeepingTaskResponse, attendant: number | string): void {
-    this.updateTask(task, task.status, Number(attendant), task.notes);
-  }
-
-  notesChanged(task: HousekeepingTaskResponse, notes: string): void {
-    this.updateTask(task, task.status, task.attendantNumber, notes);
+  // Repairs (preserved)
+  repairFor(roomId: number): RoomUnavailabilityResponse | null {
+    return this.repairs().find(repair => repair.roomId === roomId && repair.completedAt === null) ?? null;
   }
 
   toggleRepairRoom(roomId: number, checked: boolean): void {
@@ -233,7 +449,7 @@ export class Housekeeping implements OnInit {
         this.repairs.update(items => [...created, ...items]);
         this.saving.set(false);
         this.notice.set(`Створено ремонтів: ${created.length}.`);
-        this.loadDay(true);
+        this.loadAll(true);
       },
       error: error => this.fail(error)
     });
@@ -247,7 +463,7 @@ export class Housekeeping implements OnInit {
         this.repairs.update(items => items.map(item => item.id === updated.id ? updated : item));
         this.saving.set(false);
         this.notice.set(`Ремонт кімнати ${updated.roomNumber} завершено.`);
-        this.loadDay(true);
+        this.loadAll(true);
       },
       error: error => this.fail(error)
     });
@@ -289,7 +505,7 @@ export class Housekeeping implements OnInit {
         this.cancelEditRepair();
         this.saving.set(false);
         this.notice.set(`Ремонт кімнати ${updated.roomNumber} оновлено.`);
-        this.loadDay(true);
+        this.loadAll(true);
       },
       error: error => this.fail(error)
     });
@@ -299,34 +515,44 @@ export class Housekeeping implements OnInit {
     window.print();
   }
 
-  attendantNumbers(): number[] {
-    return Array.from({ length: this.plan()?.attendantCount ?? this.attendantCount }, (_, index) => index + 1);
-  }
-
   taskTypeLabel(type: HousekeepingTaskType): string {
     const labels: Record<HousekeepingTaskType, string> = {
       [HousekeepingTaskType.TURNOVER]: 'Виїзд + заїзд',
-      [HousekeepingTaskType.CHECKOUT]: 'Прибирання після виїзду',
-      [HousekeepingTaskType.ARRIVAL]: 'Підготовка до заїзду',
-      [HousekeepingTaskType.VACANT_DIRTY]: 'Вільний брудний номер',
-      [HousekeepingTaskType.STAYOVER]: 'Stayover · прибирання під час проживання'
+      [HousekeepingTaskType.CHECKOUT]: 'Після виїзду',
+      [HousekeepingTaskType.ARRIVAL]: 'До заїзду',
+      [HousekeepingTaskType.VACANT_DIRTY]: 'Вільний брудний',
+      [HousekeepingTaskType.STAYOVER]: 'Проживання'
     };
     return labels[type];
   }
 
   taskStatusLabel(status: HousekeepingTaskStatus): string {
     const labels: Record<HousekeepingTaskStatus, string> = {
-      [HousekeepingTaskStatus.PENDING]: 'Заплановано',
-      [HousekeepingTaskStatus.IN_PROGRESS]: 'У роботі',
-      [HousekeepingTaskStatus.CLEANED]: 'Прибрано',
+      [HousekeepingTaskStatus.PENDING]: 'Очікує',
+      [HousekeepingTaskStatus.IN_PROGRESS]: 'Прибирається',
+      [HousekeepingTaskStatus.CLEANED]: 'На перевірці',
       [HousekeepingTaskStatus.INSPECTED]: 'Перевірено',
       [HousekeepingTaskStatus.SKIPPED]: 'Пропущено'
     };
     return labels[status];
   }
 
-  repairStatusLabel(status: RoomUnavailabilityStatus): string {
-    return status === RoomUnavailabilityStatus.OUT_OF_ORDER ? 'OUT_OF_ORDER' : 'OUT_OF_SERVICE';
+  logEventLabel(eventType: string): string {
+    const map: Record<string, string> = {
+      TASK_CREATED: 'Створено завдання',
+      STAFF_ASSIGNED: 'Призначено працівника',
+      STAFF_REASSIGNED: 'Перепризначено працівника',
+      CLEANING_STARTED: 'Початок прибирання',
+      CLEANING_COMPLETED: 'Прибирання завершено',
+      INSPECTION_APPROVED: 'Якість підтверджено',
+      INSPECTION_REJECTED: 'Відхилено перевірку',
+      REWORK_STARTED: 'Повторне прибирання',
+      PRIORITY_CHANGED: 'Зміна пріоритету',
+      NOTES_CHANGED: 'Зміна примітки',
+      CHECKLIST_UPDATED: 'Оновлено чек-лист',
+      TASK_SKIPPED: 'Пропущено завдання'
+    };
+    return map[eventType] ?? eventType;
   }
 
   guestLabel(task: HousekeepingTaskResponse): string {
@@ -339,36 +565,34 @@ export class Housekeeping implements OnInit {
   bookingSchedule(task: HousekeepingTaskResponse): string {
     const checkout = task.checkOutAt?.slice(11, 16);
     const checkin = task.checkInAt?.slice(11, 16);
-    if (task.taskType === HousekeepingTaskType.TURNOVER) {
-      return `Виїзд ${checkout ?? '—'} · заїзд ${checkin ?? '—'}`;
-    }
+    if (task.taskType === HousekeepingTaskType.TURNOVER) return `Виїзд ${checkout ?? '—'} · заїзд ${checkin ?? '—'}`;
     if (task.taskType === HousekeepingTaskType.CHECKOUT) return checkout ? `Виїзд ${checkout}` : '';
     if (task.taskType === HousekeepingTaskType.ARRIVAL) return checkin ? `Заїзд ${checkin}` : '';
     return '';
   }
 
-  private updateTask(task: HousekeepingTaskResponse, status: HousekeepingTaskStatus, attendantNumber: number, notes: string | null): void {
-    const plan = this.plan();
-    if (!plan || attendantNumber < 1 || attendantNumber > plan.attendantCount) return;
-    this.saving.set(true);
-    this.error.set('');
-    this.housekeepingApi.updateTask(task.id, { status, attendantNumber, notes }).subscribe({
-      next: updated => {
-        this.plan.update(current => current ? { ...current, tasks: current.tasks.map(item => item.id === updated.id ? updated : item) } : current);
-        this.rooms.update(rooms => rooms.map(room => room.id === updated.roomId ? { ...room, status: updated.roomStatus, clean: updated.roomClean } : room));
-        this.saving.set(false);
-      },
-      error: error => this.fail(error)
-    });
+  private applyUpdatedTask(updated: HousekeepingTaskResponse, noticeMsg: string): void {
+    this.plan.update(current => current ? { ...current, tasks: current.tasks.map(t => t.id === updated.id ? updated : t) } : current);
+    this.rooms.update(rooms => rooms.map(r => r.id === updated.roomId ? { ...r, status: updated.roomStatus, clean: updated.roomClean } : r));
+    this.saving.set(false);
+    this.notice.set(noticeMsg);
+    this.refreshDashboardAndStaff();
+    if (this.selectedTaskId() === updated.id) {
+      this.housekeepingApi.getTaskLogs(updated.id).subscribe({ next: list => this.taskLogs.set(list ?? []) });
+    }
   }
 
-  private loadRepairs(): void {
+  private refreshDashboardAndStaff(): void {
     const hotelId = this.hotelId();
     if (!hotelId) return;
-    const requestVersion = ++this.repairRequestVersion;
-    this.repairApi.getByHotelAndPeriod(hotelId, `${this.date()}T00:00:00`, `${this.localDate(this.addDays(new Date(`${this.date()}T12:00:00`), 1))}T00:00:00`).subscribe({
-      next: repairs => { if (requestVersion === this.repairRequestVersion && this.hotelContext.selectedHotelId() === hotelId) this.repairs.set(repairs ?? []); },
-      error: error => { if (requestVersion === this.repairRequestVersion && this.hotelContext.selectedHotelId() === hotelId) this.fail(error); }
+    this.housekeepingApi.getDashboard(hotelId, this.date()).subscribe({ next: d => this.dashboard.set(d) });
+    this.housekeepingApi.getStaff(hotelId, this.date()).subscribe({ next: s => this.staff.set(s ?? []) });
+  }
+
+  private loadLogs(hotelId: number): void {
+    this.housekeepingApi.getHotelLogs(hotelId).subscribe({
+      next: list => this.logs.set(list ?? []),
+      error: () => this.logs.set([])
     });
   }
 
@@ -377,12 +601,15 @@ export class Housekeeping implements OnInit {
     this.reservations.set([]);
     this.repairs.set([]);
     this.plan.set(null);
+    this.dashboard.set(null);
+    this.staff.set([]);
+    this.logs.set([]);
+    this.selectedTaskId.set(null);
     this.repairRoomIds.set([]);
     this.error.set('');
     this.notice.set('');
     this.loading.set(false);
     this.dayRequestVersion++;
-    this.repairRequestVersion++;
   }
 
   private fail(error: unknown): void {

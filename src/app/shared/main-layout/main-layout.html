@@ -40,10 +40,10 @@
             (click)="toggleHotelMenu()"
           >
             <span class="hotel-current-name">{{ selectedHotelName }}</span>
-            <mat-icon class="hotel-chevron">{{ hotelMenuOpen() ? 'expand_more' : 'unfold_more' }}</mat-icon>
           </button>
           @if (hotelMenuOpen()) {
             <div class="hotel-options" role="listbox" aria-label="Доступні готелі">
+              <div class="hotel-options-title">Доступні готелі</div>
               @for (hotel of hotels(); track hotel.id) {
                 <button
                   type="button"
@@ -53,7 +53,10 @@
                   [attr.aria-selected]="hotel.id === selectedHotelId()"
                   (click)="selectHotel(hotel.id)"
                 >
-                  {{ hotel.hotelName }}
+                  <span class="hotel-option-name">{{ hotel.hotelName }}</span>
+                  @if (hotel.id === selectedHotelId()) {
+                    <mat-icon class="hotel-option-check">check</mat-icon>
+                  }
                 </button>
               }
             </div>

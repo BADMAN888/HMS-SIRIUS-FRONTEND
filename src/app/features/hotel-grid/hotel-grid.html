@@ -114,7 +114,6 @@
                   role="link"
                   tabindex="0"
                   [class.dragging]="reservationMove?.moved && reservationMove.reservation.id === reservation.id"
-                  [class.move-armed]="reservationMoveArmed && reservationMove?.reservation?.id === reservation.id && !reservationMove?.moved"
                   [class.moving]="movingReservationId === reservation.id"
                   [attr.aria-label]="getReservationLabel(reservation) + (reservation.roomLocked ? ' · Номер закріплений' : '') + ' · Відкрити бронювання'"
                   (pointerdown)="startReservationMove($event, reservation, room)"

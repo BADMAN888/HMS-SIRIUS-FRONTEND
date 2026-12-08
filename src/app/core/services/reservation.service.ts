@@ -74,6 +74,10 @@ export class ReservationService {
     return this.http.put<ReservationResponse>(`${this.apiUrl}/${id}`, request);
   }
 
+  changeRoom(id: number, roomId: number): Observable<ReservationResponse> {
+    return this.http.patch<ReservationResponse>(`${this.apiUrl}/${id}/room`, { roomId });
+  }
+
   updateGuests(
     id: number,
     primaryGuestId: number | null,
