@@ -1,0 +1,146 @@
+<section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>{{tab.editingFacility ? 'Редагування послуги' : 'Послуги готелю'}}</h2>
+            <p>Загальний каталог послуг готелю, базові ціни та складені пакети</p>
+          </div>
+        </div>
+
+        <form class="form-grid" (ngSubmit)="tab.saveFacility()">
+          <label>Назва<input name="facilityName" [(ngModel)]="tab.facilityForm.name" required></label>
+          <label>Одиниця<input name="unit" [(ngModel)]="tab.facilityForm.unit" required></label>
+          <label>Тип
+            <select name="facilityType" [(ngModel)]="tab.facilityForm.type">
+              @for(t of tab.facilityTypes; track t){<option [ngValue]="$any(t)">{{t}}</option>}
+            </select>
+          </label>
+          @if(tab.showTaxStatus){
+            <label>Податковий статус
+              <select name="taxStatus" [(ngModel)]="tab.facilityForm.taxStatus">
+                <option [ngValue]="null">Не застосовується</option>
+                @for(t of tab.taxStatuses; track t){<option [ngValue]="$any(t)">{{t}}</option>}
+              </select>
+            </label>
+          }
+          <label class="wide">Опис<input name="facilityDescription" [(ngModel)]="tab.facilityForm.description"></label>
+          <label>Активна
+            <select name="facilityActive" [(ngModel)]="tab.facilityForm.active">
+              <option [ngValue]="true">Так</option>
+              <option [ngValue]="false">Ні</option>
+            </select>
+          </label>
+          <button class="button primary">{{tab.editingFacility ? 'Оновити послугу' : 'Створити послугу'}}</button>
+          @if(tab.editingFacility){<button type="button" class="button secondary" (click)="tab.cancelFacility()">Скасувати</button>}
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Назва</th><th>Тип</th><th>Одиниця</th><th>Податок</th><th>Базова ціна</th><th>Активність</th><th></th></tr></thead>
+            <tbody>
+              @for(f of tab.facilities(); track f.id){
+                <tr>
+                  <td>{{f.name}}</td>
+                  <td>{{f.type}}</td>
+                  <td>{{f.unit}}</td>
+                  <td>{{f.taxStatus || '—'}}</td>
+                  <td>{{tab.listPrices()[f.id]?.price ?? '—'}}</td>
+                  <td>{{f.active ? 'Активна' : 'Неактивна'}}</td>
+                  <td>
+                    <button class="button secondary" (click)="tab.openFacility(f)">Ціни й склад</button>
+                    <button class="button secondary" (click)="tab.editFacility(f)">Змінити</button>
+                    <button class="button danger" (click)="tab.deactivateFacility(f)">Деактивувати</button>
+                  </td>
+                </tr>
+              }@empty{
+                <tr><td colspan="7" class="empty">Активних послуг немає.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if(tab.selectedFacility(); as f){
+        <section class="panel">
+          <div class="panel-title">
+            <div><h2>{{f.name}} · базові ціни та пакет</h2><p>Історія базових цін послуги та дочірні послуги пакета</p></div>
+            <button class="button secondary" (click)="tab.selectedFacility.set(null)">Закрити</button>
+          </div>
+          <h3>Історія базових цін</h3>
+          <form class="inline-form" (ngSubmit)="tab.addFacilityPrice()">
+            <label>Ціна<input type="number" min="0.01" step="0.01" name="facilityPrice" [(ngModel)]="tab.facilityPriceForm.price" required></label>
+            <app-date-picker label="Від" name="facilityFrom" [(ngModel)]="tab.facilityPriceForm.validFrom" />
+            <app-date-picker label="До" name="facilityTo" [(ngModel)]="tab.facilityPriceForm.validTo" />
+            <button class="button primary">Додати ціну</button>
+          </form>
+          <div class="inline-form">
+            <app-date-picker label="Ціна на дату" [value]="tab.historyDate()" (valueChange)="tab.historyDate.set($event)" />
+            <button class="button secondary" (click)="tab.lookupFacilityDate()">Перевірити</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ціна</th><th>Від</th><th>До</th></tr></thead>
+              <tbody>
+                @for(p of tab.facilityPrices(); track p.id){
+                  <tr><td>{{p.price | number:'1.2-2'}}</td><td>{{p.validFrom}}</td><td>{{p.validTo || 'Безстроково'}}</td></tr>
+                }@empty{
+                  <tr><td colspan="3" class="empty">Цін ще немає.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="section-divider"><h3>Склад пакетної послуги</h3><p>Додайте дочірню послугу. Циклічність перевіряє backend.</p></div>
+          <form class="form-grid compact-form" (ngSubmit)="tab.createComponent()">
+            <label>Дочірня послуга
+              <select name="childFacility" [(ngModel)]="tab.componentForm.facilityId" required>
+                <option [ngValue]="0" disabled>Оберіть послугу</option>
+                @for(child of tab.componentFacilities; track child.id){
+                  @if(child.id !== f.id){<option [ngValue]="child.id">{{child.name}}</option>}
+                }
+              </select>
+            </label>
+            <label>Джерело ціни
+              <select name="packagePriceSource" [(ngModel)]="tab.componentForm.priceSource">
+                @for(v of tab.priceSources; track v){<option [ngValue]="$any(v)">{{v}}</option>}
+              </select>
+            </label>
+            <label>База кількості
+              <select name="packageQuantityBasis" [(ngModel)]="tab.componentForm.quantityBasis">
+                @for(v of tab.quantityBases; track v){<option [ngValue]="$any(v)">{{v}}</option>}
+              </select>
+            </label>
+            <label>Множник<input type="number" min="0.001" step="0.001" name="packageMultiplier" [(ngModel)]="tab.componentForm.multiplier"></label>
+            <label>Порядок<input type="number" name="packageOrder" [(ngModel)]="tab.componentForm.sortOrder"></label>
+            <label>Включено
+              <select name="packageIncluded" [(ngModel)]="tab.componentForm.included">
+                <option [ngValue]="true">Так</option>
+                <option [ngValue]="false">Ні</option>
+              </select>
+            </label>
+            <button class="button primary">{{tab.editingComponent ? 'Оновити складову' : 'Додати складову'}}</button>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Складова</th><th>Джерело ціни</th><th>Кількість</th><th>Множник</th><th>У пакеті</th><th></th></tr></thead>
+              <tbody>
+                @for(c of tab.components(); track c.id){
+                  <tr>
+                    <td>{{c.facilityName}}</td>
+                    <td>{{c.priceSource}}</td>
+                    <td>{{c.quantityBasis}}</td>
+                    <td>{{c.multiplier}}</td>
+                    <td>{{c.included ? 'Так' : 'Ні'}}</td>
+                    <td>
+                      <button class="button secondary" (click)="tab.editComponent(c)">Змінити</button>
+                      <button class="button danger" (click)="tab.removeComponent(c)">Деактивувати</button>
+                    </td>
+                  </tr>
+                }@empty{
+                  <tr><td colspan="6" class="empty">Складових пакета немає.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }

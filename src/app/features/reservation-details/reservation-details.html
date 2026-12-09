@@ -1,11 +1,11 @@
 <div class="reservation-details-page">
   <nav class="details-tabs" aria-label="Вкладки бронювання">
-    <a routerLink="reservation" routerLinkActive="active"><mat-icon>event_note</mat-icon><span>Бронювання</span></a>
-    <a routerLink="profiles" routerLinkActive="active"><mat-icon>groups</mat-icon><span>Профайли</span></a>
-    <a routerLink="accrual" routerLinkActive="active"><mat-icon>payments</mat-icon><span>Нарахування</span></a>
-    <a routerLink="registration-form" routerLinkActive="active"><mat-icon>badge</mat-icon><span>Реєстраційна форма</span></a>
-    <a routerLink="confirmation" routerLinkActive="active"><mat-icon>mark_email_read</mat-icon><span>Підтвердження</span></a>
-    <a routerLink="key-cards" routerLinkActive="active"><mat-icon>key</mat-icon><span>Ключ-картки</span></a>
+    <a routerLink="reservation" routerLinkActive="active" ariaCurrentWhenActive="page"><mat-icon>event_note</mat-icon><span>Бронювання</span></a>
+    <a routerLink="profiles" routerLinkActive="active" ariaCurrentWhenActive="page"><mat-icon>groups</mat-icon><span>Профайли</span></a>
+    <a routerLink="accrual" routerLinkActive="active" ariaCurrentWhenActive="page"><mat-icon>payments</mat-icon><span>Нарахування</span></a>
+    <a routerLink="registration-form" routerLinkActive="active" ariaCurrentWhenActive="page"><mat-icon>badge</mat-icon><span>Реєстраційна форма</span></a>
+    <a routerLink="confirmation" routerLinkActive="active" ariaCurrentWhenActive="page"><mat-icon>mark_email_read</mat-icon><span>Підтвердження</span></a>
+    <a routerLink="key-cards" routerLinkActive="active" ariaCurrentWhenActive="page"><mat-icon>key</mat-icon><span>Ключ-картки</span></a>
   </nav>
   <main class="tab-content"><router-outlet (activate)="onTabActivate($event)" (deactivate)="onTabDeactivate($event)" /></main>
 </div>

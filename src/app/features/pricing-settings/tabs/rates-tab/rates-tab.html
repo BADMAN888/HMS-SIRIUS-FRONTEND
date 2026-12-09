@@ -1,0 +1,244 @@
+<section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>{{tab.editingRate ? 'Редагування тарифу' : 'Тарифні плани'}}</h2>
+            <p>Тариф обирається у бронюванні, а його ціни визначаються прив’язаними прайскурантами за датами, днями тижня та пріоритетом</p>
+          </div>
+        </div>
+
+        <form class="form-grid" (ngSubmit)="tab.saveRate()">
+          <label>Назва<input name="rateName" [(ngModel)]="tab.rateForm.name" required maxlength="100"></label>
+          <label>Валюта<input name="currency" [(ngModel)]="tab.rateForm.currency" required minlength="3" maxlength="3"></label>
+          <label>Категорія номера
+            <select name="rateCategory" [(ngModel)]="tab.rateForm.categoryId" required>
+              <option [ngValue]="0" disabled>Оберіть категорію</option>
+              @for(c of tab.categories(); track c.id){<option [ngValue]="c.id">{{c.name}}</option>}
+            </select>
+          </label>
+          <label>Активний
+            <select name="rateActive" [(ngModel)]="tab.rateForm.active">
+              <option [ngValue]="true">Так</option>
+              <option [ngValue]="false">Ні</option>
+            </select>
+          </label>
+          <label class="wide">Опис<input name="rateDescription" [(ngModel)]="tab.rateForm.description"></label>
+          <button class="button primary">{{tab.editingRate ? 'Зберегти тариф' : 'Створити тариф'}}</button>
+          @if(tab.editingRate){
+            <button type="button" class="button secondary" (click)="tab.editingRate=null; tab.rateForm=tab.emptyRate()">Скасувати</button>
+          }
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Назва</th><th>Опис</th><th>Категорія</th><th>Поточна ціна</th><th>Валюта</th><th>Активність</th><th></th></tr>
+            </thead>
+            <tbody>
+              @for(r of tab.rates(); track r.id){
+                <tr>
+                  <td>{{r.name}}</td>
+                  <td>{{r.description || '—'}}</td>
+                  <td>{{tab.categoryName(r.categoryId)}}</td>
+                  <td>{{r.currentPrice !== null ? (r.currentPrice | number:'1.2-2') : '—'}}</td>
+                  <td>{{r.currency}}</td>
+                  <td>{{r.active ? 'Активний' : 'Неактивний'}}</td>
+                  <td>
+                    <button class="button secondary" (click)="tab.openRate(r)">Прайскуранти й склад</button>
+                    <button class="button secondary" (click)="tab.editRate(r)">Змінити</button>
+                    <button class="button danger" (click)="tab.deleteRate(r)">Деактивувати</button>
+                  </td>
+                </tr>
+              }@empty{
+                <tr><td colspan="7" class="empty">Тарифів ще немає.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if(tab.selectedRate(); as r){
+        <section class="panel">
+          <div class="panel-title">
+            <div>
+              <h2>{{r.name}} · прайскуранти та склад</h2>
+              <p>Призначте прайскуранти на періоди, дні тижня (будні/вихідні) та задайте пріоритет для святкових перекриттів</p>
+            </div>
+            <button class="button secondary" (click)="tab.selectedRate.set(null); tab.quote.set(null)">Закрити</button>
+          </div>
+
+          <h3>Прайскуранти тарифу за датами · {{r.currency}}</h3>
+          <form class="inline-form" (ngSubmit)="tab.assignPriceListToRate()">
+            <label>Прайскурант
+              <select name="assignPriceList" [(ngModel)]="tab.ratePriceListForm.priceListId" required>
+                <option [ngValue]="0" disabled>Оберіть прайскурант</option>
+                @for(pl of tab.activePriceLists; track pl.id){
+                  <option [ngValue]="pl.id">{{pl.name}} ({{pl.basePrice | number:'1.2-2'}} {{pl.currency}} · {{pl.itemCount}} посл.)</option>
+                }
+              </select>
+            </label>
+            <app-date-picker label="Діє від" name="rplFrom" [(ngModel)]="tab.ratePriceListForm.validFrom" />
+            <app-date-picker label="Діє до" name="rplTo" [(ngModel)]="tab.ratePriceListForm.validTo" />
+            <label>Пріоритет
+              <select name="rplPriority" [(ngModel)]="tab.ratePriceListForm.priority">
+                <option [ngValue]="0">0 — Базовий</option>
+                <option [ngValue]="10">10 — Сезон / Акція</option>
+                <option [ngValue]="20">20 — Свята (перекриває)</option>
+              </select>
+            </label>
+            <button class="button primary">Призначити прайскурант</button>
+          </form>
+
+          <div class="days-row">
+            <span class="days-title">Дні тижня:</span>
+            @for(d of tab.dayOptions; track d.value){
+              <button type="button" class="day-chip" [class.active]="tab.ratePriceListForm.daysOfWeek.includes(d.value)" (click)="tab.toggleRateDay(d.value)">{{d.label}}</button>
+            }
+            <button type="button" class="button secondary" (click)="tab.setRateDaysPreset([1,2,3,4,5,6,7])">Усі</button>
+            <button type="button" class="button secondary" (click)="tab.setRateDaysPreset([1,2,3,4])">Будні (Пн–Чт)</button>
+            <button type="button" class="button secondary" (click)="tab.setRateDaysPreset([5,6,7])">Вихідні (Пт–Нд)</button>
+          </div>
+
+          <div class="inline-form">
+            <app-date-picker label="Перевірити ціну на дату" [value]="tab.historyDate()" (valueChange)="tab.historyDate.set($event)" />
+            <button type="button" class="button secondary" (click)="tab.lookupRateDate()">Перевірити</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Прайскурант</th><th>Базова ціна</th><th>Послуг</th><th>Дні тижня</th><th>Пріоритет</th><th>Від</th><th>До</th><th></th></tr>
+              </thead>
+              <tbody>
+                @for(a of tab.ratePriceLists(); track a.id){
+                  <tr>
+                    <td>{{a.priceListName}}</td>
+                    <td>{{a.basePrice | number:'1.2-2'}} {{a.currency}}</td>
+                    <td>{{a.itemCount}}</td>
+                    <td>{{tab.formatDaysLabel(a.daysOfWeek)}}</td>
+                    <td>{{a.priority}}</td>
+                    <td>{{a.validFrom}}</td>
+                    <td>{{a.validTo || 'Безстроково'}}</td>
+                    <td><button class="button danger" (click)="tab.removeRatePriceList(a)">Прибрати</button></td>
+                  </tr>
+                }@empty{
+                  <tr><td colspan="8" class="empty">Прайскуранти до цього тарифу ще не призначені.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="section-divider">
+            <h3>Склад тарифу · Components</h3>
+            <p>Послуги з джерелом FACILITY_PRICE нараховуються лише тоді, коли вони додані до активного прайскуранта на дату проживання.</p>
+          </div>
+
+          <form class="form-grid compact-form" (ngSubmit)="tab.createComponent()">
+            <label>Послуга
+              <select name="rateFacility" [(ngModel)]="tab.componentForm.facilityId" required>
+                <option [ngValue]="0" disabled>Оберіть послугу</option>
+                @for(f of tab.componentFacilities; track f.id){<option [ngValue]="f.id">{{f.name}}</option>}
+              </select>
+            </label>
+            <label>Джерело ціни
+              <select name="priceSource" [(ngModel)]="tab.componentForm.priceSource">
+                @for(v of tab.priceSources; track v){<option [ngValue]="$any(v)">{{v}}</option>}
+              </select>
+            </label>
+            <label>База кількості
+              <select name="quantityBasis" [(ngModel)]="tab.componentForm.quantityBasis">
+                @for(v of tab.quantityBases; track v){<option [ngValue]="$any(v)">{{v}}</option>}
+              </select>
+            </label>
+            <label>Множник<input type="number" min="0.001" step="0.001" name="multiplier" [(ngModel)]="tab.componentForm.multiplier"></label>
+            <label>Порядок<input type="number" name="sortOrder" [(ngModel)]="tab.componentForm.sortOrder"></label>
+            <label>Включено
+              <select name="included" [(ngModel)]="tab.componentForm.included">
+                <option [ngValue]="true">Так</option>
+                <option [ngValue]="false">Ні</option>
+              </select>
+            </label>
+            <button class="button primary">{{tab.editingComponent ? 'Оновити складову' : 'Додати складову'}}</button>
+            @if(tab.editingComponent){
+              <button type="button" class="button secondary" (click)="tab.openRateComponents()">Скасувати</button>
+            }
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Послуга</th><th>Ціна</th><th>Кількість</th><th>Множник</th><th>Включено</th><th>Порядок</th><th></th></tr></thead>
+              <tbody>
+                @for(c of tab.components(); track c.id){
+                  <tr>
+                    <td>{{c.facilityName}}</td>
+                    <td>{{c.priceSource}}</td>
+                    <td>{{c.quantityBasis}}</td>
+                    <td>{{c.multiplier}}</td>
+                    <td>{{c.included ? 'Так' : 'Ні'}}</td>
+                    <td>{{c.sortOrder}}</td>
+                    <td>
+                      <button class="button secondary" (click)="tab.editComponent(c)">Змінити</button>
+                      <button class="button danger" (click)="tab.removeComponent(c)">Деактивувати</button>
+                    </td>
+                  </tr>
+                }@empty{
+                  <tr><td colspan="7" class="empty">Складових тарифу ще немає.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="section-divider">
+            <h3>Попередній розрахунок вартості</h3>
+            <p>Розрахунок враховує активний прайскурант на кожну ніч проживання (дати, дні тижня, пріоритет) та послуги в ньому.</p>
+          </div>
+          <form class="inline-form" (ngSubmit)="tab.quoteRate()">
+            <app-date-picker mode="range" label="Період проживання" [clearable]="false" [startDate]="tab.quoteForm.checkIn" [endDate]="tab.quoteForm.checkOut" (startDateChange)="tab.quoteForm.checkIn = $event" (endDateChange)="tab.quoteForm.checkOut = $event" />
+            <label>Дорослі<input type="number" min="1" name="adults" [(ngModel)]="tab.quoteForm.adults"></label>
+            <label>Діти<input type="number" min="0" name="children" [(ngModel)]="tab.quoteForm.children"></label>
+            <button class="button primary">Розрахувати</button>
+          </form>
+          @if(tab.quote(); as q){
+            <div class="quote-total">Разом: {{q.total | number:'1.2-2'}} {{q.currency}} · {{q.nights}} ночей</div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Компонент</th><th>Дата</th><th>Ціна</th><th>Кількість</th><th>Сума</th><th>Включено</th></tr></thead>
+                <tbody>
+                  @for(item of q.components; track $index){
+                    <tr>
+                      <td>{{item.name}}</td>
+                      <td>{{item.serviceDate}}</td>
+                      <td>{{item.unitPrice | number:'1.2-2'}}</td>
+                      <td>{{item.quantity}}</td>
+                      <td>{{item.amount | number:'1.2-2'}}</td>
+                      <td>{{item.included ? 'Так' : 'Ні'}}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <div class="section-divider">
+            <h3>Резервні прямі ціни тарифу (якщо прайскурант не призначено)</h3>
+            <p>Використовуються лише на дати, для яких не задано жодного прайскуранта.</p>
+          </div>
+          <form class="inline-form" (ngSubmit)="tab.addRatePrice()">
+            <label>Ціна<input type="number" min="0.01" step="0.01" name="ratePrice" [(ngModel)]="tab.priceForm.price" required></label>
+            <app-date-picker label="Від" name="rateFrom" [(ngModel)]="tab.priceForm.validFrom" />
+            <app-date-picker label="До" name="rateTo" [(ngModel)]="tab.priceForm.validTo" />
+            <button class="button secondary">Додати резервну ціну</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ціна</th><th>Від</th><th>До</th></tr></thead>
+              <tbody>
+                @for(p of tab.ratePrices(); track p.id){
+                  <tr><td>{{p.price | number:'1.2-2'}} {{r.currency}}</td><td>{{p.validFrom}}</td><td>{{p.validTo || 'Безстроково'}}</td></tr>
+                }@empty{
+                  <tr><td colspan="3" class="empty">Резервних цін немає.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }

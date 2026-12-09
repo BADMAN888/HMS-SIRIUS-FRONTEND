@@ -10,10 +10,10 @@
 
   @if (hotel()) {
     <nav class="tabs">
-      <a routerLink="information" routerLinkActive="active">Hotel Information</a>
-      <a routerLink="rooms" routerLinkActive="active">Rooms</a>
+      <a routerLink="information" routerLinkActive="active" ariaCurrentWhenActive="page">Hotel Information</a>
+      <a routerLink="rooms" routerLinkActive="active" ariaCurrentWhenActive="page">Rooms</a>
       @if (canManageUsers()) {
-        <a routerLink="users" routerLinkActive="active">Users</a>
+        <a routerLink="users" routerLinkActive="active" ariaCurrentWhenActive="page">Users</a>
       }
     </nav>
     <router-outlet (activate)="onTabActivate($event)" (deactivate)="onTabDeactivate($event)" />

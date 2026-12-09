@@ -1,6 +1,4 @@
 ﻿import { Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, forkJoin, of } from 'rxjs';
 import { HotelContextService } from '../../core/services/hotel-context.service';
@@ -37,7 +35,6 @@ import { TaxStatus } from '../../core/models/enums/tax-status.enum';
 import { ComponentPriceSource } from '../../core/models/enums/component-price-source.enum';
 import { ComponentQuantityBasis } from '../../core/models/enums/component-quantity-basis.enum';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
-import { DatePicker } from '../../shared/date-picker/date-picker';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -57,7 +54,7 @@ const DAY_LABELS: { value: number; label: string }[] = [
 @Component({
   selector: 'app-pricing-settings',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, MatIconModule, DatePicker, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [MatIconModule, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './pricing-settings.html',
   styleUrl: './pricing-settings.scss'
 })

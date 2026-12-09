@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { routes } from './app.routes';
+
+describe('application route structure', () => {
+  const appRoutes = routes.find(route => route.path === '')?.children ?? [];
+  const routeAt = (path: string) => appRoutes.find(route => route.path === path);
+
+  it('provides a deep link for every reservation section and redirects invalid sections', () => {
+    const reservationTabs = routeAt('reservations/:id')?.children ?? [];
+    expect(reservationTabs.map(route => route.path)).toEqual([
+      '', 'reservation', 'profiles', 'accrual', 'registration-form', 'confirmation', 'key-cards', '**'
+    ]);
+    expect(routeAt('reservations/new')?.children).toBeDefined();
+  });
+
+  it('keeps the feature tab sections addressable and defines safe defaults', () => {
+    const groups = routeAt('groups')?.children ?? [];
+    const hotels = routeAt('hotel')?.children ?? [];
+    const pricing = routeAt('pricing')?.children ?? [];
+    const housekeeping = routeAt('housekeeping')?.children ?? [];
+
+    expect(groups.some(route => route.path === ':id')).toBe(true);
+    expect(hotels.map(route => route.path)).toContain('users');
+    expect(pricing.map(route => route.path)).toContain('price-lists');
+    expect(housekeeping.map(route => route.path)).toContain('inspection');
+    expect(hotels[0]).toMatchObject({ path: '', redirectTo: 'information' });
+    expect(pricing[0]).toMatchObject({ path: '', redirectTo: 'rates' });
+    expect(housekeeping[0]).toMatchObject({ path: '', redirectTo: 'overview' });
+    expect(pricing.map(route => route.path)).toEqual(['', 'rates', 'price-lists', 'calendar', 'facilities', '**']);
+    expect(housekeeping.map(route => route.path)).toEqual(['', 'overview', 'tasks', 'repairs', 'inspection', 'history', '**']);
+    expect(pricing[1].loadComponent).toBeTypeOf('function');
+    expect(housekeeping[1].loadComponent).toBeTypeOf('function');
+  });
+
+  it('gives reports a stable URL and redirects the old base URL to the default report', () => {
+    expect(routeAt('reports')).toMatchObject({ redirectTo: 'reports/manager' });
+    expect(routeAt('reports/:reportId')?.loadComponent).toBeTypeOf('function');
+  });
+});

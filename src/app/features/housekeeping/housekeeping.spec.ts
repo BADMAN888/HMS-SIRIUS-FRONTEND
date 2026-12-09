@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { Housekeeping } from './housekeeping';
 import { HotelContextService } from '../../core/services/hotel-context.service';
 import { RoomService } from '../../core/services/room.service';
@@ -14,6 +16,7 @@ import { RoomStatus } from '../../core/models/enums/room-status.enum';
 
 describe('Housekeeping component', () => {
   it('loads dashboard, staff, plan, and filters tasks', async () => {
+    const routerEvents = new Subject();
     const mockHotelContext = {
       hotels: () => [{ id: 1, hotelName: 'Sirius' }],
       selectedHotelId: () => 1,
@@ -63,6 +66,8 @@ describe('Housekeeping component', () => {
     await TestBed.configureTestingModule({
       imports: [Housekeeping],
       providers: [
+        { provide: Router, useValue: { events: routerEvents, url: '/housekeeping/overview', navigate: vi.fn() } },
+        { provide: ActivatedRoute, useValue: {} },
         { provide: HotelContextService, useValue: mockHotelContext },
         { provide: RoomService, useValue: { getAllByHotelId: vi.fn(() => of([])) } },
         { provide: ReservationService, useValue: { getByDate: vi.fn(() => of([])) } },

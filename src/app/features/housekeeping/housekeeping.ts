@@ -1,6 +1,4 @@
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, of, throwError } from 'rxjs';
 import { RoomResponse } from '../../core/models/hotel/room-response.model';
 import { ReservationResponse } from '../../core/models/reservation/reservation-response.model';
@@ -28,7 +26,6 @@ import { ReservationService } from '../../core/services/reservation.service';
 import { RoomUnavailabilityService } from '../../core/services/room-unavailability.service';
 import { HousekeepingService } from '../../core/services/housekeeping.service';
 import { MeService } from '../../core/services/me.service';
-import { StayPeriodPicker } from '../../shared/stay-period-picker/stay-period-picker';
 import { DatePicker } from '../../shared/date-picker/date-picker';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -39,7 +36,7 @@ type HousekeepingTab = 'overview' | 'tasks' | 'repairs' | 'inspection' | 'histor
 @Component({
   selector: 'app-housekeeping',
   standalone: true,
-  imports: [FormsModule, DatePipe, StayPeriodPicker, DatePicker, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [DatePicker, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './housekeeping.html',
   styleUrl: './housekeeping.scss'
 })

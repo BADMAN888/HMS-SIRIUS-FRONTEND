@@ -1,4 +1,6 @@
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -33,6 +35,9 @@ type ReportRow = (string | number)[];
   templateUrl: './reports.html', styleUrl: './reports.scss'
 })
 export class Reports implements OnInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly hotelContext = inject(HotelContextService);
   private readonly roomApi = inject(RoomService);
   private readonly reservationApi = inject(ReservationService);
@@ -102,13 +107,49 @@ export class Reports implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const reportId = params.get('reportId');
+      if (!reportId || !this.reports.some(report => report.id === reportId)) {
+        void this.router.navigate(['/reports', 'manager'], { replaceUrl: true });
+        return;
+      }
+      if (this.selectedReportId() !== reportId) {
+        this.selectedReportId.set(reportId);
+        this.invalidateDocument();
+      }
+    });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const from = params.get('from');
+      const to = params.get('to');
+      const format = params.get('format');
+      let changed = false;
+      if (from && this.isIsoDate(from) && this.fromDate() !== from) { this.fromDate.set(from); changed = true; }
+      if (to && this.isIsoDate(to) && this.toDate() !== to) { this.toDate.set(to); changed = true; }
+      if ((format === 'PDF' || format === 'DOCX' || format === 'XLSX') && this.format() !== format) {
+        this.format.set(format);
+      }
+      const hotel = params.get('hotel');
+      if (hotel && this.hotelContext.hotels().length) this.hotelContext.selectHotel(Number(hotel));
+      if (changed) this.invalidateDocument();
+    });
     this.loading.set(true);
-    this.hotelContext.loadHotels().subscribe({ next: () => this.loading.set(false), error: error => this.fail(error) });
+    this.hotelContext.loadHotels().subscribe({
+      next: () => {
+        const hotelId = Number(this.route.snapshot.queryParamMap.get('hotel'));
+        if (Number.isSafeInteger(hotelId) && hotelId > 0) this.hotelContext.selectHotel(hotelId);
+        this.loading.set(false);
+      },
+      error: error => this.fail(error)
+    });
   }
 
-  selectHotel(id: number | string): void { this.hotelContext.selectHotel(Number(id)); this.invalidateDocument(); }
-  changeFromDate(value: string): void { this.fromDate.set(value); this.invalidateDocument(); }
-  changeToDate(value: string): void { this.toDate.set(value); this.invalidateDocument(); }
+  selectHotel(id: number | string): void {
+    if (this.hotelContext.selectHotel(Number(id))) this.syncQueryState();
+    this.invalidateDocument();
+  }
+  changeFromDate(value: string): void { this.fromDate.set(value); this.invalidateDocument(); this.syncQueryState(); }
+  changeToDate(value: string): void { this.toDate.set(value); this.invalidateDocument(); this.syncQueryState(); }
+  changeFormat(value: ReportDocumentFormat): void { this.format.set(value); this.syncQueryState(); }
 
   generate(): void {
     const hotelId = this.hotelId();
@@ -157,7 +198,31 @@ export class Reports implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void { this.clearPreview(); }
-  selectReport(id: string): void { this.selectedReportId.set(id); this.invalidateDocument(); }
+  selectReport(id: string): void {
+    if (!this.reports.some(report => report.id === id) || id === this.selectedReportId()) return;
+    void this.router.navigate(['/reports', id], { queryParamsHandling: 'preserve' });
+  }
+
+  private isIsoDate(value: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  }
+
+  private syncQueryState(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        from: this.fromDate(),
+        to: this.toDate(),
+        hotel: this.hotelId() ?? null,
+        format: this.format()
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
   selectCategory(value: string): void { this.category.set(value); }
   formatDate(value: string | null): string { return value ? new Date(value).toLocaleString('uk-UA') : ''; }
   formatStatus(status: ReservationStatus): string {

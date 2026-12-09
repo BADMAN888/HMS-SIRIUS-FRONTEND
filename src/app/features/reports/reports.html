@@ -11,7 +11,7 @@
     <div class="builder-copy"><span class="step">ОБРАНИЙ ЗВІТ</span><h2>{{selectedReport().title}}</h2><p>{{selectedReport().description}}</p></div>
     <div class="builder-fields">
       <app-date-picker mode="range" label="Період" [disabled]="loading() || loadingPreview()" [clearable]="false" [startDate]="fromDate()" [endDate]="toDate()" (startDateChange)="changeFromDate($event)" (endDateChange)="changeToDate($event)" />
-      <label>Формат файлу<select [disabled]="loading() || loadingPreview() || downloading()" [ngModel]="format()" (ngModelChange)="format.set($event)"><option value="PDF">PDF</option><option value="DOCX">Word (.docx)</option><option value="XLSX">Excel (.xlsx)</option></select></label>
+      <label>Формат файлу<select [disabled]="loading() || loadingPreview() || downloading()" [ngModel]="format()" (ngModelChange)="changeFormat($event)"><option value="PDF">PDF</option><option value="DOCX">Word (.docx)</option><option value="XLSX">Excel (.xlsx)</option></select></label>
       <button class="button primary" [disabled]="loading() || loadingPreview() || !hotelId()" (click)="generate()">{{loading()?'Збираємо дані…':loadingPreview()?'Формуємо перегляд…':'Підготувати перегляд'}}</button>
     </div>
     <div class="format-note"><span class="file-icon">{{format()==='DOCX'?'DOC':format()}}</span><span><strong>Формат файлу</strong><small>Можна змінити перед завантаженням</small></span></div>
@@ -22,7 +22,7 @@
     <nav class="categories">@for(item of categories();track item){<button [class.active]="category()===item" (click)="selectCategory(item)">{{item}}</button>}</nav>
     <div class="report-list">
       @for(report of filteredReports();track report.id){
-        <button class="report-row" [disabled]="loading() || loadingPreview()" [class.selected]="selectedReportId()===report.id" (click)="selectReport(report.id)">
+        <button class="report-row" [disabled]="loading() || loadingPreview()" [class.selected]="selectedReportId()===report.id" [attr.aria-pressed]="selectedReportId()===report.id" (click)="selectReport(report.id)">
           <span class="row-number">{{ $index + 1 }}</span><span class="report-info"><small>{{report.category}}</small><strong>{{report.title}}</strong><span>{{report.description}}</span></span><span class="select-mark">{{selectedReportId()===report.id?'✓':'→'}}</span>
         </button>
       }@empty{<div class="empty">За цим пошуком звітів не знайдено.</div>}

@@ -1,0 +1,81 @@
+<section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>Календар прайскурантів по тарифах</h2>
+            <p>Контроль активних прайскурантів на кожен день та підсвітка прогалин без призначених цін</p>
+          </div>
+        </div>
+
+        <div class="inline-form">
+          <app-date-picker mode="range" label="Період" [clearable]="false" [startDate]="tab.calendarFrom" [endDate]="tab.calendarTo" (startDateChange)="tab.calendarFrom = $event" (endDateChange)="tab.calendarTo = $event" />
+          <button type="button" class="button primary" (click)="tab.loadCalendar()">Оновити</button>
+          <button type="button" class="button secondary" (click)="tab.setCalendarRangeDays(14)">14 днів</button>
+          <button type="button" class="button secondary" (click)="tab.setCalendarRangeDays(30)">30 днів</button>
+        </div>
+
+        @if(tab.calendar(); as cal){
+          <div class="table-wrap">
+            <table class="cal-table">
+              <thead>
+                <tr>
+                  <th>Тариф</th>
+                  <th>Прогалини</th>
+                  @for(d of cal.dates; track d){<th class="cal-day">{{d.slice(5)}}</th>}
+                </tr>
+              </thead>
+              <tbody>
+                @for(row of cal.rows; track row.rateId){
+                  <tr>
+                    <td><strong>{{row.rateName}}</strong><div class="muted">{{row.categoryName}}</div></td>
+                    <td>
+                      @if(row.gapDays > 0){<span class="badge-gap">{{row.gapDays}} дн.</span>}
+                      @else{<span class="badge-ok">ОК</span>}
+                    </td>
+                    @for(cell of row.cells; track cell.date){
+                      <td class="cal-cell" [class.is-gap]="!cell.priceListId && !cell.fallbackPrice" [class.is-fallback]="cell.fallbackPrice" (click)="tab.prefillCalendarAssign(row.rateId, cell.date)">
+                        @if(cell.basePrice !== null){
+                          <div class="cal-price">{{cell.basePrice | number:'1.0-0'}}</div>
+                          <div class="cal-pl">{{cell.priceListName}}</div>
+                        }@else{
+                          <div class="cal-empty">—</div>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }@empty{
+                  <tr><td [attr.colspan]="cal.dates.length + 2" class="empty">Тарифів для відображення немає.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="section-divider">
+          <h3>Швидке призначення з календаря</h3>
+          <p>Клікніть по клітинці календаря, щоб підставити тариф і дату, або оберіть вручну.</p>
+        </div>
+        <form class="inline-form" (ngSubmit)="tab.quickAssignFromCalendar()">
+          <label>Тариф
+            <select name="calRate" [(ngModel)]="tab.calendarQuickForm.rateId" required>
+              <option [ngValue]="0" disabled>Оберіть тариф</option>
+              @for(r of tab.rates(); track r.id){<option [ngValue]="r.id">{{r.name}} ({{tab.categoryName(r.categoryId)}})</option>}
+            </select>
+          </label>
+          <label>Прайскурант
+            <select name="calPl" [(ngModel)]="tab.calendarQuickForm.priceListId" required>
+              <option [ngValue]="0" disabled>Оберіть прайскурант</option>
+              @for(pl of tab.activePriceLists; track pl.id){<option [ngValue]="pl.id">{{pl.name}} ({{pl.basePrice | number:'1.2-2'}} {{pl.currency}})</option>}
+            </select>
+          </label>
+          <app-date-picker label="Від" name="calAssignFrom" [(ngModel)]="tab.calendarQuickForm.validFrom" />
+          <app-date-picker label="До" name="calAssignTo" [(ngModel)]="tab.calendarQuickForm.validTo" />
+          <label>Пріоритет
+            <select name="calPriority" [(ngModel)]="tab.calendarQuickForm.priority">
+              <option [ngValue]="0">0 — Базовий</option>
+              <option [ngValue]="10">10 — Сезон</option>
+              <option [ngValue]="20">20 — Свята</option>
+            </select>
+          </label>
+          <button class="button primary">Призначити</button>
+        </form>
+      </section>

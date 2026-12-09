@@ -1,0 +1,186 @@
+<section class="plan-controls panel">
+        <div>
+          <h2>Оперативний стан та формування плану</h2>
+          <p>Автоматичний розподіл завдань між доступними працівниками з урахуванням заїздів і виїздів</p>
+        </div>
+        <label>Покоївок (резерв)
+          <input type="number" min="1" max="50" step="1" [(ngModel)]="tab.attendantCount" />
+        </label>
+        <button class="button primary" [disabled]="tab.loading() || tab.saving() || !tab.rooms().length" (click)="tab.prepareWork()">
+          {{tab.plan() ? 'Актуалізувати план' : 'Сформувати план'}}
+        </button>
+        @if(tab.plan()){
+          <button class="button secondary print-button" (click)="tab.printPlan()">Друкувати</button>
+        }
+      </section>
+
+      @if(tab.dashboard(); as d){
+        <section class="panel">
+          <div class="panel-title">
+            <div>
+              <h2>Термінові завдання</h2>
+              <p>Відсортовані за простроченням, пріоритетом і часом наступного заїзду</p>
+            </div>
+          </div>
+
+          @if(!d.urgentTasks.length){
+            <div class="empty">Наразі термінових завдань немає.</div>
+          }@else{
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Номер</th>
+                    <th>Пріоритет</th>
+                    <th>Тип</th>
+                    <th>Гість / Графік</th>
+                    <th>Працівник</th>
+                    <th>Чек-лист</th>
+                    <th>Статус</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for(t of d.urgentTasks; track t.id){
+                    <tr class="clickable-row" (click)="tab.openTaskDetails(t)">
+                      <td>
+                        <strong>№{{t.roomNumber}}</strong>
+                        <small class="sub">{{t.floor ? t.floor + ' пов.' : ''}} {{t.building || ''}}</small>
+                      </td>
+                      <td>
+                        <span class="prio-badge" [class.overdue]="t.overdue">
+                          P{{t.priority}} @if(t.overdue){ · Прострочено }
+                        </span>
+                      </td>
+                      <td>{{tab.taskTypeLabel(t.taskType)}}</td>
+                      <td>
+                        <div>{{tab.guestLabel(t)}}</div>
+                        <small class="sub">{{tab.bookingSchedule(t)}}</small>
+                      </td>
+                      <td>{{t.assignedStaffName || ('Покоївка ' + t.attendantNumber)}}</td>
+                      <td>{{t.checklistCompletedCount}}/{{t.checklistTotalCount}}</td>
+                      <td><span class="status-badge" [attr.data-status]="t.status">{{tab.taskStatusLabel(t.status)}}</span></td>
+                      <td><button type="button" class="button secondary small">Відкрити</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      <section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>Завдання на {{tab.date() | date:'dd.MM.yyyy'}}</h2>
+            <p>Фільтрація за номером, поверхом, корпусом, статусом і працівником</p>
+          </div>
+          <span class="room-count">{{tab.filteredTasks().length}} / {{tab.plan()?.tasks?.length ?? 0}}</span>
+        </div>
+
+        <div class="filters">
+          <label>Номер
+            <input type="search" placeholder="Напр. 204" [ngModel]="tab.query()" (ngModelChange)="tab.query.set($event)" />
+          </label>
+          <label>Поверх
+            <select [ngModel]="tab.floorFilter()" (ngModelChange)="tab.floorFilter.set($event)">
+              <option value="">Усі поверхи</option>
+              @for(floor of tab.floors(); track floor){<option [value]="floor">{{floor}} поверх</option>}
+            </select>
+          </label>
+          @if(tab.buildings().length){
+            <label>Корпус
+              <select [ngModel]="tab.buildingFilter()" (ngModelChange)="tab.buildingFilter.set($event)">
+                <option value="">Усі корпуси</option>
+                @for(b of tab.buildings(); track b){<option [value]="b">{{b}}</option>}
+              </select>
+            </label>
+          }
+          <label>Статус
+            <select [ngModel]="tab.statusFilter()" (ngModelChange)="tab.statusFilter.set($event)">
+              <option value="">Усі статуси</option>
+              @for(s of tab.taskStatuses; track s){<option [value]="s">{{tab.taskStatusLabel(s)}}</option>}
+            </select>
+          </label>
+          <label>Працівник
+            <select [ngModel]="tab.staffFilter()" (ngModelChange)="tab.staffFilter.set($event)">
+              <option value="">Усі працівники</option>
+              @for(st of tab.staff(); track st.id){<option [value]="st.id">{{st.fullName}}</option>}
+            </select>
+          </label>
+        </div>
+
+        @if(tab.loading()){
+          <div class="empty">Завантаження завдань…</div>
+        }@else if(!tab.plan()){
+          <div class="empty">План на цю дату ще не сформовано. Перейдіть на «Огляд» і натисніть «Сформувати план».</div>
+        }@else if(!tab.filteredTasks().length){
+          <div class="empty">Завдань за обраними фільтрами не знайдено.</div>
+        }@else{
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Номер</th>
+                  <th>Пріоритет</th>
+                  <th>Тип прибирання</th>
+                  <th>Гість / Час</th>
+                  <th>Працівник</th>
+                  <th>Чек-лист</th>
+                  <th>Статус</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for(task of tab.filteredTasks(); track task.id){
+                  <tr [class.selected-row]="tab.selectedTaskId() === task.id">
+                    <td>
+                      <strong>№{{task.roomNumber}}</strong>
+                      <small class="sub">{{task.floor ? task.floor + ' пов.' : ''}} {{task.building || ''}}</small>
+                    </td>
+                    <td>
+                      <span class="prio-badge" [class.overdue]="task.overdue">
+                        P{{task.priority}} @if(task.overdue){ · Прострочено }
+                      </span>
+                      @if(task.attemptCount > 1){<small class="sub warn-text">Спроба #{{task.attemptCount}}</small>}
+                    </td>
+                    <td>{{tab.taskTypeLabel(task.taskType)}}</td>
+                    <td>
+                      <div>{{tab.guestLabel(task)}}</div>
+                      <small class="sub">{{tab.bookingSchedule(task)}}</small>
+                    </td>
+                    <td>
+                      <select [ngModel]="task.assignedStaffId ?? ''" (ngModelChange)="tab.assignStaffToTask(task, $event)" [disabled]="tab.saving()">
+                        <option value="">Не призначено (№{{task.attendantNumber}})</option>
+                        @for(st of tab.staff(); track st.id){
+                          <option [value]="st.id" [disabled]="!st.active || !st.available">
+                            {{st.fullName}} {{!st.available ? '(відсутній)' : ''}}
+                          </option>
+                        }
+                      </select>
+                    </td>
+                    <td>
+                      <span class="checklist-pill" [class.done]="task.checklistTotalCount > 0 && task.checklistCompletedCount === task.checklistTotalCount">
+                        {{task.checklistCompletedCount}}/{{task.checklistTotalCount}}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="status-badge" [attr.data-status]="task.status">{{tab.taskStatusLabel(task.status)}}</span>
+                    </td>
+                    <td class="row-actions">
+                      @if(task.status === 'PENDING'){
+                        <button type="button" class="button primary small" [disabled]="tab.saving()" (click)="tab.changeTaskStatus(task, tab.taskStatuses[1])">Почати</button>
+                      }
+                      @if(task.status === 'IN_PROGRESS'){
+                        <button type="button" class="button primary small" [disabled]="tab.saving()" (click)="tab.changeTaskStatus(task, tab.taskStatuses[2])">Завершити</button>
+                      }
+                      <button type="button" class="button secondary small" (click)="tab.openTaskDetails(task)">Деталі</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>

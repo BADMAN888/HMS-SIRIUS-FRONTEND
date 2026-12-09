@@ -1,0 +1,83 @@
+<section class="panel repair-panel">
+        <div class="panel-title"><div><h2>Ремонт та обслуговування</h2><p>Вибір номерів, які тимчасово не готові для заселення</p></div></div>
+        <div class="repair-grid">
+          <div class="repair-rooms">
+            <span>Номери ({{tab.repairRoomIds().length}})</span>
+            <div class="room-checks">
+              @for(room of tab.rooms(); track room.id){
+                <label class="room-chip" [class.selected]="tab.repairRoomIds().includes(room.id)">
+                  <input type="checkbox" [checked]="tab.repairRoomIds().includes(room.id)" (change)="tab.toggleRepairRoom(room.id, $any($event.target).checked)" />
+                  <span>{{room.roomNumber}}</span>
+                </label>
+              }
+            </div>
+          </div>
+          <div class="repair-form">
+            <label>Тип
+              <select [(ngModel)]="tab.repairStatus">
+                @for(status of tab.repairStatuses; track status){<option [ngValue]="status">{{status}}</option>}
+              </select>
+            </label>
+            <app-stay-period-picker
+              label="Період ремонту"
+              [checkIn]="tab.repairStartAt()"
+              [checkOut]="tab.repairEndAt()"
+              (checkInChange)="tab.repairStartAt.set($event)"
+              (checkOutChange)="tab.repairEndAt.set($event)"
+            />
+            <label>Причина
+              <input placeholder="Заміна змішувача, фарбування..." [(ngModel)]="tab.repairReason" />
+            </label>
+            <button class="button primary" [disabled]="tab.saving()" (click)="tab.createRepair()">Поставити на ремонт</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title"><div><h2>Активні та заплановані ремонти</h2></div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Номер</th><th>Тип</th><th>Початок</th><th>Завершення</th><th>Причина</th><th>Стан</th><th></th></tr></thead>
+            <tbody>
+              @for(repair of tab.repairs(); track repair.id){
+                <tr>
+                  <td><strong>{{repair.roomNumber}}</strong></td>
+                  <td>{{repair.status}}</td>
+                  <td>{{repair.startAt | date:'dd.MM.yyyy HH:mm'}}</td>
+                  <td>{{repair.endAt | date:'dd.MM.yyyy HH:mm'}}</td>
+                  <td>{{repair.reason}}</td>
+                  <td>{{repair.completedAt ? 'Завершено' : 'Активний'}}</td>
+                  <td>
+                    @if(!repair.completedAt){
+                      <button class="button secondary small" [disabled]="tab.saving()" (click)="tab.startEditRepair(repair)">Редагувати</button>
+                      <button class="button secondary small" [disabled]="tab.saving()" (click)="tab.finishRepair(repair)">Завершити</button>
+                    }
+                  </td>
+                </tr>
+                @if(tab.editingRepairId() === repair.id){
+                  <tr class="repair-edit-row">
+                    <td colspan="7">
+                      <div class="repair-edit-form">
+                        <app-stay-period-picker
+                          label="Період ремонту"
+                          [checkIn]="tab.editingRepairStartAt()"
+                          [checkOut]="tab.editingRepairEndAt()"
+                          (checkInChange)="tab.editingRepairStartAt.set($event)"
+                          (checkOutChange)="tab.editingRepairEndAt.set($event)"
+                        />
+                        <label>Причина / коментар <input [(ngModel)]="tab.editingRepairReason" /></label>
+                        <div class="repair-edit-actions">
+                          <button class="button primary small" [disabled]="tab.saving()" (click)="tab.saveRepairEdit(repair)">Зберегти</button>
+                          <button class="button secondary small" [disabled]="tab.saving()" (click)="tab.cancelEditRepair()">Скасувати</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }@empty{
+                <tr><td colspan="7" class="empty">Ремонтів за обраний період немає.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>

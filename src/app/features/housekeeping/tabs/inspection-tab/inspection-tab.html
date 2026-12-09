@@ -1,0 +1,59 @@
+<section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>Перевірка якості прибирання</h2>
+            <p>Номери зі статусом «Прибрано», які очікують підтвердження перед заселенням</p>
+          </div>
+          <span class="room-count">{{tab.inspectionTasks().length}}</span>
+        </div>
+
+        @if(!tab.canInspect()){
+          <div class="alert error">Ваш поточний обліковий запис не має прав для підтвердження якості прибирання.</div>
+        }
+
+        @if(!tab.inspectionTasks().length){
+          <div class="empty">Немає номерів, що очікують перевірки.</div>
+        }@else{
+          <div class="inspection-grid">
+            @for(task of tab.inspectionTasks(); track task.id){
+              <article class="inspection-card">
+                <header>
+                  <div>
+                    <strong>Номер {{task.roomNumber}}</strong>
+                    <small class="sub">{{tab.taskTypeLabel(task.taskType)}} · Чек-лист {{task.checklistCompletedCount}}/{{task.checklistTotalCount}}</small>
+                  </div>
+                  <span class="status-badge" data-status="CLEANED">Очікує перевірки</span>
+                </header>
+                <div class="inspection-meta">
+                  <span>Виконавець: <strong>{{task.cleanedByName || task.assignedStaffName || ('Покоївка ' + task.attendantNumber)}}</strong></span>
+                  <span>Завершено: <strong>{{task.cleanedAt ? (task.cleanedAt | date:'dd.MM.yyyy HH:mm') : '—'}}</strong></span>
+                  @if(task.notes){<span>Примітка: {{task.notes}}</span>}
+                </div>
+
+                @if(tab.canInspect()){
+                  @if(tab.rejectingTaskId() === task.id){
+                    <div class="reject-box">
+                      <label>Причина повернення *
+                        <input [ngModel]="tab.rejectReason()" (ngModelChange)="tab.rejectReason.set($event)" placeholder="Напр. Не прибрано балкон / сліди на дзеркалі" />
+                      </label>
+                      <label>Додаткова примітка
+                        <input [ngModel]="tab.inspectNotes()" (ngModelChange)="tab.inspectNotes.set($event)" />
+                      </label>
+                      <div class="editor-actions">
+                        <button type="button" class="button secondary small" (click)="tab.rejectingTaskId.set(null)">Скасувати</button>
+                        <button type="button" class="button danger small" [disabled]="tab.saving()" (click)="tab.submitRejectInspection(task)">Повернути на доопрацювання</button>
+                      </div>
+                    </div>
+                  }@else{
+                    <div class="editor-actions">
+                      <button type="button" class="button secondary small" (click)="tab.openTaskDetails(task)">Чек-лист</button>
+                      <button type="button" class="button danger small" [disabled]="tab.saving()" (click)="tab.startRejectInspection(task)">Повернути</button>
+                      <button type="button" class="button primary small" [disabled]="tab.saving()" (click)="tab.approveInspection(task)">Підтвердити якість</button>
+                    </div>
+                  }
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>

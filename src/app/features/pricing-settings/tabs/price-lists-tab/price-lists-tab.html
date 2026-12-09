@@ -1,0 +1,160 @@
+<section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>{{tab.editingPriceList ? 'Редагування прайскуранта' : 'Прайскуранти готелю'}}</h2>
+            <p>Створюйте, клонуйте з % коригуванням або масово оновлюйте сезонні та святкові прайскуранти</p>
+          </div>
+        </div>
+
+        <form class="form-grid" (ngSubmit)="tab.savePriceList()">
+          <label>Назва прайскуранта<input name="plName" [(ngModel)]="tab.priceListForm.name" required maxlength="100" placeholder="Напр. Літній 2026"></label>
+          <label>Базова ціна проживання<input type="number" min="0.01" step="0.01" name="plBasePrice" [(ngModel)]="tab.priceListForm.basePrice" required></label>
+          <label>Валюта<input name="plCurrency" [(ngModel)]="tab.priceListForm.currency" required minlength="3" maxlength="3"></label>
+          <label>Активний
+            <select name="plActive" [(ngModel)]="tab.priceListForm.active">
+              <option [ngValue]="true">Так</option>
+              <option [ngValue]="false">Ні</option>
+            </select>
+          </label>
+          <label class="wide">Опис<input name="plDesc" [(ngModel)]="tab.priceListForm.description" maxlength="500"></label>
+          <button class="button primary">{{tab.editingPriceList ? 'Зберегти прайскурант' : 'Створити прайскурант'}}</button>
+          @if(tab.editingPriceList){
+            <button type="button" class="button secondary" (click)="tab.cancelPriceList()">Скасувати</button>
+          }
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Назва</th><th>Опис</th><th>Базова ціна</th><th>Валюта</th><th>Послуг</th><th>Активність</th><th></th></tr>
+            </thead>
+            <tbody>
+              @for(pl of tab.priceLists(); track pl.id){
+                <tr>
+                  <td>{{pl.name}}</td>
+                  <td>{{pl.description || '—'}}</td>
+                  <td>{{pl.basePrice | number:'1.2-2'}}</td>
+                  <td>{{pl.currency}}</td>
+                  <td>{{pl.itemCount}}</td>
+                  <td>{{pl.active ? 'Активний' : 'Неактивний'}}</td>
+                  <td>
+                    <button class="button secondary" (click)="tab.openPriceList(pl)">Послуги й ціни</button>
+                    <button class="button secondary" (click)="tab.startClonePriceList(pl)">Дублювати</button>
+                    <button class="button secondary" (click)="tab.editPriceList(pl)">Змінити</button>
+                    <button class="button danger" (click)="tab.deactivatePriceList(pl)">Деактивувати</button>
+                  </td>
+                </tr>
+              }@empty{
+                <tr><td colspan="7" class="empty">Прайскурантів ще немає. Створіть перший прайскурант вище.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if(tab.cloningSource(); as src){
+        <section class="panel">
+          <div class="panel-title">
+            <div>
+              <h2>Дублювання прайскуранта «{{src.name}}»</h2>
+              <p>Скопіює базову ціну та всі {{src.itemCount}} послуг із можливістю одразу змінити ціни у % чи фіксовано</p>
+            </div>
+            <button class="button secondary" (click)="tab.cloningSource.set(null)">Закрити</button>
+          </div>
+          <form class="inline-form" (ngSubmit)="tab.submitClonePriceList()">
+            <label>Нова назва<input name="cloneName" [(ngModel)]="tab.cloneForm.name" required maxlength="100"></label>
+            <label>Зміна (%)<input type="number" step="0.1" name="clonePct" [(ngModel)]="tab.cloneForm.percentDelta" placeholder="Напр. 15 або -10"></label>
+            <label>Фікс. зміна ({{src.currency}})<input type="number" step="1" name="cloneFix" [(ngModel)]="tab.cloneForm.fixedDelta"></label>
+            <label>Округлення до
+              <select name="cloneRound" [(ngModel)]="tab.cloneForm.roundTo">
+                <option [ngValue]="null">Без округлення</option>
+                <option [ngValue]="1">До 1</option>
+                <option [ngValue]="10">До 10</option>
+                <option [ngValue]="50">До 50</option>
+                <option [ngValue]="100">До 100</option>
+              </select>
+            </label>
+            <button class="button primary">Створити копію</button>
+          </form>
+        </section>
+      }
+
+      @if(tab.selectedPriceList(); as pl){
+        <section class="panel">
+          <div class="panel-title">
+            <div>
+              <h2>{{pl.name}} · послуги та ціни ({{pl.basePrice | number:'1.2-2'}} {{pl.currency}})</h2>
+              <p>Додавайте лише ті послуги, які мають діяти в цьому прайскуранті. Послуги поза списком не нараховуються.</p>
+            </div>
+            <button class="button secondary" (click)="tab.selectedPriceList.set(null)">Закрити</button>
+          </div>
+
+          <form class="inline-form" (ngSubmit)="tab.savePriceListItem()">
+            <label>Послуга
+              <select name="plFacility" [(ngModel)]="tab.priceListItemForm.facilityId" required>
+                <option [ngValue]="0" disabled>Оберіть послугу</option>
+                @for(f of tab.componentFacilities; track f.id){
+                  <option [ngValue]="f.id">{{f.name}} ({{f.unit}})</option>
+                }
+              </select>
+            </label>
+            <label>Ціна в прайскуранті ({{pl.currency}})
+              <input type="number" min="0" step="0.01" name="plItemPrice" [(ngModel)]="tab.priceListItemForm.price" required>
+            </label>
+            <button class="button primary">Зберегти послугу</button>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Послуга</th><th>Тип</th><th>Одиниця</th><th>Ціна в прайскуранті</th><th></th></tr></thead>
+              <tbody>
+                @for(item of pl.items; track item.id){
+                  <tr>
+                    <td>{{item.facilityName}}</td>
+                    <td>{{item.facilityType}}</td>
+                    <td>{{item.facilityUnit}}</td>
+                    <td>{{item.price | number:'1.2-2'}} {{pl.currency}}</td>
+                    <td>
+                      <button class="button secondary" (click)="tab.editPriceListItem(item.facilityId, item.price)">Змінити ціну</button>
+                      <button class="button danger" (click)="tab.removePriceListItem(item.facilityId, item.facilityName)">Прибрати</button>
+                    </td>
+                  </tr>
+                }@empty{
+                  <tr><td colspan="5" class="empty">У цьому прайскуранті ще немає послуг (діє лише базова ціна проживання).</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="section-divider">
+            <h3>Масове коригування цін у прайскуранті «{{pl.name}}»</h3>
+            <p>Швидка зміна базової ціни та/або цін усіх послуг у цьому прайскуранті.</p>
+          </div>
+          <form class="inline-form" (ngSubmit)="tab.submitAdjustPriceList()">
+            <label>Зміна (%)<input type="number" step="0.1" name="adjPct" [(ngModel)]="tab.adjustForm.percentDelta"></label>
+            <label>Фікс. зміна<input type="number" step="1" name="adjFix" [(ngModel)]="tab.adjustForm.fixedDelta"></label>
+            <label>Округлення
+              <select name="adjRound" [(ngModel)]="tab.adjustForm.roundTo">
+                <option [ngValue]="null">Ні</option>
+                <option [ngValue]="1">До 1</option>
+                <option [ngValue]="10">До 10</option>
+                <option [ngValue]="50">До 50</option>
+                <option [ngValue]="100">До 100</option>
+              </select>
+            </label>
+            <label>Базова ціна
+              <select name="adjBase" [(ngModel)]="tab.adjustForm.includeBasePrice">
+                <option [ngValue]="true">Так</option>
+                <option [ngValue]="false">Ні</option>
+              </select>
+            </label>
+            <label>Послуги
+              <select name="adjItems" [(ngModel)]="tab.adjustForm.includeItems">
+                <option [ngValue]="true">Так</option>
+                <option [ngValue]="false">Ні</option>
+              </select>
+            </label>
+            <button class="button primary">Застосувати</button>
+          </form>
+        </section>
+      }

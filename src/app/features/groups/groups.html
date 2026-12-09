@@ -2,7 +2,7 @@
   @if (workspaceOpen()) {
     <nav class="group-tabs" aria-label="Розділи групового бронювання">
       @for (tab of tabs; track tab.id) {
-        <a class="group-tab" [class.disabled]="!selectedGroup() && tab.id !== 'group-card'" [attr.aria-disabled]="!selectedGroup() && tab.id !== 'group-card'" [routerLink]="selectedGroup() ? ['/groups', selectedGroup()?.group?.id, tab.id] : tab.id === 'group-card' ? ['/groups'] : null" routerLinkActive="active">{{ tab.label }}</a>
+        <a class="group-tab" [class.disabled]="!selectedGroup() && tab.id !== 'group-card'" [attr.aria-disabled]="!selectedGroup() && tab.id !== 'group-card'" [routerLink]="selectedGroup() ? ['/groups', selectedGroup()?.group?.id, tab.id] : tab.id === 'group-card' ? ['/groups'] : null" routerLinkActive="active" ariaCurrentWhenActive="page">{{ tab.label }}</a>
       }
     </nav>
   }

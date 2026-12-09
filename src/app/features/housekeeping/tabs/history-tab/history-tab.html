@@ -1,0 +1,42 @@
+<section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>Журнал операцій Housekeeping</h2>
+            <p>Усі дії: призначення, початок/завершення, чек-листи, перевірки та повернення</p>
+          </div>
+          <label class="inline-search">
+            <input type="search" placeholder="Пошук за номером, подією, працівником..." [ngModel]="tab.logFilter()" (ngModelChange)="tab.logFilter.set($event)" />
+          </label>
+        </div>
+
+        @if(!tab.filteredLogs().length){
+          <div class="empty">Записів історії ще немає.</div>
+        }@else{
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Час</th>
+                  <th>Номер</th>
+                  <th>Подія</th>
+                  <th>Було → Стало</th>
+                  <th>Працівник / Користувач</th>
+                  <th>Примітка</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for(log of tab.filteredLogs(); track log.id){
+                  <tr>
+                    <td>{{log.occurredAt | date:'dd.MM.yyyy HH:mm:ss'}}</td>
+                    <td><strong>{{log.roomNumber ? '№' + log.roomNumber : '—'}}</strong></td>
+                    <td>{{tab.logEventLabel(log.eventType)}}</td>
+                    <td>{{log.previousState || '—'}} → {{log.newState || '—'}}</td>
+                    <td>{{log.staffName || log.actorEmail || '—'}}</td>
+                    <td>{{log.note || '—'}}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>

@@ -17,7 +17,8 @@ const reservationTabRoutes: Routes = [
   { path: 'accrual', data: { preserveTabState: true }, loadComponent: () => import('./features/reservation-details/tabs/accrual-tab/accrual-tab').then(m => m.AccrualTab) },
   { path: 'registration-form', data: { preserveTabState: true }, loadComponent: () => import('./features/reservation-details/tabs/registration-form-tab/registration-form-tab').then(m => m.RegistrationFormTab) },
   { path: 'confirmation', data: { preserveTabState: true }, loadComponent: () => import('./features/reservation-details/tabs/confirmation-tab/confirmation-tab').then(m => m.ConfirmationTab) },
-  { path: 'key-cards', data: { preserveTabState: true }, loadComponent: () => import('./features/reservation-details/tabs/key-cards-tab/key-cards-tab').then(m => m.KeyCardsTab) }
+  { path: 'key-cards', data: { preserveTabState: true }, loadComponent: () => import('./features/reservation-details/tabs/key-cards-tab/key-cards-tab').then(m => m.KeyCardsTab) },
+  { path: '**', redirectTo: 'reservation' }
 ];
 
 export const routes: Routes = [
@@ -72,7 +73,8 @@ export const routes: Routes = [
             { path: 'registration-cards', data: { preserveTabState: true }, loadComponent: () => import('./features/groups/tabs/registration-cards-tab/registration-cards-tab').then(m => m.RegistrationCardsTab) },
             { path: 'guests', data: { preserveTabState: true }, loadComponent: () => import('./features/groups/tabs/guests-tab/guests-tab').then(m => m.GuestsTab) },
             { path: 'key-management', data: { preserveTabState: true }, loadComponent: () => import('./features/groups/tabs/key-management-tab/key-management-tab').then(m => m.KeyManagementTab) },
-            { path: 'events', data: { preserveTabState: true }, loadComponent: () => import('./features/groups/tabs/events-tab/events-tab').then(m => m.EventsTab) }
+            { path: 'events', data: { preserveTabState: true }, loadComponent: () => import('./features/groups/tabs/events-tab/events-tab').then(m => m.EventsTab) },
+            { path: '**', redirectTo: 'group-card' }
           ] }
         ]
       },
@@ -88,7 +90,8 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'information' },
           { path: 'information', data: { preserveTabState: true }, loadComponent: () => import('./features/hotel-settings/tabs/hotel-information-tab/hotel-information-tab').then(m => m.HotelInformationTab) },
           { path: 'rooms', data: { preserveTabState: true }, loadComponent: () => import('./features/hotel-settings/tabs/rooms-tab/rooms-tab').then(m => m.RoomsTab) },
-          { path: 'users', data: { preserveTabState: true }, canActivate: [canManageHotelUsers], loadComponent: () => import('./features/hotel-settings/tabs/users-tab/users-tab').then(m => m.UsersTab) }
+          { path: 'users', data: { preserveTabState: true }, canActivate: [canManageHotelUsers], loadComponent: () => import('./features/hotel-settings/tabs/users-tab/users-tab').then(m => m.UsersTab) },
+          { path: '**', redirectTo: 'information' }
         ]
       },
       {
@@ -96,10 +99,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pricing-settings/pricing-settings').then(m => m.PricingSettings),
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'rates' },
-          { path: 'rates', data: { templateKey: 'rates' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) },
-          { path: 'price-lists', data: { templateKey: 'priceLists' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) },
-          { path: 'calendar', data: { templateKey: 'calendar' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) },
-          { path: 'facilities', data: { templateKey: 'facilities' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) }
+          { path: 'rates', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/rates-tab/rates-tab').then(m => m.RatesTab) },
+          { path: 'price-lists', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/price-lists-tab/price-lists-tab').then(m => m.PriceListsTab) },
+          { path: 'calendar', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/calendar-tab/calendar-tab').then(m => m.CalendarTab) },
+          { path: 'facilities', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/facilities-tab/facilities-tab').then(m => m.FacilitiesTab) },
+          { path: '**', redirectTo: 'rates' }
         ]
       },
       {
@@ -107,15 +111,17 @@ export const routes: Routes = [
         loadComponent: () => import('./features/housekeeping/housekeeping').then(m => m.Housekeeping),
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'overview' },
-          { path: 'overview', data: { templateKey: 'overview' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) },
-          { path: 'tasks', data: { templateKey: 'tasks' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) },
-          { path: 'repairs', data: { templateKey: 'repairs' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) },
-          { path: 'inspection', data: { templateKey: 'inspection' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) },
-          { path: 'history', data: { templateKey: 'history' }, loadComponent: () => import('./core/routing/template-route-outlet').then(m => m.TemplateRouteOutlet) }
+          { path: 'overview', data: { preserveTabState: true }, loadComponent: () => import('./features/housekeeping/tabs/overview-tab/overview-tab').then(m => m.HousekeepingOverviewTab) },
+          { path: 'tasks', data: { preserveTabState: true }, loadComponent: () => import('./features/housekeeping/tabs/tasks-tab/tasks-tab').then(m => m.HousekeepingTasksTab) },
+          { path: 'repairs', data: { preserveTabState: true }, loadComponent: () => import('./features/housekeeping/tabs/repairs-tab/repairs-tab').then(m => m.HousekeepingRepairsTab) },
+          { path: 'inspection', data: { preserveTabState: true }, loadComponent: () => import('./features/housekeeping/tabs/inspection-tab/inspection-tab').then(m => m.HousekeepingInspectionTab) },
+          { path: 'history', data: { preserveTabState: true }, loadComponent: () => import('./features/housekeeping/tabs/history-tab/history-tab').then(m => m.HousekeepingHistoryTab) },
+          { path: '**', redirectTo: 'overview' }
         ]
       },
+      { path: 'reports', pathMatch: 'full', redirectTo: 'reports/manager' },
       {
-        path: 'reports',
+        path: 'reports/:reportId',
         loadComponent: () => import('./features/reports/reports').then(m => m.Reports)
       },
       {

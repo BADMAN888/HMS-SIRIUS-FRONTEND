@@ -1,0 +1,76 @@
+@if(tab.dashboard(); as d){
+        <section class="kpi-grid">
+          <article class="kpi-card"><span>Усього номерів</span><strong>{{d.totalRooms}}</strong></article>
+          <article class="kpi-card warn"><span>Потребують прибирання</span><strong>{{d.dirtyRooms}}</strong></article>
+          <article class="kpi-card info"><span>У процесі прибирання</span><strong>{{d.cleaningRooms}}</strong></article>
+          <article class="kpi-card accent"><span>Очікують перевірки</span><strong>{{d.awaitingInspectionRooms}}</strong></article>
+          <article class="kpi-card ok"><span>Готові до заселення</span><strong>{{d.readyRooms}}</strong></article>
+          <article class="kpi-card muted"><span>На ремонті</span><strong>{{d.repairRooms}}</strong></article>
+          <article class="kpi-card"><span>Завдань на дату</span><strong>{{d.totalTasksToday}}</strong></article>
+          <article class="kpi-card ok"><span>Завершено</span><strong>{{d.completedTasksToday}}</strong></article>
+          <article class="kpi-card danger"><span>Прострочено</span><strong>{{d.overdueTasksToday}}</strong></article>
+        </section>
+      }
+
+      <section class="panel">
+        <div class="panel-title">
+          <div>
+            <h2>Усі номери готелю</h2>
+            <p>Оперативна зміна статусу будь-якого номера</p>
+          </div>
+          <span class="room-count">{{tab.filteredRooms().length}} / {{tab.rooms().length}}</span>
+        </div>
+
+        <div class="filters">
+          <label>Пошук номера
+            <input type="search" placeholder="Напр. 204" [ngModel]="tab.query()" (ngModelChange)="tab.query.set($event)" />
+          </label>
+          <label>Поверх
+            <select [ngModel]="tab.floorFilter()" (ngModelChange)="tab.floorFilter.set($event)">
+              <option value="">Усі поверхи</option>
+              @for(floor of tab.floors(); track floor){<option [value]="floor">{{floor}} поверх</option>}
+            </select>
+          </label>
+        </div>
+
+        @if(tab.loading()){
+          <div class="empty">Завантаження номерів…</div>
+        }@else if(!tab.filteredRooms().length){
+          <div class="empty">Номерів не знайдено.</div>
+        }@else{
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Номер</th>
+                  <th>Поверх</th>
+                  <th>Корпус</th>
+                  <th>Чистота</th>
+                  <th>Статус номера</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for(room of tab.filteredRooms(); track room.id){
+                  <tr>
+                    <td><strong>№{{room.roomNumber}}</strong></td>
+                    <td>{{room.floor}}</td>
+                    <td>{{room.building || '—'}}</td>
+                    <td>
+                      <span class="status-badge" [attr.data-status]="room.clean ? 'INSPECTED' : 'SKIPPED'">
+                        {{room.clean ? 'Чистий' : 'Потребує прибирання'}}
+                      </span>
+                    </td>
+                    <td>
+                      <select [ngModel]="room.status" (ngModelChange)="tab.roomStatusChanged(room, $event)" [disabled]="tab.saving()">
+                        @for(st of tab.roomStatuses; track st){
+                          <option [ngValue]="st">{{tab.roomStatusLabel(st)}}</option>
+                        }
+                      </select>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
