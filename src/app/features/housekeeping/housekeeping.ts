@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, of, throwError } from 'rxjs';
 import { RoomResponse } from '../../core/models/hotel/room-response.model';
@@ -30,17 +30,23 @@ import { HousekeepingService } from '../../core/services/housekeeping.service';
 import { MeService } from '../../core/services/me.service';
 import { StayPeriodPicker } from '../../shared/stay-period-picker/stay-period-picker';
 import { DatePicker } from '../../shared/date-picker/date-picker';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 
 type HousekeepingTab = 'overview' | 'tasks' | 'repairs' | 'inspection' | 'history';
 
 @Component({
   selector: 'app-housekeeping',
   standalone: true,
-  imports: [FormsModule, DatePipe, StayPeriodPicker, DatePicker],
+  imports: [FormsModule, DatePipe, StayPeriodPicker, DatePicker, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './housekeeping.html',
   styleUrl: './housekeeping.scss'
 })
 export class Housekeeping implements OnInit {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly hotelContext = inject(HotelContextService);
   private readonly roomApi = inject(RoomService);
   private readonly reservationApi = inject(ReservationService);
@@ -58,7 +64,7 @@ export class Housekeeping implements OnInit {
   readonly dashboard = signal<HousekeepingDashboardResponse | null>(null);
   readonly staff = signal<HousekeepingStaffResponse[]>([]);
   readonly logs = signal<HousekeepingLogResponse[]>([]);
-  readonly activeTab = signal<HousekeepingTab>('overview');
+  readonly routeSection = signal<HousekeepingTab>('overview');
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -107,7 +113,7 @@ export class Housekeeping implements OnInit {
       if (hotelId === this.lastLoadedHotelId) return;
       this.lastLoadedHotelId = hotelId;
       this.clearHotelData();
-      if (hotelId !== null) this.loadAll();
+      if (hotelId !== null) { this.loadAll(); if (this.routeSection() === 'history') this.loadLogs(hotelId); }
     });
   }
 
@@ -172,6 +178,8 @@ export class Housekeeping implements OnInit {
   ));
 
   ngOnInit(): void {
+    this.syncSectionFromUrl();
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncSectionFromUrl());
     this.loading.set(true);
     this.meApi.getMe().subscribe({
       next: me => {
@@ -191,13 +199,15 @@ export class Housekeeping implements OnInit {
     this.loadAll();
   }
 
-  selectTab(tab: HousekeepingTab): void {
-    if (this.activeTab() === tab) return;
-    this.activeTab.set(tab);
-    this.error.set('');
-    const hotelId = this.hotelId();
-    if (!hotelId) return;
-    if (tab === 'history') this.loadLogs(hotelId);
+  selectTab(tab: HousekeepingTab): void { void this.router.navigate([tab], { relativeTo: this.route }); }
+
+  private syncSectionFromUrl(): void {
+    const section = this.router.url.split('?')[0].split('/').filter(Boolean).at(-1) as HousekeepingTab | undefined;
+    if (!section || !['overview', 'tasks', 'repairs', 'inspection', 'history'].includes(section)) return;
+    const changed = this.routeSection() !== section;
+    this.routeSection.set(section);
+    if (changed) this.error.set('');
+    if (section === 'history' && changed) { const hotelId = this.hotelId(); if (hotelId !== null) this.loadLogs(hotelId); }
   }
 
   loadAll(preserveNotice = false): void {

@@ -2,36 +2,10 @@
   @if (workspaceOpen()) {
     <nav class="group-tabs" aria-label="Розділи групового бронювання">
       @for (tab of tabs; track tab.id) {
-        <button
-          type="button"
-          class="group-tab"
-          [class.active]="activeTab() === tab.id"
-          [disabled]="!selectedGroup() && tab.id !== 'group-card'"
-          [attr.aria-current]="activeTab() === tab.id ? 'page' : null"
-          (click)="selectTab(tab.id)"
-        >{{ tab.label }}</button>
+        <a class="group-tab" [class.disabled]="!selectedGroup() && tab.id !== 'group-card'" [attr.aria-disabled]="!selectedGroup() && tab.id !== 'group-card'" [routerLink]="selectedGroup() ? ['/groups', selectedGroup()?.group?.id, tab.id] : tab.id === 'group-card' ? ['/groups'] : null" routerLinkActive="active">{{ tab.label }}</a>
       }
     </nav>
   }
 
-  <section class="tab-content">
-    <app-group-card-tab
-      [hidden]="workspaceOpen() && activeTab() !== 'group-card'"
-      (selectedGroupChange)="updateSelectedGroup($event)"
-      (workspaceRequest)="handleWorkspaceRequest($event)"
-    />
-
-    @if (workspaceOpen()) {
-      @switch (activeTab()) {
-        @case ('accrual-transfer') { <app-accrual-transfer-tab [group]="selectedGroup()" /> }
-        @case ('accruals') { <app-accruals-tab [group]="selectedGroup()" /> }
-        @case ('confirmation') { <app-confirmation-tab [group]="selectedGroup()" /> }
-        @case ('cancellation') { <app-cancellation-tab [group]="selectedGroup()" /> }
-        @case ('registration-cards') { <app-registration-cards-tab [group]="selectedGroup()" /> }
-        @case ('guests') { <app-guests-tab [group]="selectedGroup()" /> }
-        @case ('key-management') { <app-key-management-tab [group]="selectedGroup()" /> }
-        @case ('events') { <app-events-tab [group]="selectedGroup()" /> }
-      }
-    }
-  </section>
+  <section class="tab-content"><router-outlet (activate)="onTabActivate($event)" (deactivate)="onTabDeactivate()" /></section>
 </main>

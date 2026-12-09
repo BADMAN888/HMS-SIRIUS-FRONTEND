@@ -1,21 +1,20 @@
 ﻿import { environment } from '../../../environments/environment';
 
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, finalize, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, finalize, shareReplay, tap } from 'rxjs';
 
 import { AuthRequest } from '../models/auth/auth-request.model';
 import { AuthResponse } from '../models/auth/auth-response.model';
-import { RefreshTokenRequest } from '../models/auth/refresh-token-request.model';
+import { PreserveTabRouteReuseStrategy } from '../routing/preserve-tab-route-reuse-strategy';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
+  private readonly tabRouteReuse = inject(PreserveTabRouteReuseStrategy);
 
-  private readonly tokenKey = 'access_token';
-  private readonly refreshTokenKey = 'refresh_token';
   private readonly apiUrl = `${environment.apiUrl}/auth`;
   private refreshRequest$: Observable<AuthResponse> | null = null;
 
@@ -26,13 +25,17 @@ export class AuthService {
   constructor(
     private readonly http: HttpClient,
     private readonly router: Router
-  ) {}
+  ) {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+  }
 
   register(request: AuthRequest): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(
         `${this.apiUrl}/register`,
-        request
+        request,
+        { withCredentials: true }
       )
       .pipe(
         tap(response => {
@@ -48,7 +51,8 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(
         `${this.apiUrl}/login`,
-        request
+        request,
+        { withCredentials: true }
       )
       .pipe(
         tap(response => {
@@ -65,29 +69,15 @@ export class AuthService {
       return this.refreshRequest$;
     }
 
-    const refreshToken = this.getRefreshToken();
-
-    if (!refreshToken) {
-      return throwError(
-        () => new Error('Refresh token is missing')
-      );
-    }
-
-    const payload: RefreshTokenRequest = {
-      refreshToken
-    };
-
     const request$ = this.http
       .post<AuthResponse>(
         `${this.apiUrl}/refresh`,
-        payload
+        {},
+        { withCredentials: true, headers: { 'X-Refresh-Request': '1' } }
       )
       .pipe(
         tap(response => {
-          this.setTokens(
-            response.token,
-            response.refreshToken
-          );
+          this.setTokens(response.token);
         }),
         finalize(() => {
           if (this.refreshRequest$ === request$) {
@@ -102,41 +92,30 @@ export class AuthService {
   }
 
   getToken(): string | null {
-    return localStorage.getItem(this.tokenKey);
-  }
-
-  getRefreshToken(): string | null {
-    return localStorage.getItem(this.refreshTokenKey);
+    return this.accessToken;
   }
 
   setTokens(
     token: string,
-    refreshToken: string
+    _refreshToken?: string | null
   ): void {
-    localStorage.setItem(this.tokenKey, token);
-    localStorage.setItem(this.refreshTokenKey, refreshToken);
+    this.accessToken = token;
 
     this.isAuthenticated.set(true);
   }
 
   clearToken(): void {
-    localStorage.removeItem(this.tokenKey);
-    localStorage.removeItem(this.refreshTokenKey);
+    this.tabRouteReuse.clear();
+    this.accessToken = null;
 
     this.isAuthenticated.set(false);
   }
 
   logout(): void {
-    const refreshToken = this.getRefreshToken();
     this.clearToken();
 
-    if (!refreshToken) {
-      void this.router.navigate(['/login']);
-      return;
-    }
-
     this.http
-      .post<void>(`${this.apiUrl}/logout`, { refreshToken })
+      .post<void>(`${this.apiUrl}/logout`, {}, { withCredentials: true, headers: { 'X-Refresh-Request': '1' } })
       .pipe(
         finalize(() => {
           this.clearToken();
@@ -148,10 +127,6 @@ export class AuthService {
 
   hasToken(): boolean {
     return !!this.getToken();
-  }
-
-  hasRefreshToken(): boolean {
-    return !!this.getRefreshToken();
   }
 
   hasValidToken(): boolean {
@@ -184,4 +159,6 @@ export class AuthService {
       return true;
     }
   }
+
+  private accessToken: string | null = null;
 }

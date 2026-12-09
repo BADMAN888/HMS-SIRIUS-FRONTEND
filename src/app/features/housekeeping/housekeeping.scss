@@ -26,7 +26,7 @@
   padding-bottom: 10px;
 }
 
-.details-tabs button {
+.details-tabs button,.details-tabs a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -39,9 +39,11 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
 }
 
-.details-tabs button.active {
+.details-tabs button.active,
+.details-tabs a.active {
   background: #1769aa;
   border-color: #2c88cf;
   color: #fff;

@@ -425,6 +425,12 @@ export class GroupCardTab implements OnInit {
     });
   }
 
+  restoreGroupDetails(details: GroupBookingDetails): void {
+    this.selected.set(details);
+    this.isCreateMode.set(false);
+    this.populateGroupFields(details);
+  }
+
   startCreateGroup(): void {
     this.selected.set(null);
     this.selectedGroupChange.emit(null);

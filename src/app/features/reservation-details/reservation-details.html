@@ -1,93 +1,13 @@
 <div class="reservation-details-page">
   <nav class="details-tabs" aria-label="Вкладки бронювання">
-    <button
-      type="button"
-      [class.active]="activeTab() === 'reservation'"
-      (click)="selectTab('reservation')"
-    >
-      <mat-icon>event_note</mat-icon>
-      <span>Бронювання</span>
-    </button>
-
-    <button
-      type="button"
-      [class.active]="activeTab() === 'profiles'"
-      (click)="selectTab('profiles')"
-    >
-      <mat-icon>groups</mat-icon>
-      <span>Профайли</span>
-    </button>
-
-    <button
-      type="button"
-      [class.active]="activeTab() === 'accrual'"
-      (click)="selectTab('accrual')"
-    >
-      <mat-icon>payments</mat-icon>
-      <span>Нарахування</span>
-    </button>
-
-    <button
-      type="button"
-      [class.active]="activeTab() === 'registration-form'"
-      (click)="selectTab('registration-form')"
-    >
-      <mat-icon>badge</mat-icon>
-      <span>Реєстраційна форма</span>
-    </button>
-
-    <button
-      type="button"
-      [class.active]="activeTab() === 'confirmation'"
-      (click)="selectTab('confirmation')"
-    >
-      <mat-icon>mark_email_read</mat-icon>
-      <span>Підтвердження</span>
-    </button>
-
-    <button
-      type="button"
-      [class.active]="activeTab() === 'key-cards'"
-      (click)="selectTab('key-cards')"
-    >
-      <mat-icon>key</mat-icon>
-      <span>Ключ-картки</span>
-    </button>
+    <a routerLink="reservation" routerLinkActive="active"><mat-icon>event_note</mat-icon><span>Бронювання</span></a>
+    <a routerLink="profiles" routerLinkActive="active"><mat-icon>groups</mat-icon><span>Профайли</span></a>
+    <a routerLink="accrual" routerLinkActive="active"><mat-icon>payments</mat-icon><span>Нарахування</span></a>
+    <a routerLink="registration-form" routerLinkActive="active"><mat-icon>badge</mat-icon><span>Реєстраційна форма</span></a>
+    <a routerLink="confirmation" routerLinkActive="active"><mat-icon>mark_email_read</mat-icon><span>Підтвердження</span></a>
+    <a routerLink="key-cards" routerLinkActive="active"><mat-icon>key</mat-icon><span>Ключ-картки</span></a>
   </nav>
-
-  <main class="tab-content">
-    <app-reservation-tab
-      [hidden]="activeTab() !== 'reservation'"
-      [active]="activeTab() === 'reservation'"
-      (createGuestProfile)="createGuestProfile($event)"
-      (openGuestProfile)="openGuestProfile($event)"
-      (openHistory)="openHistory()"
-    />
-    <app-profiles-tab
-      [hidden]="activeTab() !== 'profiles'"
-      [active]="activeTab() === 'profiles'"
-      [profileToSelect]="profileToSelect()"
-      (returnToReservation)="returnToReservation()"
-    />
-
-    @switch (activeTab()) {
-      @case ('accrual') {
-        <app-accrual-tab />
-      }
-
-      @case ('registration-form') {
-        <app-registration-form-tab />
-      }
-
-      @case ('confirmation') {
-        <app-confirmation-tab />
-      }
-
-      @case ('key-cards') {
-        <app-key-cards-tab />
-      }
-    }
-  </main>
+  <main class="tab-content"><router-outlet (activate)="onTabActivate($event)" (deactivate)="onTabDeactivate($event)" /></main>
 </div>
 
 @if (historyOpen()) {

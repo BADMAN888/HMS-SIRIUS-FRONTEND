@@ -122,7 +122,7 @@ export class HotelGrid implements OnInit {
 
     this.syncDateInputs();
     this.updateDays();
-    this.hotelContext.loadHotels().subscribe({ error: error => { this.error = error?.error?.message ?? 'РќРµ РІРґР°Р»РѕСЃСЏ Р·Р°РІР°РЅС‚Р°Р¶РёС‚Рё РґРѕСЃС‚СѓРїРЅС– РіРѕС‚РµР»С–.'; this.cdr.detectChanges(); } });
+    this.hotelContext.loadHotels().subscribe({ error: error => { this.error = error?.error?.message ?? 'Не вдалося завантажити доступні готелі.'; this.cdr.detectChanges(); } });
   }
 
   movePeriod(offset: number): void {
@@ -145,14 +145,14 @@ export class HotelGrid implements OnInit {
 
   applyDateRange(): void {
     if (!this.startDateValue) {
-      this.error = 'Р’РёР±РµСЂРё РїРѕС‡Р°С‚РєРѕРІСѓ РґР°С‚Сѓ.';
+      this.error = 'Виберіть початкову дату.';
       return;
     }
 
     const start = this.parseInputDate(this.startDateValue);
 
     if (Number.isNaN(start.getTime())) {
-      this.error = 'Р’РєР°Р¶Рё РєРѕСЂРµРєС‚РЅСѓ РґР°С‚Сѓ.';
+      this.error = 'Вкажіть коректну дату.';
       return;
     }
 
@@ -182,11 +182,11 @@ export class HotelGrid implements OnInit {
     ));
   }
 
-  private loadGrid(): void {
+  private loadGrid(showLoading = true): void {
     const hotelId = this.hotelContext.selectedHotelId();
     if (hotelId === null) { this.rooms.set([]); this.loading = false; return; }
     const requestVersion = ++this.gridRequestVersion;
-    this.loading = true;
+    this.loading = showLoading;
     this.error = '';
     this.cdr.detectChanges();
 
@@ -199,7 +199,7 @@ export class HotelGrid implements OnInit {
         catchError(error => {
           if (requestVersion === this.gridRequestVersion && this.hotelContext.selectedHotelId() === hotelId) {
             this.rooms.set([]);
-            this.error = apiErrorMessage(error, 'РќРµ РІРґР°Р»РѕСЃСЏ Р·Р°РІР°РЅС‚Р°Р¶РёС‚Рё С€Р°С…РјР°С‚РєСѓ.');
+            this.error = apiErrorMessage(error, 'Не вдалося завантажити шахматку.');
           }
 
           return of(null);
@@ -252,7 +252,7 @@ export class HotelGrid implements OnInit {
   }
 
   getRepairLabel(repair: HotelGridRepairResponse): string {
-    return repair.status === 'OUT_OF_ORDER' ? 'Р РµРјРѕРЅС‚ (OOO)' : 'Р РµРјРѕРЅС‚ (OOS)';
+    return repair.status === 'OUT_OF_ORDER' ? 'Ремонт (OOO)' : 'Ремонт (OOS)';
   }
 
   formatRepairRange(repair: HotelGridRepairResponse): string {
@@ -283,7 +283,7 @@ export class HotelGrid implements OnInit {
         this.cdr.detectChanges();
       },
       error: error => {
-        this.error = apiErrorMessage(error, 'РќРµ РІРґР°Р»РѕСЃСЏ Р·РјС–РЅРёС‚Рё СЃС‚Р°С‚СѓСЃ РЅРѕРјРµСЂР°.');
+        this.error = apiErrorMessage(error, 'Не вдалося змінити статус номера.');
         this.updatingRoomStatus.delete(room.id);
         this.cdr.detectChanges();
       }
@@ -440,7 +440,8 @@ export class HotelGrid implements OnInit {
     this.reservationService.changeRoom(reservation.id, roomId).subscribe({
       next: () => {
         this.movingReservationId = null;
-        this.loadGrid();
+        // Keep the existing grid mounted while refreshing after the room change.
+        this.loadGrid(false);
       },
       error: error => {
         this.movingReservationId = null;

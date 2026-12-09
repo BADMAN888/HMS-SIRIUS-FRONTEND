@@ -8,28 +8,23 @@
   @if(notice()){<div class="alert success">{{notice()}}</div>}
 
   <nav class="details-tabs" aria-label="Вкладки housekeeping">
-    <button type="button" [class.active]="activeTab() === 'overview'" (click)="selectTab('overview')">
-      <span>Огляд</span>
-    </button>
-    <button type="button" [class.active]="activeTab() === 'tasks'" (click)="selectTab('tasks')">
+    <a routerLink="overview" routerLinkActive="active">
+      <span>Огляд</span></a>
+    <a routerLink="tasks" routerLinkActive="active">
       <span>Завдання</span>
-      <span class="tab-badge">{{plan()?.tasks?.length ?? 0}}</span>
-    </button>
-    <button type="button" [class.active]="activeTab() === 'repairs'" (click)="selectTab('repairs')">
+      <span class="tab-badge">{{plan()?.tasks?.length ?? 0}}</span></a>
+    <a routerLink="repairs" routerLinkActive="active">
       <span>Ремонти</span>
-      <span class="tab-badge">{{activeRepairsCount()}}</span>
-    </button>
-    <button type="button" [class.active]="activeTab() === 'inspection'" (click)="selectTab('inspection')">
+      <span class="tab-badge">{{activeRepairsCount()}}</span></a>
+    <a routerLink="inspection" routerLinkActive="active">
       <span>Перевірка</span>
-      <span class="tab-badge">{{inspectionTasks().length}}</span>
-    </button>
-    <button type="button" [class.active]="activeTab() === 'history'" (click)="selectTab('history')">
-      <span>Історія</span>
-    </button>
+      <span class="tab-badge">{{inspectionTasks().length}}</span></a>
+    <a routerLink="history" routerLinkActive="active">
+      <span>Історія</span></a>
   </nav>
 
   <div class="tab-content">
-    @if(activeTab() === 'overview'){
+    <ng-template #overviewTemplate>
       @if(dashboard(); as d){
         <section class="kpi-grid">
           <article class="kpi-card"><span>Усього номерів</span><strong>{{d.totalRooms}}</strong></article>
@@ -106,10 +101,10 @@
           </div>
         }
       </section>
-    }
+    </ng-template>
 
     <!-- 2. ЗАВДАННЯ -->
-    @if(activeTab() === 'tasks'){
+    <ng-template #tasksTemplate>
       <section class="plan-controls panel">
         <div>
           <h2>Оперативний стан та формування плану</h2>
@@ -296,11 +291,11 @@
           </div>
         }
       </section>
-    }
+    </ng-template>
 
     <!-- 3. РЕМОНТИ -->
     <!-- 4. ПЕРЕВІРКА ЯКОСТІ -->
-    @if(activeTab() === 'inspection'){
+    <ng-template #inspectionTemplate>
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -360,10 +355,10 @@
           </div>
         }
       </section>
-    }
+    </ng-template>
 
     <!-- 5. РЕМОНТИ -->
-    @if(activeTab() === 'repairs'){
+    <ng-template #repairsTemplate>
       <section class="panel repair-panel">
         <div class="panel-title"><div><h2>Ремонт та обслуговування</h2><p>Вибір номерів, які тимчасово не готові для заселення</p></div></div>
         <div class="repair-grid">
@@ -447,10 +442,10 @@
           </table>
         </div>
       </section>
-    }
+    </ng-template>
 
     <!-- 6. ІСТОРІЯ -->
-    @if(activeTab() === 'history'){
+    <ng-template #historyTemplate>
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -493,7 +488,8 @@
           </div>
         }
       </section>
-    }
+    </ng-template>
+    <router-outlet [routerOutletData]="{ overview: overviewTemplate, tasks: tasksTemplate, inspection: inspectionTemplate, repairs: repairsTemplate, history: historyTemplate }" />
   </div>
 
   <!-- МОДАЛЬНА КАРТКА ЗАВДАННЯ -->

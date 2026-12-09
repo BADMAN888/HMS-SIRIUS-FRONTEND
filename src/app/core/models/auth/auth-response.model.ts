@@ -1,4 +1,4 @@
 export interface AuthResponse {
   token: string;
-  refreshToken: string;
+  refreshToken?: string | null;
 }

@@ -93,6 +93,7 @@ export class ProfilesTab implements OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
+  private get reservationRoute(): ActivatedRoute { return this.route.parent ?? this.route; }
   private readonly router = inject(Router);
   private readonly profileService = inject(ProfileService);
   private readonly guestDocumentService = inject(GuestDocumentService);
@@ -379,12 +380,12 @@ export class ProfilesTab implements OnInit {
 
   ngOnInit(): void {
     this.initialized = true;
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => this.loadRoute(params.get('id')));
+    this.reservationRoute.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => this.loadRoute(params.get('id')));
   }
 
   private refreshOnTabActivation(): void {
     if (this.creatingProfile()) return;
-    const reservationId = Number(this.route.snapshot.paramMap.get('id'));
+    const reservationId = Number(this.reservationRoute.snapshot.paramMap.get('id'));
     if (Number.isInteger(reservationId) && reservationId > 0) {
       this.loadProfiles(reservationId, ++this.routeRequestVersion);
     }

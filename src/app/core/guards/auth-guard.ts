@@ -12,11 +12,6 @@ export const authGuard: CanActivateFn = () => {
     return true;
   }
 
-  if (!authService.hasRefreshToken()) {
-    authService.clearToken();
-    return router.createUrlTree(['/login']);
-  }
-
   return authService.refresh().pipe(
     map(() => true),
     catchError(() => {

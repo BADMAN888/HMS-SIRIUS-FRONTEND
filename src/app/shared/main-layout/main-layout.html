@@ -13,7 +13,7 @@
         <a
           [routerLink]="item.route"
           routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: true }"
+          [routerLinkActiveOptions]="{ exact: !['/groups', '/hotel', '/pricing', '/housekeeping'].includes(item.route) }"
           ariaCurrentWhenActive="page"
           class="nav-item"
         >

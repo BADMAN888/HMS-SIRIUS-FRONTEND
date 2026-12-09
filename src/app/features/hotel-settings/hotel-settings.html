@@ -10,21 +10,12 @@
 
   @if (hotel()) {
     <nav class="tabs">
-      <button type="button" [class.active]="activeTab() === 'information'" (click)="activeTab.set('information')">Hotel Information</button>
-      <button type="button" [class.active]="activeTab() === 'rooms'" (click)="activeTab.set('rooms')">Rooms</button>
+      <a routerLink="information" routerLinkActive="active">Hotel Information</a>
+      <a routerLink="rooms" routerLinkActive="active">Rooms</a>
       @if (canManageUsers()) {
-        <button type="button" [class.active]="activeTab() === 'users'" (click)="activeTab.set('users')">Users</button>
+        <a routerLink="users" routerLinkActive="active">Users</a>
       }
     </nav>
-
-    @if (activeTab() === 'information') {
-      <app-hotel-information-tab [tab]="this" />
-    }
-    @if (activeTab() === 'rooms') {
-      <app-rooms-tab [tab]="this" />
-    }
-    @if (activeTab() === 'users' && canManageUsers()) {
-      <app-users-tab [hotelId]="hotel()!.id" [currentUserId]="me()?.id ?? null" />
-    }
+    <router-outlet (activate)="onTabActivate($event)" (deactivate)="onTabDeactivate($event)" />
   }
 </main>

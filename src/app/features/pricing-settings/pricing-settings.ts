@@ -1,4 +1,4 @@
-﻿import { Component, OnInit, effect, inject, signal } from '@angular/core';
+﻿import { Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -38,6 +38,9 @@ import { ComponentPriceSource } from '../../core/models/enums/component-price-so
 import { ComponentQuantityBasis } from '../../core/models/enums/component-quantity-basis.enum';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
 import { DatePicker } from '../../shared/date-picker/date-picker';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 
 type PricingTab = 'rates' | 'price-lists' | 'calendar' | 'facilities';
 
@@ -54,11 +57,14 @@ const DAY_LABELS: { value: number; label: string }[] = [
 @Component({
   selector: 'app-pricing-settings',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, MatIconModule, DatePicker],
+  imports: [FormsModule, DecimalPipe, MatIconModule, DatePicker, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './pricing-settings.html',
   styleUrl: './pricing-settings.scss'
 })
 export class PricingSettings implements OnInit {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly hotelContext = inject(HotelContextService);
   private readonly categoryApi = inject(RoomCategoryService);
   private readonly facilityApi = inject(FacilityService);
@@ -68,7 +74,7 @@ export class PricingSettings implements OnInit {
   private readonly priceListApi = inject(PriceListService);
   private readonly componentApi = inject(ServiceComponentService);
 
-  readonly activeTab = signal<PricingTab>('rates');
+  readonly routeSection = signal<PricingTab>('rates');
   readonly hotelId = this.hotelContext.selectedHotelId;
   readonly categories = signal<RoomCategoryResponse[]>([]);
   readonly facilities = signal<FacilityResponse[]>([]);
@@ -188,12 +194,17 @@ export class PricingSettings implements OnInit {
       if (id === this.lastLoadedHotelId) return;
       this.lastLoadedHotelId = id;
       this.clearHotelData();
-      if (id !== null) this.loadHotel(id);
+      if (id !== null) {
+        this.loadHotel(id);
+        if (this.routeSection() === 'calendar') this.loadCalendar();
+      }
       else this.busy.set(false);
     });
   }
 
   ngOnInit(): void {
+    this.syncSectionFromUrl();
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncSectionFromUrl());
     this.busy.set(true);
     this.hotelContext.loadHotels().subscribe({ error: e => this.fail(e) });
   }
@@ -273,11 +284,15 @@ export class PricingSettings implements OnInit {
     });
   }
 
-  selectTab(tab: PricingTab): void {
-    this.activeTab.set(tab);
-    this.notice.set('');
-    this.error.set('');
-    if (tab === 'calendar') this.loadCalendar();
+  selectTab(tab: PricingTab): void { void this.router.navigate([tab], { relativeTo: this.route }); }
+
+  private syncSectionFromUrl(): void {
+    const section = this.router.url.split('?')[0].split('/').filter(Boolean).at(-1) as PricingTab | undefined;
+    if (!section || !['rates', 'price-lists', 'calendar', 'facilities'].includes(section)) return;
+    const changed = this.routeSection() !== section;
+    this.routeSection.set(section);
+    this.notice.set(''); this.error.set('');
+    if (section === 'calendar' && changed) this.loadCalendar();
   }
 
   categoryName(id: number): string {

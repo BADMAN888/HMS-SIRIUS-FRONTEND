@@ -3,22 +3,18 @@
   @if(notice()){<div class="alert success">{{notice()}}</div>}
 
   <nav class="details-tabs" aria-label="Вкладки цін">
-    <button type="button" [class.active]="activeTab() === 'rates'" (click)="selectTab('rates')">
-      <mat-icon>sell</mat-icon><span>Тарифні плани</span>
-    </button>
-    <button type="button" [class.active]="activeTab() === 'price-lists'" (click)="selectTab('price-lists')">
-      <mat-icon>price_check</mat-icon><span>Прайскуранти</span>
-    </button>
-    <button type="button" [class.active]="activeTab() === 'calendar'" (click)="selectTab('calendar')">
-      <mat-icon>calendar_month</mat-icon><span>Календар цін</span>
-    </button>
-    <button type="button" [class.active]="activeTab() === 'facilities'" (click)="selectTab('facilities')">
-      <mat-icon>room_service</mat-icon><span>Послуги</span>
-    </button>
+    <a routerLink="rates" routerLinkActive="active">
+      <mat-icon>sell</mat-icon><span>Тарифні плани</span></a>
+    <a routerLink="price-lists" routerLinkActive="active">
+      <mat-icon>price_check</mat-icon><span>Прайскуранти</span></a>
+    <a routerLink="calendar" routerLinkActive="active">
+      <mat-icon>calendar_month</mat-icon><span>Календар цін</span></a>
+    <a routerLink="facilities" routerLinkActive="active">
+      <mat-icon>room_service</mat-icon><span>Послуги</span></a>
   </nav>
 
   <main class="tab-content">
-    @if(activeTab() === 'rates'){
+    <ng-template #ratesTemplate>
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -263,9 +259,9 @@
           </div>
         </section>
       }
-    }
+    </ng-template>
 
-    @if(activeTab() === 'price-lists'){
+    <ng-template #priceListsTemplate>
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -426,9 +422,9 @@
           </form>
         </section>
       }
-    }
+    </ng-template>
 
-    @if(activeTab() === 'calendar'){
+    <ng-template #calendarTemplate>
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -510,9 +506,9 @@
           <button class="button primary">Призначити</button>
         </form>
       </section>
-    }
+    </ng-template>
 
-    @if(activeTab() === 'facilities'){
+    <ng-template #facilitiesTemplate>
       <section class="panel">
         <div class="panel-title">
           <div>
@@ -659,6 +655,7 @@
           </div>
         </section>
       }
-    }
+    </ng-template>
+  <router-outlet [routerOutletData]="{ rates: ratesTemplate, priceLists: priceListsTemplate, calendar: calendarTemplate, facilities: facilitiesTemplate }" />
   </main>
 </div>

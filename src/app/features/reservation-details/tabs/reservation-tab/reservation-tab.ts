@@ -88,6 +88,7 @@ export class ReservationTab implements OnInit {
   }
 
   private readonly route = inject(ActivatedRoute);
+  private get reservationRoute(): ActivatedRoute { return this.route.parent ?? this.route; }
   private readonly destroyRef = inject(DestroyRef);
   private routeDataVersion = 0;
   readonly router = inject(Router);
@@ -374,8 +375,8 @@ export class ReservationTab implements OnInit {
 
   ngOnInit(): void {
     this.initialized = true;
-    let previousId = this.route.snapshot.paramMap.get('id');
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+    let previousId = this.reservationRoute.snapshot.paramMap.get('id');
+    this.reservationRoute.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const routeId = params.get('id');
       if (routeId === previousId) return;
       previousId = routeId;
@@ -397,7 +398,7 @@ export class ReservationTab implements OnInit {
         this.error.set('Некоректний ID бронювання.');
       }
     });
-    const idParam = this.route.snapshot.paramMap.get('id');
+    const idParam = this.reservationRoute.snapshot.paramMap.get('id');
     const id = idParam ? Number(idParam) : null;
 
     const copyFromParam = this.route.snapshot.queryParamMap.get('copyFrom');
@@ -435,18 +436,18 @@ export class ReservationTab implements OnInit {
   }
 
   private refreshOnTabActivation(): void {
-    const reservationId = Number(this.route.snapshot.paramMap.get('id'));
+    const reservationId = Number(this.reservationRoute.snapshot.paramMap.get('id'));
     if (!Number.isInteger(reservationId) || reservationId <= 0 || this.isCreateMode()) return;
     const requestVersion = this.routeDataVersion;
 
     this.reservationService.getById(reservationId).subscribe({
       next: reservation => {
-        if (requestVersion !== this.routeDataVersion || reservationId !== Number(this.route.snapshot.paramMap.get('id'))) return;
+        if (requestVersion !== this.routeDataVersion || reservationId !== Number(this.reservationRoute.snapshot.paramMap.get('id'))) return;
         this.reservation.set(reservation);
         this.loadReservationBalance(reservationId);
       },
       error: () => {
-        if (requestVersion === this.routeDataVersion && reservationId === Number(this.route.snapshot.paramMap.get('id'))) this.loadReservationBalance(reservationId);
+        if (requestVersion === this.routeDataVersion && reservationId === Number(this.reservationRoute.snapshot.paramMap.get('id'))) this.loadReservationBalance(reservationId);
       }
     });
   }
@@ -1373,7 +1374,7 @@ export class ReservationTab implements OnInit {
     this.reservationBalance.set(null);
     forkJoin({
       folios: this.folioService.getAll().pipe(catchError(() => of([] as FolioResponse[]))),
-      accruals: this.accrualService.getAll().pipe(catchError(() => of([] as AccrualResponse[])))
+      accruals: this.accrualService.getUnassignedByReservationId(reservationId).pipe(catchError(() => of([] as AccrualResponse[])))
     }).subscribe(({ folios, accruals }) => {
       let total = 0;
       for (const folio of folios) {
@@ -1382,7 +1383,7 @@ export class ReservationTab implements OnInit {
         }
       }
       for (const accrual of accruals) {
-        if (accrual.active && accrual.folioId === null && accrual.reservationId === reservationId) {
+        if (accrual.active && accrual.folioId === null) {
           total += Number(accrual.amount ?? 0);
         }
       }

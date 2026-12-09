@@ -2,6 +2,7 @@ import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import {
   GuestProfileDraftIntent,
@@ -16,6 +17,7 @@ import { ConfirmationTab } from './tabs/confirmation-tab/confirmation-tab';
 import { KeyCardsTab } from './tabs/key-cards-tab/key-cards-tab';
 import { ReservationService } from '../../core/services/reservation.service';
 import { ReservationHistoryResponse } from '../../core/models/reservation/reservation-history-response.model';
+import { Subscription } from 'rxjs';
 
 type ReservationDetailsTab =
   | 'reservation'
@@ -30,13 +32,10 @@ type ReservationDetailsTab =
   standalone: true,
   imports: [
     MatIconModule,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
     DatePipe,
-    ReservationTab,
-    ProfilesTab,
-    AccrualTab,
-    RegistrationFormTab,
-    ConfirmationTab,
-    KeyCardsTab
   ],
   templateUrl: './reservation-details.html',
   styleUrl: './reservation-details.scss'
@@ -49,13 +48,13 @@ export class ReservationDetails implements OnInit {
   private readonly reservationService = inject(ReservationService);
   private currentReservationId: string | null = null;
 
-  readonly activeTab = signal<ReservationDetailsTab>('reservation');
   readonly profileToSelect = signal<number | null>(null);
   readonly historyOpen = signal(false);
   readonly historyLoading = signal(false);
   readonly historyError = signal(false);
   readonly history = signal<ReservationHistoryResponse[]>([]);
   private historyRequestVersion = 0;
+  private tabSubscriptions = new Subscription();
 
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -64,7 +63,6 @@ export class ReservationDetails implements OnInit {
       this.historyLoading.set(false);
       this.historyError.set(false);
       if (this.currentReservationId !== null && reservationId !== this.currentReservationId) {
-        this.activeTab.set('reservation');
         this.profileToSelect.set(null);
       }
       this.currentReservationId = reservationId;
@@ -119,22 +117,42 @@ export class ReservationDetails implements OnInit {
   }
 
   selectTab(tab: ReservationDetailsTab): void {
-    this.activeTab.set(tab);
+    void this.router.navigate([tab], { relativeTo: this.route });
+  }
+
+  onTabActivate(instance: unknown): void {
+    this.tabSubscriptions.unsubscribe();
+    this.tabSubscriptions = new Subscription();
+    if (instance instanceof ReservationTab) {
+      instance.active = true;
+      this.tabSubscriptions.add(instance.createGuestProfile.subscribe(intent => this.createGuestProfile(intent)));
+      this.tabSubscriptions.add(instance.openGuestProfile.subscribe(profileId => this.openGuestProfile(profileId)));
+      this.tabSubscriptions.add(instance.openHistory.subscribe(() => this.openHistory()));
+    } else if (instance instanceof ProfilesTab) {
+      instance.active = true;
+      instance.profileToSelect = this.profileToSelect();
+      this.tabSubscriptions.add(instance.returnToReservation.subscribe(() => this.returnToReservation()));
+    }
+  }
+
+  onTabDeactivate(instance: unknown): void {
+    this.tabSubscriptions.unsubscribe();
+    if (instance instanceof ReservationTab || instance instanceof ProfilesTab) instance.active = false;
   }
 
   createGuestProfile(
     intent: Omit<GuestProfileDraftIntent, 'requestId' | 'returnToReservation'>
   ): void {
     this.guestProfileWorkflow.start(intent);
-    this.activeTab.set('profiles');
+    this.selectTab('profiles');
   }
 
   returnToReservation(): void {
-    this.activeTab.set('reservation');
+    this.selectTab('reservation');
   }
 
   openGuestProfile(profileId: number): void {
     this.profileToSelect.set(profileId);
-    this.activeTab.set('profiles');
+    this.selectTab('profiles');
   }
 }

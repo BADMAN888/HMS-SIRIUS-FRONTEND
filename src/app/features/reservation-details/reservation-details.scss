@@ -49,11 +49,6 @@
   .history-meta { align-items: flex-start; flex-direction: column; gap: 3px; }
 }
 
-.reservation-details-page app-reservation-tab[hidden],
-.reservation-details-page app-profiles-tab[hidden] {
-  display: none !important;
-}
-
 .reservation-details-page {
   display: flex;
   flex-direction: column;
@@ -178,7 +173,8 @@
   scrollbar-width: thin;
   scrollbar-color: #284865 transparent;
 
-  button {
+  button,
+  a {
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
@@ -195,6 +191,7 @@
     font-weight: 550;
     white-space: nowrap;
     cursor: pointer;
+    text-decoration: none;
     transition:
       color 160ms ease,
       background 160ms ease,

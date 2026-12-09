@@ -124,7 +124,7 @@ export class CheckOut implements OnInit {
         if (requestVersion === this.requestVersion) this.amountError.set(true);
         return of([] as FolioResponse[]);
       })),
-      accruals: this.accrualService.getAll().pipe(catchError(() => {
+      accruals: this.accrualService.getUnassignedByHotelId(hotelId).pipe(catchError(() => {
         if (requestVersion === this.requestVersion) this.amountError.set(true);
         return of([] as AccrualResponse[]);
       }))
@@ -140,7 +140,7 @@ export class CheckOut implements OnInit {
           const allowedRoomIds = new Set(data.rooms.filter(room => room.hotelId === hotelId).map(room => room.id));
           this.reservations.set(data.reservations.filter(item => allowedRoomIds.has(item.roomId)));
           this.rooms.set(data.rooms);
-          this.totalsByReservationId.set(this.calculateTotals(data.folios, data.accruals.filter(accrual => accrual.hotelId === hotelId)));
+          this.totalsByReservationId.set(this.calculateTotals(data.folios, data.accruals));
         },
         error: error => {
           if (requestVersion !== this.requestVersion || this.hotelContext.selectedHotelId() !== hotelId) return;

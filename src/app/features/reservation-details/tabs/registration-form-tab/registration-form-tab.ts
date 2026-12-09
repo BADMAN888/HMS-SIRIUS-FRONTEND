@@ -13,6 +13,7 @@ type RegistrationCardFormat = 'PDF' | 'DOCX' | 'XLSX';
 })
 export class RegistrationFormTab implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private get reservationRoute(): ActivatedRoute { return this.route.parent ?? this.route; }
   private readonly reservationService = inject(ReservationService);
 
   readonly format = signal<RegistrationCardFormat>('PDF');
@@ -24,7 +25,7 @@ export class RegistrationFormTab implements OnInit, OnDestroy {
   private previewObjectUrl: string | null = null;
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = Number(this.reservationRoute.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0) {
       this.loadingPreview.set(false);
       this.error.set('Спочатку збережіть бронювання, щоб сформувати реєстраційну карту.');
@@ -48,7 +49,7 @@ export class RegistrationFormTab implements OnInit, OnDestroy {
   }
 
   download(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = Number(this.reservationRoute.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0 || this.downloading()) return;
     this.downloading.set(true);
     this.error.set(null);

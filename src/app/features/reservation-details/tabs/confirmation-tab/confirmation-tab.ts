@@ -13,6 +13,7 @@ type ConfirmationFormat = 'PDF' | 'DOCX' | 'XLSX';
 })
 export class ConfirmationTab implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private get reservationRoute(): ActivatedRoute { return this.route.parent ?? this.route; }
   private readonly reservationService = inject(ReservationService);
 
   readonly format = signal<ConfirmationFormat>('PDF');
@@ -28,7 +29,7 @@ export class ConfirmationTab implements OnInit, OnDestroy {
   private previewObjectUrl: string | null = null;
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = Number(this.reservationRoute.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0) {
       this.loadingPreview.set(false);
       this.error.set('Спочатку збережіть бронювання, щоб сформувати підтвердження.');
@@ -57,7 +58,7 @@ export class ConfirmationTab implements OnInit, OnDestroy {
   }
 
   download(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = Number(this.reservationRoute.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0 || this.downloading()) return;
     this.downloading.set(true);
     this.error.set(null);
@@ -101,7 +102,7 @@ export class ConfirmationTab implements OnInit, OnDestroy {
 
   sendEmail(event: Event): void {
     event.preventDefault();
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = Number(this.reservationRoute.snapshot.paramMap.get('id'));
     const email = this.recipientEmail().trim();
     const subject = this.emailSubject().trim();
     if (!Number.isInteger(id) || id <= 0 || !email || !subject || this.sendingEmail()) return;

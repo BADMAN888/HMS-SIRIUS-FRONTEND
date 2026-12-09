@@ -21,18 +21,17 @@ import { RoomCleanlinessRequest } from '../../core/models/hotel/room-cleanliness
 import { RoomStatus } from '../../core/models/enums/room-status.enum';
 import { RoomView } from '../../core/models/enums/room-view.enum';
 import { RoomUnavailabilityStatus } from '../../core/models/enums/room-unavailability-status.enum';
-import { HotelInformationTab } from './tabs/hotel-information-tab/hotel-information-tab';
-import { RoomsTab } from './tabs/rooms-tab/rooms-tab';
-import { UsersTab } from './tabs/users-tab/users-tab';
 import { MeService } from '../../core/services/me.service';
 import { MeResponse } from '../../core/models/user.model';
-
-type HotelSettingsTab = 'information' | 'rooms' | 'users';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { HotelInformationTab as HotelInformationTabComponent } from './tabs/hotel-information-tab/hotel-information-tab';
+import { RoomsTab as RoomsTabComponent } from './tabs/rooms-tab/rooms-tab';
+import { UsersTab as UsersTabComponent } from './tabs/users-tab/users-tab';
 
 @Component({
   selector: 'app-hotel-settings',
   standalone: true,
-  imports: [FormsModule, HotelInformationTab, RoomsTab, UsersTab],
+  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './hotel-settings.html',
   styleUrl: './hotel-settings.scss'
 })
@@ -44,6 +43,7 @@ export class HotelSettings implements OnInit {
   private readonly unavailabilityApi = inject(RoomUnavailabilityService);
   private readonly legalApi = inject(LegalEntityService);
   private readonly meApi = inject(MeService);
+  private activeUsersTab: UsersTabComponent | null = null;
 
   readonly hotels = this.hotelContext.hotels;
   readonly hotel = this.hotelContext.selectedHotel;
@@ -52,7 +52,6 @@ export class HotelSettings implements OnInit {
   readonly rooms = signal<RoomResponse[]>([]);
   readonly legalEntities = signal<LegalEntityResponse[]>([]);
   readonly unavailable = signal<RoomUnavailabilityResponse[]>([]);
-  readonly activeTab = signal<HotelSettingsTab>('information');
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
@@ -87,7 +86,10 @@ export class HotelSettings implements OnInit {
 
   ngOnInit(): void {
     this.busy.set(true);
-    this.meApi.getMe().subscribe({ next: me => this.me.set(me), error: () => this.me.set(null) });
+    this.meApi.getMe().subscribe({
+      next: me => { this.me.set(me); if (this.activeUsersTab) this.activeUsersTab.currentUserId = me.id; },
+      error: () => this.me.set(null)
+    });
     this.hotelContext.loadHotels().subscribe({
       next: hotels => { if (!hotels.length) this.busy.set(false); },
       error: e => this.fail(e)
@@ -98,6 +100,20 @@ export class HotelSettings implements OnInit {
     const me = this.me();
     const role = me?.role;
     return role === 'ADMIN' || role === 'HOTEL_ADMIN' || Boolean(me?.permissions?.includes('USERS_MANAGE'));
+  }
+
+  onTabActivate(instance: unknown): void {
+    if (instance instanceof HotelInformationTabComponent || instance instanceof RoomsTabComponent) {
+      instance.tab = this;
+    } else if (instance instanceof UsersTabComponent) {
+      this.activeUsersTab = instance;
+      instance.hotelId = this.hotel()?.id ?? null;
+      instance.currentUserId = this.me()?.id ?? null;
+    }
+  }
+
+  onTabDeactivate(instance: unknown): void {
+    if (instance instanceof UsersTabComponent) this.activeUsersTab = null;
   }
 
   private emptyHotel(): HotelRequest {

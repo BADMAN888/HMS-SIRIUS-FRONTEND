@@ -51,6 +51,7 @@ export class AccrualTab implements OnInit {
   private pendingAccrualBatch: { fingerprint: string; key: string } | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
+  private get reservationRoute(): ActivatedRoute { return this.route.parent ?? this.route; }
   private readonly reservationService = inject(ReservationService);
   private readonly facilityService = inject(FacilityService);
   private readonly facilityPriceService = inject(FacilityPriceService);
@@ -246,7 +247,7 @@ export class AccrualTab implements OnInit {
   private guestAccountsRequestVersion = 0;
 
   ngOnInit(): void {
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+    this.reservationRoute.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const requestVersion = ++this.routeRequestVersion;
       const id = Number(params.get('id'));
 
