@@ -47,7 +47,7 @@
                   <td>{{repair.endAt | date:'dd.MM.yyyy HH:mm'}}</td>
                   <td>{{repair.reason}}</td>
                   <td>{{repair.completedAt ? 'Завершено' : 'Активний'}}</td>
-                  <td>
+                  <td class="row-actions">
                     @if(!repair.completedAt){
                       <button class="button secondary small" [disabled]="tab.saving()" (click)="tab.startEditRepair(repair)">Редагувати</button>
                       <button class="button secondary small" [disabled]="tab.saving()" (click)="tab.finishRepair(repair)">Завершити</button>

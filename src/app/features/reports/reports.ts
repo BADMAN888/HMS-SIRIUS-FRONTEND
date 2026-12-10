@@ -2,7 +2,6 @@ import { Component, DestroyRef, OnDestroy, OnInit, computed, effect, inject, sig
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { catchError, forkJoin, of, throwError } from 'rxjs';
 import { RoomResponse } from '../../core/models/hotel/room-response.model';
@@ -31,7 +30,7 @@ interface ReportDefinition { id: string; category: string; title: string; descri
 type ReportRow = (string | number)[];
 
 @Component({
-  selector: 'app-reports', standalone: true, imports: [FormsModule, DatePipe, DatePicker],
+  selector: 'app-reports', standalone: true, imports: [FormsModule, DatePicker],
   templateUrl: './reports.html', styleUrl: './reports.scss'
 })
 export class Reports implements OnInit, OnDestroy {
@@ -72,8 +71,8 @@ export class Reports implements OnInit, OnDestroy {
   readonly toDate = signal(this.localDate(new Date()));
   readonly selectedReportId = signal('manager');
   readonly format = signal<ReportDocumentFormat>('PDF');
-  readonly previewWidth = signal(85);
-  readonly previewUrl = signal<SafeResourceUrl | null>(null);
+  readonly previewUrl = signal<string | null>(null);
+  readonly previewPdfUrl = signal<SafeResourceUrl | null>(null);
   readonly loadingPreview = signal(false);
   readonly downloading = signal(false);
   readonly category = signal('Усі звіти');
@@ -92,6 +91,7 @@ export class Reports implements OnInit, OnDestroy {
   private lastRequest: ReportDocumentRequest | null = null;
   private lastContextHotelId: number | null | undefined;
   private generationVersion = 0;
+  private hotelsLoaded = false;
 
   constructor() {
     effect(() => {
@@ -113,10 +113,12 @@ export class Reports implements OnInit, OnDestroy {
         void this.router.navigate(['/reports', 'manager'], { replaceUrl: true });
         return;
       }
-      if (this.selectedReportId() !== reportId) {
+      const changed = this.selectedReportId() !== reportId;
+      if (changed) {
         this.selectedReportId.set(reportId);
         this.invalidateDocument();
       }
+      if (changed && this.hotelsLoaded) this.generate();
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const from = params.get('from');
@@ -128,27 +130,26 @@ export class Reports implements OnInit, OnDestroy {
       if ((format === 'PDF' || format === 'DOCX' || format === 'XLSX') && this.format() !== format) {
         this.format.set(format);
       }
-      const hotel = params.get('hotel');
-      if (hotel && this.hotelContext.hotels().length) this.hotelContext.selectHotel(Number(hotel));
       if (changed) this.invalidateDocument();
     });
     this.loading.set(true);
     this.hotelContext.loadHotels().subscribe({
       next: () => {
-        const hotelId = Number(this.route.snapshot.queryParamMap.get('hotel'));
-        if (Number.isSafeInteger(hotelId) && hotelId > 0) this.hotelContext.selectHotel(hotelId);
+        this.hotelsLoaded = true;
         this.loading.set(false);
+        this.generate();
       },
       error: error => this.fail(error)
     });
   }
 
-  selectHotel(id: number | string): void {
-    if (this.hotelContext.selectHotel(Number(id))) this.syncQueryState();
-    this.invalidateDocument();
-  }
   changeFromDate(value: string): void { this.fromDate.set(value); this.invalidateDocument(); this.syncQueryState(); }
-  changeToDate(value: string): void { this.toDate.set(value); this.invalidateDocument(); this.syncQueryState(); }
+  changeToDate(value: string): void {
+    this.toDate.set(value);
+    this.invalidateDocument();
+    this.syncQueryState();
+    if (value) this.generate();
+  }
   changeFormat(value: ReportDocumentFormat): void { this.format.set(value); this.syncQueryState(); }
 
   generate(): void {
@@ -173,7 +174,7 @@ export class Reports implements OnInit, OnDestroy {
     const dates = needPlans ? this.dateList() : [];
     const plans$ = dates.length ? forkJoin(dates.map(date => this.housekeepingApi.getPlan(hotelId, date).pipe(catchError(error => error?.status === 404 ? of(null) : throwError(() => error))))) : of([]);
     forkJoin({
-      reservations: needReservations ? this.reservationApi.getAll() : of([]),
+      reservations: needReservations ? this.reservationApi.getAll(hotelId) : of([]),
       rooms: needRooms ? this.roomApi.getAllByHotelId(hotelId) : of([]),
       repairs: needRepairs ? this.repairApi.getByHotelAndPeriod(hotelId, from, to) : of([]),
       folios: needFolios ? this.folioApi.getByHotelId(hotelId) : of([]),
@@ -199,7 +200,11 @@ export class Reports implements OnInit, OnDestroy {
 
   ngOnDestroy(): void { this.clearPreview(); }
   selectReport(id: string): void {
-    if (!this.reports.some(report => report.id === id) || id === this.selectedReportId()) return;
+    if (!this.reports.some(report => report.id === id)) return;
+    if (id === this.selectedReportId()) {
+      if (this.hotelsLoaded && !this.previewUrl() && !this.loading() && !this.loadingPreview()) this.generate();
+      return;
+    }
     void this.router.navigate(['/reports', id], { queryParamsHandling: 'preserve' });
   }
 
@@ -216,7 +221,6 @@ export class Reports implements OnInit, OnDestroy {
       queryParams: {
         from: this.fromDate(),
         to: this.toDate(),
-        hotel: this.hotelId() ?? null,
         format: this.format()
       },
       queryParamsHandling: 'merge',
@@ -238,11 +242,32 @@ export class Reports implements OnInit, OnDestroy {
     return ({ PENDING:'Очікує', IN_PROGRESS:'У роботі', CLEANED:'Прибрано', INSPECTED:'Перевірено', SKIPPED:'Пропущено' } as Record<string,string>)[status] ?? status;
   }
   print(): void {
-    const imageUrl=this.previewObjectUrl; if(!imageUrl)return;
-    const printWindow=window.open('','_blank');
-    if(!printWindow){this.error.set('Дозвольте спливаюче вікно, щоб надрукувати звіт.');return;}
-    printWindow.location.href=imageUrl;
-    window.setTimeout(()=>{try{printWindow.focus();printWindow.print();}catch{/* The browser PDF viewer remains available for printing. */}},800);
+    const imageUrl = this.previewObjectUrl;
+    if (!imageUrl) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      this.error.set('Дозвольте спливаюче вікно, щоб надрукувати звіт.');
+      return;
+    }
+
+    if (this.previewPdfUrl()) {
+      printWindow.location.href = `${imageUrl}#toolbar=0&navpanes=0&scrollbar=0`;
+      window.setTimeout(() => {
+        try { printWindow.focus(); printWindow.print(); }
+        catch { /* The browser PDF viewer remains available for printing. */ }
+      }, 800);
+      return;
+    }
+
+    printWindow.document.title = this.fileName() || this.selectedReport().title;
+    printWindow.document.body.style.margin = '0';
+    const image = printWindow.document.createElement('img');
+    image.alt = this.fileName() || this.selectedReport().title;
+    image.style.width = '100%';
+    image.onload = () => { printWindow.focus(); printWindow.print(); };
+    printWindow.onafterprint = () => printWindow.close();
+    image.src = imageUrl;
+    printWindow.document.body.appendChild(image);
   }
   download(): void {
     const request=this.lastRequest;if(!request||this.downloading())return;
@@ -300,14 +325,14 @@ export class Reports implements OnInit, OnDestroy {
       }
       case 'repairs': return [['Номер','Статус','Початок','Кінець','Причина','Стан'], ...data.repairs.map((repair: RoomUnavailabilityResponse) => [repair.roomNumber,repair.status,this.formatDate(repair.startAt),this.formatDate(repair.completedAt ?? repair.endAt),repair.reason,repair.completedAt?'Завершено':'Активний'])];
       case 'manager': {
-        const rows = this.occupancyRows(data).slice(1);
+        const occupancy = this.occupancyRows(data).slice(1);
         const selectedReservations = reservations.filter(r => period(r.createdAt));
         const cancellations = reservations.filter(r => period(r.cancelledAt));
         const arrivals = reservations.filter(r => period(r.checkIn)); const departures = reservations.filter(r => period(r.checkOut));
         const totalAccrual = data.accruals.filter((a: AccrualResponse) => a.active && a.serviceDate >= this.fromDate() && a.serviceDate <= this.toDate()).reduce((sum: number,a: AccrualResponse) => sum+a.amount,0);
         const payments = data.operations.filter((op: CashOperation) => ['PAYMENT','SERVICE_IN'].includes(op.operationType)).reduce((sum: number,op: CashOperation)=>sum+op.amount,0);
         const refunds = data.operations.filter((op: CashOperation) => ['REFUND','SERVICE_OUT'].includes(op.operationType)).reduce((sum: number,op: CashOperation)=>sum+op.amount,0);
-        return [['Показник','Значення'],['Період',`${this.fromDate()} — ${this.toDate()}`],['Створено бронювань',selectedReservations.length],['Скасовано бронювань',cancellations.length],['Заїзди',arrivals.length],['Виїзди',departures.length],['Номерів у готелі',data.rooms.length],['Зайняті номеро-ночі',rows.reduce((sum,row)=>sum+Number(row[4]),0)],['Середня завантаженість',`${this.averageOccupancy(data).toFixed(1)}%`],['Нараховано за послуги',totalAccrual.toFixed(2)],['Оплати',payments.toFixed(2)],['Повернення',refunds.toFixed(2)],['Ремонти / недоступність',data.repairs.length]];
+        return [['Показник','Значення'],['Період',`${this.fromDate()} — ${this.toDate()}`],['Створено бронювань',selectedReservations.length],['Скасовано бронювань',cancellations.length],['Заїзди',arrivals.length],['Виїзди',departures.length],['Номерів у готелі',data.rooms.length],['Зайняті номеро-ночі',occupancy.reduce((sum,row)=>sum+Number(row[4]),0)],['Середня завантаженість',`${this.averageOccupancy(occupancy).toFixed(1)}%`],['Нараховано за послуги',totalAccrual.toFixed(2)],['Оплати',payments.toFixed(2)],['Повернення',refunds.toFixed(2)],['Ремонти / недоступність',data.repairs.length]];
       }
       default: return [['Звіт'],['Немає даних']];
     }
@@ -325,8 +350,8 @@ export class Reports implements OnInit, OnDestroy {
     return rows;
   }
 
-  private averageOccupancy(data: any): number {
-    const table=this.occupancyRows(data).slice(1); const available=table.reduce((sum,row)=>sum+Number(row[3]),0); const occupied=table.reduce((sum,row)=>sum+Number(row[4]),0);
+  private averageOccupancy(table: ReportRow[]): number {
+    const available=table.reduce((sum,row)=>sum+Number(row[3]),0); const occupied=table.reduce((sum,row)=>sum+Number(row[4]),0);
     return available?Math.min(100,occupied/available*100):0;
   }
 
@@ -335,15 +360,43 @@ export class Reports implements OnInit, OnDestroy {
     if(!hotelId||!hotel||!rows.length){this.loading.set(false);this.error.set('Немає даних для формування звіту.');return;}
     const generationVersion=this.generationVersion;
     const request={hotelId,hotelName:hotel.hotelName,title,fromDate:this.fromDate(),toDate:this.toDate(),columns:rows[0].map(value=>String(value??'')),rows:rows.slice(1).map(row=>row.map(value=>String(value??'')))};
-    this.clearPreview();this.lastRequest=request;this.loading.set(false);this.error.set('');this.notice.set('Формуємо попередній перегляд…');this.loadingPreview.set(true);
+    this.clearPreview();this.lastRequest=request;this.loading.set(false);this.error.set('');this.notice.set('');this.loadingPreview.set(true);
     this.reportDocumentApi.preview(request).subscribe({
-      next: blob=>{if(generationVersion!==this.generationVersion||this.hotelContext.selectedHotelId()!==hotelId)return;this.previewObjectUrl=URL.createObjectURL(blob);this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl));this.loadingPreview.set(false);this.fileName.set(title);this.notice.set('Попередній перегляд готовий. Оберіть формат і завантажте файл.');},
+      next: blob=>{void this.displayPreview(blob, generationVersion, hotelId, title);},
       error: error=>{if(generationVersion===this.generationVersion){this.loadingPreview.set(false);this.fail(error);}}
     });
   }
 
+  private async displayPreview(blob: Blob, generationVersion: number, hotelId: number, title: string): Promise<void> {
+    const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+    if (generationVersion !== this.generationVersion || this.hotelContext.selectedHotelId() !== hotelId) return;
+
+    const isPdf = signature[0] === 0x25 && signature[1] === 0x50 && signature[2] === 0x44 && signature[3] === 0x46;
+    const isPng = signature[0] === 0x89 && signature[1] === 0x50 && signature[2] === 0x4e && signature[3] === 0x47
+      && signature[4] === 0x0d && signature[5] === 0x0a && signature[6] === 0x1a && signature[7] === 0x0a;
+
+    if (!isPdf && !isPng) {
+      this.fail(new Error('Сервер повернув файл невідомого формату замість preview зображення.'));
+      return;
+    }
+
+    this.previewObjectUrl = URL.createObjectURL(blob);
+    if (isPdf) {
+      this.previewUrl.set(null);
+      this.previewPdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(
+        `${this.previewObjectUrl}#toolbar=0&navpanes=0&scrollbar=0`
+      ));
+    } else {
+      this.previewPdfUrl.set(null);
+      this.previewUrl.set(this.previewObjectUrl);
+    }
+    this.loadingPreview.set(false);
+    this.fileName.set(title);
+    this.notice.set('');
+  }
+
   private invalidateDocument():void {this.clearPreview();this.fileName.set('');this.notice.set('');}
-  private clearPreview():void {if(this.previewObjectUrl)URL.revokeObjectURL(this.previewObjectUrl);this.previewObjectUrl=null;this.previewUrl.set(null);this.lastRequest=null;this.loadingPreview.set(false);}
+  private clearPreview():void {if(this.previewObjectUrl)URL.revokeObjectURL(this.previewObjectUrl);this.previewObjectUrl=null;this.previewUrl.set(null);this.previewPdfUrl.set(null);this.lastRequest=null;this.loadingPreview.set(false);}
 
   private overlaps(checkIn: string, checkOut: string): boolean { return checkIn.slice(0,10) <= this.toDate() && checkOut.slice(0,10) > this.fromDate(); }
   private dateList(): string[] { const dates:string[]=[]; const day=new Date(`${this.fromDate()}T12:00:00`); const end=new Date(`${this.toDate()}T12:00:00`); while(day<=end&&dates.length<366){dates.push(this.localDate(day));day.setDate(day.getDate()+1);} return dates; }

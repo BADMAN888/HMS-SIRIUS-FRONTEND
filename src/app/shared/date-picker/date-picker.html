@@ -32,7 +32,7 @@
             (change)="setYear($any($event.target).value)"
           >
             @for (y of years; track y) {
-              <option [value]="y">{{ y }}</option>
+              <option [value]="y" [selected]="y === calendarMonth().getFullYear()">{{ y }}</option>
             }
           </select>
         </div>
@@ -48,6 +48,7 @@
             type="button"
             class="day-btn"
             [class.other-month]="!day.currentMonth"
+            [class.today]="day.iso === todayIso"
             [class.selected]="isDateSelected(day.iso)"
             [class.in-range]="isDateInRange(day.iso)"
             (click)="selectDate(day.iso)"
@@ -55,10 +56,12 @@
         }
       </div>
 
-      @if (mode() === 'range') {
-        <div class="picker-hint">Оберіть початкову та кінцеву дату</div>
-        <button class="picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
-      }
+      <div class="picker-actions">
+        <button class="picker-btn picker-today" type="button" (click)="selectToday()">Сьогодні</button>
+        @if (mode() === 'range') {
+          <button class="picker-btn picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+        }
+      </div>
     </div>
   }
 </div>

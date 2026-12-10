@@ -1,6 +1,12 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
   min-width: 0;
+}
+
+router-outlet {
+  display: none;
 }
 
 .housekeeping-page {
@@ -8,22 +14,22 @@
   color: #e8eef7;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .page-controls {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
 .details-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
   border-bottom: 1px solid #19334e;
-  padding-bottom: 10px;
+  padding-bottom: 14px;
 }
 
 .details-tabs button,.details-tabs a {
@@ -60,10 +66,10 @@
   background: #0b2038;
   border: 1px solid #19334e;
   border-radius: 12px;
-  padding: 20px;
+  padding: 22px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .plan-controls {
@@ -97,7 +103,7 @@
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .kpi-card {
@@ -121,7 +127,7 @@
 .filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 label {
@@ -193,15 +199,15 @@ td { font-size: 13px; color: #d6e2ef; padding: 11px 10px; border-bottom: 1px sol
 }
 .checklist-pill.done { border-color: #225c4b; color: #86efac; }
 
-.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.blocks-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
-.editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.blocks-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .editor-grid .full-span { grid-column: 1 / -1; }
 .checkbox-row { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
 .checkbox-row input { width: 16px; height: 16px; }
 .editor-actions, .drawer-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: auto; }
 
-.inspection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.inspection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .inspection-card {
   background: #071a30;
   border: 1px solid #1e3b5a;
@@ -215,8 +221,8 @@ td { font-size: 13px; color: #d6e2ef; padding: 11px 10px; border-bottom: 1px sol
 .inspection-meta { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #cbd5e1; }
 .reject-box { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; border-top: 1px solid #19334e; }
 
-.repair-grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; }
-.room-checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.repair-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+.room-checks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .room-chip {
   flex-direction: row;
   align-items: center;
@@ -228,7 +234,7 @@ td { font-size: 13px; color: #d6e2ef; padding: 11px 10px; border-bottom: 1px sol
   cursor: pointer;
 }
 .room-chip.selected { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
-.repair-form { display: flex; flex-direction: column; gap: 12px; }
+.repair-form { display: flex; flex-direction: column; gap: 14px; }
 .repair-edit-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .repair-edit-actions { display: flex; gap: 8px; }
 

@@ -42,13 +42,17 @@
             type="button"
             class="day-btn"
             [class.other-month]="!day.currentMonth"
+            [class.today]="day.iso === todayIso"
             [class.selected]="day.iso === currentDate()"
             (click)="selectDate(day.iso)"
           >{{ day.date | date:'d' }}</button>
         }
       </div>
 
-      <button class="picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+      <div class="picker-actions">
+        <button class="picker-btn picker-today" type="button" (click)="selectToday()">Сьогодні</button>
+        <button class="picker-btn picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+      </div>
     </div>
   }
 </div>

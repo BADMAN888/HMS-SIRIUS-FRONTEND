@@ -13,16 +13,33 @@
         <label>Компанія-оператор<select [(ngModel)]="filters['operatorCompany']" name="operatorCompany" (ngModelChange)="applyFilters()"><option value="">Усі компанії</option>@for (company of companies(); track company.id) {<option [value]="company.id">{{ company.shortName || company.fullName }}</option>}</select></label>
       </div>
       <div class="date-grid">
-        @for (period of [{kind:'checkIn', label:'Заїзд'}, {kind:'checkOut', label:'Виїзд'}, {kind:'created', label:'Створено'}]; track period.kind) {
-          <div class="period-field"><span class="period-label">{{ period.label }}</span><button class="period-trigger" type="button" (click)="openCalendar($any(period.kind))"><mat-icon>calendar_month</mat-icon>{{ rangeLabel($any(period.kind)) }}<mat-icon class="period-chevron">{{ calendarOpen() === period.kind ? 'expand_less' : 'expand_more' }}</mat-icon></button>
-            @if (calendarOpen() === period.kind) {
-              <div class="period-picker"><div class="calendar-header"><button type="button" aria-label="Попередній місяць" (click)="shiftCalendarMonth(-1)">‹</button><strong>{{ calendarMonth() | date:'LLLL yyyy':'':'uk' }}</strong><button type="button" aria-label="Наступний місяць" (click)="shiftCalendarMonth(1)">›</button></div>
-                <div class="calendar-grid">@for (weekday of ['Пн','Вт','Ср','Чт','Пт','Сб','Нд']; track weekday) {<span class="weekday">{{ weekday }}</span>}@for (day of calendarDays(); track day.iso) {<button type="button" class="calendar-day" [class.other-month]="!day.currentMonth" [class.selected]="isCalendarDateSelected(day.iso)" [class.in-range]="isCalendarDateInRange(day.iso)" (click)="selectCalendarDate(day.iso)">{{ day.date | date:'d' }}</button>}</div>
-                <div class="picker-hint">Оберіть початкову дату, потім кінцеву</div>
-              </div>
-            }
-          </div>
-        }
+        <app-date-picker
+          mode="range"
+          label="Заїзд"
+          placeholder="Оберіть період"
+          [startDate]="filters['checkInFrom']"
+          [endDate]="filters['checkInTo']"
+          (startDateChange)="filters['checkInFrom'] = $event; applyFilters()"
+          (endDateChange)="filters['checkInTo'] = $event; applyFilters()"
+        />
+        <app-date-picker
+          mode="range"
+          label="Виїзд"
+          placeholder="Оберіть період"
+          [startDate]="filters['checkOutFrom']"
+          [endDate]="filters['checkOutTo']"
+          (startDateChange)="filters['checkOutFrom'] = $event; applyFilters()"
+          (endDateChange)="filters['checkOutTo'] = $event; applyFilters()"
+        />
+        <app-date-picker
+          mode="range"
+          label="Створено"
+          placeholder="Оберіть період"
+          [startDate]="filters['createdFrom']"
+          [endDate]="filters['createdTo']"
+          (startDateChange)="filters['createdFrom'] = $event; applyFilters()"
+          (endDateChange)="filters['createdTo'] = $event; applyFilters()"
+        />
       </div>
     </div>
 

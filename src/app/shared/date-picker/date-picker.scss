@@ -103,19 +103,31 @@
 }
 
 .calendar-header > button {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #122840;
   border: 1px solid #254464;
-  border-radius: 6px;
+  border-radius: 8px;
   color: #bcd4ee;
+  font-size: 16px;
+  line-height: 1;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.calendar-header > button:hover {
+  background: #193859;
+  border-color: #3b6b99;
+  color: #fff;
 }
 
 .calendar-month-year {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: #eef5fc;
   font-size: 13px;
   text-transform: capitalize;
@@ -124,11 +136,18 @@
 .year-select {
   background: #122840;
   border: 1px solid #254464;
-  border-radius: 6px;
+  border-radius: 7px;
   color: #d6e8fb;
   font: inherit;
   font-size: 12px;
-  padding: 2px 6px;
+  font-weight: 600;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.year-select:hover {
+  border-color: #3b6b99;
 }
 
 .calendar-grid {
@@ -146,13 +165,20 @@
 }
 
 .day-btn {
-  min-height: 28px;
-  border: 0;
-  border-radius: 5px;
+  min-height: 30px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: #dceaf9;
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.day-btn.today:not(.selected) {
+  border-color: rgba(103, 185, 255, 0.45);
+  color: #7cc4ff;
+  font-weight: 700;
 }
 
 .day-btn:hover,
@@ -170,24 +196,49 @@
   color: #48637e;
 }
 
-.picker-hint {
-  margin-top: 8px;
-  color: #7998b9;
-  font-size: 10.5px;
-  text-align: center;
+.picker-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #183451;
+}
+
+.picker-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
+}
+
+.picker-today {
+  background: #102a45;
+  border: 1px solid #295075;
+  color: #bfe2ff;
+}
+
+.picker-today:hover {
+  background: #173b60;
+  border-color: #3f78ad;
+  color: #fff;
 }
 
 .picker-done {
-  display: block;
-  margin: 8px 0 0 auto;
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: #1679be;
+  margin-left: auto;
+  background: linear-gradient(180deg, #1d86d1 0%, #156cb0 100%);
+  border: 1px solid #2f97e2;
   color: #fff;
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(22, 121, 190, 0.35);
+}
+
+.picker-done:hover {
+  background: linear-gradient(180deg, #2494e3 0%, #1878c4 100%);
+  box-shadow: 0 4px 12px rgba(22, 121, 190, 0.45);
 }
 
 .date-popover.align-end {

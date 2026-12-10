@@ -14,6 +14,10 @@ export class GridDatePicker {
 
   open = false;
   readonly month = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  readonly todayIso = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  })();
   readonly days = computed(() => {
     const month = this.month();
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -40,5 +44,11 @@ export class GridDatePicker {
   selectDate(iso: string): void {
     this.dateChange.emit(iso);
     this.open = false;
+  }
+
+  selectToday(): void {
+    const now = new Date();
+    this.month.set(new Date(now.getFullYear(), now.getMonth(), 1));
+    this.selectDate(this.todayIso);
   }
 }

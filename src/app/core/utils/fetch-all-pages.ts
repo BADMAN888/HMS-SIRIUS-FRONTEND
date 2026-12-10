@@ -3,11 +3,11 @@ import { EMPTY, Observable, defer, expand, reduce } from 'rxjs';
 
 const PAGE_SIZE = 200;
 
-export function fetchAllPages<T>(http: HttpClient, url: string): Observable<T[]> {
+export function fetchAllPages<T>(http: HttpClient, url: string, baseParams = new HttpParams()): Observable<T[]> {
   return defer(() => {
     let page = 0;
     const fetchPage = (pageNumber: number) => http.get<T[]>(url, {
-      params: new HttpParams().set('page', pageNumber).set('size', PAGE_SIZE)
+      params: baseParams.set('page', pageNumber).set('size', PAGE_SIZE)
     });
 
     return fetchPage(page).pipe(

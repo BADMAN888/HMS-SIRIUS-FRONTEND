@@ -39,6 +39,7 @@ export class DatetimePicker implements ControlValueAccessor {
 
   readonly isOpen = signal(false);
   readonly calendarMonth = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  readonly todayIso = this.formatIsoDate(new Date());
   private readonly internalValue = signal('');
   private readonly cvaDisabled = signal(false);
 
@@ -127,6 +128,13 @@ export class DatetimePicker implements ControlValueAccessor {
   shiftMonth(offset: number): void {
     const month = this.calendarMonth();
     this.calendarMonth.set(new Date(month.getFullYear(), month.getMonth() + offset, 1));
+  }
+
+  selectToday(): void {
+    const now = new Date();
+    const todayIso = this.formatIsoDate(now);
+    this.calendarMonth.set(new Date(now.getFullYear(), now.getMonth(), 1));
+    this.selectDate(todayIso);
   }
 
   selectDate(iso: string): void {

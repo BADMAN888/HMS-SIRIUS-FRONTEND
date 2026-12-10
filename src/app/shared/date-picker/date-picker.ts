@@ -54,6 +54,7 @@ export class DatePicker implements ControlValueAccessor {
   private rangeSelection: RangeSide = 'start';
 
   readonly years = Array.from({ length: 131 }, (_, i) => 1920 + i);
+  readonly todayIso = this.formatIsoDate(new Date());
 
   private onChange: (value: string) => void = () => undefined;
   private onTouched: () => void = () => undefined;
@@ -157,6 +158,13 @@ export class DatePicker implements ControlValueAccessor {
     if (!Number.isInteger(year)) return;
     const month = this.calendarMonth();
     this.calendarMonth.set(new Date(year, month.getMonth(), 1));
+  }
+
+  selectToday(): void {
+    const now = new Date();
+    const todayIso = this.formatIsoDate(now);
+    this.calendarMonth.set(new Date(now.getFullYear(), now.getMonth(), 1));
+    this.selectDate(todayIso);
   }
 
   selectDate(iso: string): void {

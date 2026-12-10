@@ -44,14 +44,17 @@
             class="stay-day"
             [disabled]="datesDisabled()"
             [class.other-month]="!day.currentMonth"
+            [class.today]="day.iso === todayIso"
             [class.selected]="isDateSelected(day.iso)"
             [class.in-range]="isDateInRange(day.iso)"
             (click)="selectDate(day.iso)"
           >{{ day.date | date:'d' }}</button>
         }
       </div>
-      <div class="stay-picker-hint">Оберіть дату заїзду, потім дату виїзду</div>
-      <button class="stay-picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+      <div class="picker-actions">
+        <button class="picker-btn picker-today" type="button" [disabled]="datesDisabled()" (click)="selectToday()">Сьогодні</button>
+        <button class="picker-btn picker-done" type="button" (click)="isOpen.set(false)">Готово</button>
+      </div>
     </div>
   }
 </div>

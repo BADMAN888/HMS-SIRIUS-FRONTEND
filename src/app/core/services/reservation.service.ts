@@ -28,8 +28,9 @@ export class ReservationService {
     return this.http.post<ReservationResponse>(this.apiUrl, request);
   }
 
-  getAll(): Observable<ReservationResponse[]> {
-    return fetchAllPages<ReservationResponse>(this.http, this.apiUrl);
+  getAll(hotelId?: number): Observable<ReservationResponse[]> {
+    const params = hotelId == null ? new HttpParams() : new HttpParams().set('hotelId', hotelId);
+    return fetchAllPages<ReservationResponse>(this.http, this.apiUrl, params);
   }
 
   getById(id: number): Observable<ReservationResponse> {
