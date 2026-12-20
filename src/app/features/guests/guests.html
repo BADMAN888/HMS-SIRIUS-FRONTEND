@@ -1,11 +1,4 @@
 <main class="guests-page">
-  <header class="page-header">
-    <div><p class="eyebrow">ГОТЕЛЬ</p><h1>Guests</h1><p class="subtitle">Пошук і профайли гостей готелю</p></div>
-    <button class="secondary-button" type="button" (click)="findDuplicates()" [disabled]="duplicateScan()">
-      {{ duplicateScan() ? 'Шукаю схожі профайли…' : 'Знайти можливі дублікати' }}
-    </button>
-  </header>
-
   @if (error()) { <div class="notice error">{{ error() }}</div> }
   @if (success()) { <div class="notice success">{{ success() }}</div> }
 

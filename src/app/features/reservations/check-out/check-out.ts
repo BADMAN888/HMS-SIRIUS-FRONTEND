@@ -218,7 +218,7 @@ export class CheckOut implements OnInit {
     const room = this.rooms().find(item => item.id === roomId);
     if (!room) return 'occupied';
     if (room.status === 'OCCUPIED') return 'occupied';
-    if (room.status === 'CLEANING') return 'cleaning';
+    if (room.status === 'PENDING') return 'cleaning';
     if (room.status === 'DIRTY' || !room.clean) return 'dirty';
     return 'available';
   }

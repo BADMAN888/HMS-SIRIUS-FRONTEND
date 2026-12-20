@@ -47,9 +47,9 @@ export class HotelGrid implements OnInit {
   error = '';
   readonly roomStatus = RoomStatus;
   readonly roomStatusOptions = [
-    { status: RoomStatus.AVAILABLE, label: 'Доступний' },
+    { status: RoomStatus.INSPECTED, label: 'Перевірений' },
     { status: RoomStatus.OCCUPIED, label: 'Зайнятий' },
-    { status: RoomStatus.CLEANING, label: 'Прибирання' },
+    { status: RoomStatus.PENDING, label: 'Очікує' },
     { status: RoomStatus.DIRTY, label: 'Брудний' }
   ];
   readonly updatingRoomStatus = new Set<number>();

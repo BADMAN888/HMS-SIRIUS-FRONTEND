@@ -164,7 +164,7 @@ export class RoomsTab {
       this.roomsApi.create({
         roomNumber,
         floor: Number(this.bulkForm.floor) || 1,
-        status: RoomStatus.AVAILABLE,
+        status: RoomStatus.INSPECTED,
         roomView: this.bulkForm.roomView,
         hotelId: hotel.id,
         categoryId: Number(this.bulkForm.categoryId),

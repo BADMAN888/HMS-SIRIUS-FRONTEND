@@ -197,7 +197,7 @@ export class ReservationTab implements OnInit {
     const checkOut = this.editCheckOut();
     return this.rooms().filter(room => {
       if (room.id === currentRoomId) return true;
-      if ((categoryId && room.categoryId !== categoryId) || room.status !== RoomStatus.AVAILABLE) return false;
+      if ((categoryId && room.categoryId !== categoryId) || room.status !== RoomStatus.INSPECTED) return false;
       if (!checkIn || !checkOut) return true;
 
       const overlaps = this.allReservations().filter(reservation =>
@@ -212,7 +212,7 @@ export class ReservationTab implements OnInit {
         reservation.status === ReservationStatus.RESERVED
       );
     }).sort(
-      (a, b) => Number(b.status === RoomStatus.AVAILABLE) - Number(a.status === RoomStatus.AVAILABLE)
+      (a, b) => Number(b.status === RoomStatus.INSPECTED) - Number(a.status === RoomStatus.INSPECTED)
     );
   });
 
@@ -931,7 +931,7 @@ export class ReservationTab implements OnInit {
     const room = this.rooms()
       .filter(item => item.categoryId === categoryId)
       .sort(
-        (a, b) => Number(b.status === RoomStatus.AVAILABLE) - Number(a.status === RoomStatus.AVAILABLE)
+        (a, b) => Number(b.status === RoomStatus.INSPECTED) - Number(a.status === RoomStatus.INSPECTED)
       )[0];
     this.editRoomId.set(room?.id ?? 0);
     this.selectFirstRate(categoryId);

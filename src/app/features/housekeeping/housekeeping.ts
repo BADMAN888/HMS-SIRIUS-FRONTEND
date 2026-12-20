@@ -414,9 +414,9 @@ export class Housekeeping implements OnInit {
 
   roomStatusLabel(status: RoomStatus): string {
     const labels: Record<RoomStatus, string> = {
-      [RoomStatus.AVAILABLE]: 'Доступний',
+      [RoomStatus.INSPECTED]: 'Перевірений',
       [RoomStatus.OCCUPIED]: 'Зайнятий',
-      [RoomStatus.CLEANING]: 'Прибирається',
+      [RoomStatus.PENDING]: 'Очікує',
       [RoomStatus.DIRTY]: 'Потребує прибирання'
     };
     return labels[status] ?? status;

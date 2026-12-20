@@ -144,7 +144,7 @@ export class HotelSettings implements OnInit {
     return {
       roomNumber: '',
       floor: 1,
-      status: RoomStatus.AVAILABLE,
+      status: RoomStatus.INSPECTED,
       roomView: RoomView.CITY,
       hotelId: this.hotel()?.id ?? 0,
       categoryId: 0,

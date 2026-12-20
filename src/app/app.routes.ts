@@ -102,7 +102,6 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'rates' },
           { path: 'rates', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/rates-tab/rates-tab').then(m => m.RatesTab) },
           { path: 'price-lists', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/price-lists-tab/price-lists-tab').then(m => m.PriceListsTab) },
-          { path: 'calendar', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/calendar-tab/calendar-tab').then(m => m.CalendarTab) },
           { path: 'facilities', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/facilities-tab/facilities-tab').then(m => m.FacilitiesTab) },
           { path: '**', redirectTo: 'rates' }
         ]

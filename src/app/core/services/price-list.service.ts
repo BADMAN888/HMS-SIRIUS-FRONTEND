@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   AdjustPriceListRequest,
+  BulkPriceListItemsRequest,
   ClonePriceListRequest,
   PriceListItemRequest,
   PriceListItemResponse,
@@ -58,6 +59,10 @@ export class PriceListService {
 
   upsertItem(priceListId: number, request: PriceListItemRequest): Observable<PriceListItemResponse> {
     return this.http.put<PriceListItemResponse>(`${this.apiUrl}/price-lists/${priceListId}/items`, request);
+  }
+
+  bulkUpdateItems(priceListId: number, request: BulkPriceListItemsRequest): Observable<PriceListResponse> {
+    return this.http.put<PriceListResponse>(`${this.apiUrl}/price-lists/${priceListId}/items/bulk`, request);
   }
 
   removeItem(priceListId: number, facilityId: number): Observable<void> {

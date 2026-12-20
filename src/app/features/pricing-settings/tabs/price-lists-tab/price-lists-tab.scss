@@ -1,0 +1,51 @@
+:host { display: block; min-width: 0; }
+.price-lists-tab { display: flex; flex-direction: column; gap: 18px; }
+.blocks-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+.right-column { min-width: 0; display: flex; flex-direction: column; }
+.block { min-width: 0; height: 100%; padding: 22px; box-sizing: border-box; border: 1px solid #19334e; border-radius: 12px; background: #0b2038; display: flex; flex-direction: column; gap: 16px; }
+.block-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.block-header h2, .block-header h3 { margin: 0 0 4px; color: #f1f5f9; font-size: 16px; font-weight: 600; }
+.block-header h3 { font-size: 14.5px; }
+.block-header p { margin: 0; color: #91a9c5; font-size: 12.5px; }
+.badge-id { font-size: 12px; color: #94a3b8; padding-top: 2px; }
+.divider { height: 1px; background: #1c3a57; margin: 4px 0; }
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.data-table th, .data-table td { padding: 10px; border-bottom: 1px solid #172e46; vertical-align: middle; }
+.data-table th { font-size: 11px; color: #90abc8; font-weight: 500; border-bottom: 1px solid #203c57; white-space: nowrap; }
+.primary-cell { font-weight: 600; color: #f0f6fc; }
+.subtext { display: block; margin-top: 2px; font-weight: 400; font-size: 11.5px; color: #829bb7; }
+.actions-cell { text-align: right; white-space: nowrap; }
+.selectable-row { cursor: pointer; transition: background 0.14s ease; }
+.selectable-row:hover { background: rgba(47, 125, 246, 0.08); }
+.data-table tr.selected { background: rgba(47, 125, 246, 0.18); }
+.empty { color: #849ab3; text-align: center; padding: 25px; }
+.empty-hint { color: #8fa7c0; text-align: center; padding: 48px 24px; }
+.empty-hint p { margin: 0; font-size: 13.5px; }
+.status { display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.status.enabled { background: rgba(67, 170, 110, 0.15); color: #6fd09b; }
+.status.disabled { background: rgba(255, 120, 120, 0.12); color: #ff9a9a; }
+.editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.editor-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #a9bfd9; }
+.editor-grid .full-span { grid-column: 1 / -1; }
+.editor-grid input, .editor-grid select, .add-service-row select, .add-service-row input, .price-input-cell input {
+  width: 100%; box-sizing: border-box; height: 38px; background: #071a30; border: 1px solid #29445f; color: #e9f2fc; border-radius: 8px; padding: 0 11px; font: inherit; font-weight: 400;
+}
+.price-input-cell { width: 135px; }
+.price-input-cell input { height: 34px; text-align: right; }
+.add-service-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: 8px; align-items: center; }
+.editor-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.button { border: 1px solid transparent; border-radius: 8px; padding: 0 14px; min-height: 38px; color: #eff7ff; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.button.small { min-height: 30px; padding: 0 10px; font-size: 11.5px; }
+.button:disabled { opacity: 0.5; cursor: default; }
+.button.primary { background: #1769aa; }
+.button.primary:hover:not(:disabled) { background: #2180c7; }
+.button.secondary { background: #102b45; border-color: #244562; }
+.button.secondary:hover:not(:disabled) { background: #183b5d; }
+.button.danger { background: #46222b; border-color: #6d3340; }
+.button.danger:hover:not(:disabled) { background: #5b2b36; }
+.state { padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+.state.error { background: rgba(255, 120, 120, 0.12); color: #ff9a9a; }
+.state.notice { background: rgba(67, 170, 110, 0.12); color: #8fd8b0; }
+@media (max-width: 1100px) { .blocks-row { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .editor-grid, .add-service-row { grid-template-columns: 1fr; } .block { padding: 14px; } }

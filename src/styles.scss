@@ -113,8 +113,10 @@ button {
   font-weight: 700;
 }
 
+.room-status-badge.inspected,
 .room-status-badge.available { --room-status-background: #15532f; --room-status-foreground: #88f2b3; }
 .room-status-badge.occupied { --room-status-background: #3d4857; --room-status-foreground: #d4dce7; }
+.room-status-badge.pending,
 .room-status-badge.cleaning { --room-status-background: #77590c; --room-status-foreground: #ffdc71; }
 .room-status-badge.dirty { --room-status-background: #8b2224; --room-status-foreground: #f5a6a6; }
 

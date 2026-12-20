@@ -56,7 +56,7 @@
           @for (reservation of guests(); track reservation.id) {
             <tr class="guest-row" (click)="openReservation(reservation.id)">
               <td>
-                <a class="room-number room-status-badge reservation-room-link" [routerLink]="['/reservations', reservation.id]" (click)="$event.stopPropagation()" [attr.aria-label]="'Відкрити бронювання ' + reservation.confirmationNumber + ', номер ' + reservation.room.roomNumber" [class.available]="reservation.room.status === 'AVAILABLE' && reservation.room.clean" [class.occupied]="reservation.room.status === 'OCCUPIED'" [class.cleaning]="reservation.room.status === 'CLEANING'" [class.dirty]="reservation.room.status === 'DIRTY' || (reservation.room.status === 'AVAILABLE' && !reservation.room.clean)">
+                <a class="room-number room-status-badge reservation-room-link" [routerLink]="['/reservations', reservation.id]" (click)="$event.stopPropagation()" [attr.aria-label]="'Відкрити бронювання ' + reservation.confirmationNumber + ', номер ' + reservation.room.roomNumber" [class.inspected]="reservation.room.status === 'INSPECTED' && reservation.room.clean" [class.occupied]="reservation.room.status === 'OCCUPIED'" [class.pending]="reservation.room.status === 'PENDING'" [class.dirty]="reservation.room.status === 'DIRTY' || (reservation.room.status === 'INSPECTED' && !reservation.room.clean)">
                   {{ reservation.room.roomNumber }}
                 </a>
               </td>

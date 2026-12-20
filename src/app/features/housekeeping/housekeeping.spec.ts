@@ -30,7 +30,7 @@ describe('Housekeeping component', () => {
       roomNumber: '201',
       floor: 2,
       building: 'A',
-      roomStatus: RoomStatus.CLEANING,
+      roomStatus: RoomStatus.PENDING,
       roomClean: false,
       departureReservationId: null,
       departureGuest: null,

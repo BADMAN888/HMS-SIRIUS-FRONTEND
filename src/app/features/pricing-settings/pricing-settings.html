@@ -1,19 +1,23 @@
 <div class="admin-page">
-  @if(error()){<div class="alert error">{{error()}}</div>}
-  @if(notice()){<div class="alert success">{{notice()}}</div>}
+  @if (error()) { <div class="alert error">{{ error() }}</div> }
 
-  <nav class="details-tabs" aria-label="Вкладки цін">
-    <a routerLink="rates" routerLinkActive="active" ariaCurrentWhenActive="page">
-      <mat-icon>sell</mat-icon><span>Тарифні плани</span></a>
-    <a routerLink="price-lists" routerLinkActive="active" ariaCurrentWhenActive="page">
-      <mat-icon>price_check</mat-icon><span>Прайскуранти</span></a>
-    <a routerLink="calendar" routerLinkActive="active" ariaCurrentWhenActive="page">
-      <mat-icon>calendar_month</mat-icon><span>Календар цін</span></a>
-    <a routerLink="facilities" routerLinkActive="active" ariaCurrentWhenActive="page">
-      <mat-icon>room_service</mat-icon><span>Послуги</span></a>
-  </nav>
+  @if (!hotel()) {
+    <section class="panel empty">Оберіть або створіть готель для налаштування тарифів.</section>
+  } @else {
+    <nav class="details-tabs" aria-label="Вкладки ціноутворення">
+      <a routerLink="rates" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <mat-icon>sell</mat-icon><span>Тарифи</span>
+      </a>
+      <a routerLink="price-lists" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <mat-icon>price_check</mat-icon><span>Прайскуранти</span>
+      </a>
+      <a routerLink="facilities" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <mat-icon>room_service</mat-icon><span>Послуги</span>
+      </a>
+    </nav>
 
-  <main class="tab-content">
-  <router-outlet />
-</main>
+    <main class="tab-content">
+      <router-outlet />
+    </main>
+  }
 </div>

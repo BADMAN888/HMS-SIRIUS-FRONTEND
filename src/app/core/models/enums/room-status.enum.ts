@@ -1,6 +1,6 @@
 export enum RoomStatus {
-  AVAILABLE = 'AVAILABLE',
+  INSPECTED = 'INSPECTED',
   OCCUPIED = 'OCCUPIED',
-  CLEANING = 'CLEANING',
+  PENDING = 'PENDING',
   DIRTY = 'DIRTY'
 }

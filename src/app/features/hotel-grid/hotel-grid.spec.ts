@@ -22,8 +22,8 @@ describe('HotelGrid', () => {
   let changeRoomSpy: ReturnType<typeof vi.fn>;
   let getGridSpy: ReturnType<typeof vi.fn>;
 
-  const room1 = { id: 1, categoryId: 1, categoryName: 'Standard', roomNumber: '101', hotelId: 7, hotelName: 'Hotel', status: 'AVAILABLE', clean: true } as HotelGridRoomResponse;
-  const room2 = { id: 2, categoryId: 1, categoryName: 'Standard', roomNumber: '102', hotelId: 7, hotelName: 'Hotel', status: 'AVAILABLE', clean: true } as HotelGridRoomResponse;
+  const room1 = { id: 1, categoryId: 1, categoryName: 'Standard', roomNumber: '101', hotelId: 7, hotelName: 'Hotel', status: 'INSPECTED', clean: true } as HotelGridRoomResponse;
+  const room2 = { id: 2, categoryId: 1, categoryName: 'Standard', roomNumber: '102', hotelId: 7, hotelName: 'Hotel', status: 'INSPECTED', clean: true } as HotelGridRoomResponse;
 
   const baseReservation = {
     id: 55,

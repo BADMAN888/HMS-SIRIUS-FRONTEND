@@ -5,6 +5,10 @@ export interface PriceListItemRequest {
   price: number;
 }
 
+export interface BulkPriceListItemsRequest {
+  items: PriceListItemRequest[];
+}
+
 export interface PriceListItemResponse {
   id: number;
   priceListId: number;
@@ -20,7 +24,6 @@ export interface PriceListRequest {
   name: string;
   description: string;
   currency: string;
-  basePrice: number;
   active: boolean;
 }
 
@@ -30,7 +33,7 @@ export interface PriceListResponse {
   name: string;
   description: string;
   currency: string;
-  basePrice: number;
+  basePrice: number | null;
   active: boolean;
   itemCount: number;
   items: PriceListItemResponse[];
@@ -65,7 +68,7 @@ export interface RatePriceListResponse {
   priceListId: number;
   priceListName: string;
   currency: string;
-  basePrice: number;
+  basePrice: number | null;
   itemCount: number;
   validFrom: string;
   validTo: string | null;
