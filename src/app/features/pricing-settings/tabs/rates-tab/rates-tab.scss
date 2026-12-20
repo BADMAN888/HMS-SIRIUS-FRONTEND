@@ -1,0 +1,107 @@
+.rates-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+
+.rates-column,
+.price-lists-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rates-column > .panel,
+.price-lists-column > .panel {
+  flex: 1 0 auto;
+  margin-bottom: 0;
+}
+
+.price-lists-column > app-price-lists-tab {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+:host ::ng-deep .price-lists-column > app-price-lists-tab > .panel:first-child {
+  flex: 1 0 auto;
+}
+
+:host ::ng-deep .price-lists-column > app-price-lists-tab > .panel:last-child {
+  margin-bottom: 0;
+}
+
+:host ::ng-deep .rates-split .panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .rates-split .panel-title {
+  flex-wrap: wrap;
+}
+
+:host ::ng-deep .rates-split .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+:host ::ng-deep .rates-split .form-grid .wide {
+  grid-column: 1 / -1;
+}
+
+:host ::ng-deep .rates-split .form-grid label,
+:host ::ng-deep .rates-split .inline-form label {
+  min-width: 0;
+}
+
+:host ::ng-deep .rates-split .inline-form label {
+  flex: 1 1 140px;
+}
+
+:host ::ng-deep .rates-split .form-grid input,
+:host ::ng-deep .rates-split .form-grid select,
+:host ::ng-deep .rates-split .inline-form input,
+:host ::ng-deep .rates-split .inline-form select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .rates-split .table-wrap {
+  max-width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: #284865 transparent;
+}
+
+:host ::ng-deep .rates-split table {
+  min-width: 100%;
+}
+
+:host ::ng-deep .rates-split th,
+:host ::ng-deep .rates-split td {
+  padding: 10px 8px;
+}
+
+.rate-row {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.rate-row:hover td {
+  background: #102a45;
+}
+
+.rate-row.is-selected td {
+  background: #123b5f;
+  border-bottom-color: #2a6ea3;
+}
+
+@media (max-width: 1050px) {
+  .rates-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

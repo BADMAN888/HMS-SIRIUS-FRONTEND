@@ -1,0 +1,155 @@
+<div class="legal-entities-tab">
+  @if (error()) { <div class="state error">{{ error() }}</div> }
+  @if (notice()) { <div class="state notice">{{ notice() }}</div> }
+
+  <div class="blocks-row">
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Юридичні особи</h2>
+          <p>Перелік зареєстрованих юридичних осіб</p>
+        </div>
+        @if (isAdmin()) {
+          <button type="button" class="button primary" (click)="startNew()">Нова юр. особа</button>
+        }
+      </div>
+
+      <div class="table-wrap">
+        <table class="entities-table">
+          <thead>
+            <tr>
+              <th>Коротка назва</th>
+              <th>ЄДРПОУ</th>
+              <th>Форма</th>
+              <th>Дата реєстрації</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entity of entities(); track entity.id) {
+              <tr
+                class="entity-row"
+                [class.selected]="editingId() === entity.id"
+                (click)="selectEntity(entity)"
+              >
+                <td class="primary-cell">
+                  <div>{{ entity.shortName }}</div>
+                  <small class="subtext">{{ entity.fullName }}</small>
+                </td>
+                <td>{{ entity.edrpou }}</td>
+                <td>{{ entity.organizationalLegalForm }}</td>
+                <td>{{ entity.registrationDate ? (entity.registrationDate | date:'dd.MM.yyyy') : '—' }}</td>
+                <td>
+                  <span class="status" [class.enabled]="entity.active" [class.disabled]="!entity.active">
+                    {{ entity.active ? 'Активна' : 'Неактивна' }}
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">
+                  {{ loading() ? 'Завантаження...' : 'Юридичних осіб ще немає.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <form class="block" (ngSubmit)="save()">
+      <div class="block-header">
+        <div>
+          <h2>{{ editingId() ? 'Редагування юридичної особи' : 'Нова юридична особа' }}</h2>
+          <p>{{ editingId() ? 'Змініть реквізити або статус' : 'Заповніть реквізити для створення' }}</p>
+        </div>
+        @if (editingId()) {
+          <span class="badge-id">#{{ editingId() }}</span>
+        }
+      </div>
+
+      <div class="editor-grid">
+        <label class="full-span">
+          Коротка назва
+          <input
+            name="shortName"
+            [(ngModel)]="form.shortName"
+            maxlength="255"
+            required
+            placeholder="Напр. ТОВ «Готель Сіріус»"
+          />
+        </label>
+
+        <label class="full-span">
+          Повна назва
+          <input
+            name="fullName"
+            [(ngModel)]="form.fullName"
+            maxlength="500"
+            required
+            placeholder="Товариство з обмеженою відповідальністю «Готель Сіріус»"
+          />
+        </label>
+
+        <label>
+          ЄДРПОУ (8 цифр)
+          <input
+            name="edrpou"
+            [(ngModel)]="form.edrpou"
+            maxlength="8"
+            pattern="\d{8}"
+            required
+            placeholder="12345678"
+          />
+        </label>
+
+        <label>
+          Дата реєстрації
+          <input
+            type="date"
+            name="registrationDate"
+            [(ngModel)]="form.registrationDate"
+          />
+        </label>
+
+        <label class="full-span">
+          Організаційно-правова форма
+          <select name="organizationalLegalForm" [(ngModel)]="form.organizationalLegalForm" required>
+            @for (lf of legalForms; track lf) {
+              <option [value]="lf">{{ legalFormLabel(lf) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (!isAdmin()) {
+        <p class="hint">Створювати та редагувати юридичні особи може лише адміністратор.</p>
+      }
+
+      <div class="editor-actions">
+        @if (editingId() && isAdmin()) {
+          <button
+            type="button"
+            class="button"
+            [class.danger]="editingActive()"
+            [class.secondary]="!editingActive()"
+            [disabled]="saving()"
+            (click)="toggleActive()"
+          >
+            {{ editingActive() ? 'Деактивувати' : 'Активувати' }}
+          </button>
+        }
+        @if (editingId()) {
+          <button type="button" class="button secondary" [disabled]="saving()" (click)="startNew()">
+            Скасувати
+          </button>
+        }
+        @if (isAdmin()) {
+          <button type="submit" class="button primary" [disabled]="saving()">
+            {{ editingId() ? 'Зберегти зміни' : 'Створити' }}
+          </button>
+        }
+      </div>
+    </form>
+  </div>
+</div>

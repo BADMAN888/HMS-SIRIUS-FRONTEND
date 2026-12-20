@@ -1,6 +1,4 @@
 <main class="admin-page">
-
-
   @if (error()) { <div class="alert error">{{ error() }}</div> }
   @if (notice()) { <div class="alert success">{{ notice() }}</div> }
 
@@ -9,13 +7,25 @@
   }
 
   @if (hotel()) {
-    <nav class="tabs">
-      <a routerLink="information" routerLinkActive="active" ariaCurrentWhenActive="page">Hotel Information</a>
-      <a routerLink="rooms" routerLinkActive="active" ariaCurrentWhenActive="page">Rooms</a>
+    <nav class="details-tabs" aria-label="Вкладки готелю">
+      <a routerLink="information" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <mat-icon>apartment</mat-icon><span>Інформація про готель</span>
+      </a>
+      <a routerLink="rooms" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <mat-icon>meeting_room</mat-icon><span>Номери</span>
+      </a>
+      <a routerLink="legal-entities" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <mat-icon>business</mat-icon><span>Юридичні особи</span>
+      </a>
       @if (canManageUsers()) {
-        <a routerLink="users" routerLinkActive="active" ariaCurrentWhenActive="page">Users</a>
+        <a routerLink="users" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <mat-icon>group</mat-icon><span>Користувачі</span>
+        </a>
       }
     </nav>
-    <router-outlet (activate)="onTabActivate($event)" (deactivate)="onTabDeactivate($event)" />
+
+    <div class="tab-content">
+      <router-outlet (activate)="onTabActivate($event)" (deactivate)="onTabDeactivate($event)" />
+    </div>
   }
 </main>

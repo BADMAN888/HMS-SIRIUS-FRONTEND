@@ -90,6 +90,7 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'information' },
           { path: 'information', data: { preserveTabState: true }, loadComponent: () => import('./features/hotel-settings/tabs/hotel-information-tab/hotel-information-tab').then(m => m.HotelInformationTab) },
           { path: 'rooms', data: { preserveTabState: true }, loadComponent: () => import('./features/hotel-settings/tabs/rooms-tab/rooms-tab').then(m => m.RoomsTab) },
+          { path: 'legal-entities', data: { preserveTabState: true }, loadComponent: () => import('./features/hotel-settings/tabs/legal-entities-tab/legal-entities-tab').then(m => m.LegalEntitiesTab) },
           { path: 'users', data: { preserveTabState: true }, canActivate: [canManageHotelUsers], loadComponent: () => import('./features/hotel-settings/tabs/users-tab/users-tab').then(m => m.UsersTab) },
           { path: '**', redirectTo: 'information' }
         ]

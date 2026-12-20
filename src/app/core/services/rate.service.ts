@@ -26,8 +26,8 @@ export class RateService {
     return this.http.get<RateResponse[]>(this.apiUrl);
   }
 
-  getQuote(rateId: number, checkIn: string, checkOut: string, adults: number, children: number): Observable<RateQuoteResponse> {
-    const params = { checkIn, checkOut, adults, children };
+  getQuote(rateId: number, checkIn: string, checkOut: string, adults: number, children: number, taxStatus = 'RESIDENT'): Observable<RateQuoteResponse> {
+    const params = { checkIn, checkOut, adults, children, taxStatus };
     return this.http.get<RateQuoteResponse>(`${this.apiUrl}/${rateId}/quote`, { params });
   }
 

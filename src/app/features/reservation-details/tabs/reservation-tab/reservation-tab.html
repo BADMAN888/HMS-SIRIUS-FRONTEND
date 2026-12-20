@@ -300,6 +300,25 @@
           <option [value]="taxStatuses.NON_RESIDENT">Нерезидент</option>
           <option [value]="taxStatuses.EXEMPT">Звільнений від збору</option>
         </select>
+        @if(isCreateMode()) {
+          @if(pricePreviewLoading()){<p>Розраховуємо вартість…</p>}
+          @if(pricePreviewError()){<p class="error">{{pricePreviewError()}}</p>}
+          @if(pricePreview(); as preview) {
+            <h3>Попередній розрахунок</h3>
+            <p>Разом за {{preview.nights}} ночей · {{preview.total | number:'1.2-2'}} {{preview.currency}}</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Дата</th><th>Послуга</th><th>Кількість</th><th>Сума</th></tr></thead>
+                <tbody>
+                  @for(line of preview.components; track $index) {
+                    <tr><td>{{line.serviceDate}}</td><td>{{line.name}}</td><td>{{line.quantity}}</td>
+                      <td>{{line.amount | number:'1.2-2'}}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
       </section>
 
       <section class="block">

@@ -1,5 +1,6 @@
 import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { forkJoin } from 'rxjs';
 import { HotelContextService } from '../../core/services/hotel-context.service';
 import { HotelService } from '../../core/services/hotel.service';
@@ -26,12 +27,13 @@ import { MeResponse } from '../../core/models/user.model';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HotelInformationTab as HotelInformationTabComponent } from './tabs/hotel-information-tab/hotel-information-tab';
 import { RoomsTab as RoomsTabComponent } from './tabs/rooms-tab/rooms-tab';
+import { LegalEntitiesTab as LegalEntitiesTabComponent } from './tabs/legal-entities-tab/legal-entities-tab';
 import { UsersTab as UsersTabComponent } from './tabs/users-tab/users-tab';
 
 @Component({
   selector: 'app-hotel-settings',
   standalone: true,
-  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [FormsModule, MatIconModule, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './hotel-settings.html',
   styleUrl: './hotel-settings.scss'
 })
@@ -103,7 +105,11 @@ export class HotelSettings implements OnInit {
   }
 
   onTabActivate(instance: unknown): void {
-    if (instance instanceof HotelInformationTabComponent || instance instanceof RoomsTabComponent) {
+    if (
+      instance instanceof HotelInformationTabComponent
+      || instance instanceof RoomsTabComponent
+      || instance instanceof LegalEntitiesTabComponent
+    ) {
       instance.tab = this;
     } else if (instance instanceof UsersTabComponent) {
       this.activeUsersTab = instance;
@@ -209,6 +215,13 @@ export class HotelSettings implements OnInit {
     this.run(this.hotelsApi.setLegalEntities(h.id, [...this.legalIds]), updated => {
       this.hotelContext.updateHotel(updated);
       this.notice.set('Юридичні особи оновлено.');
+    });
+  }
+
+  refreshLegalEntities(): void {
+    this.legalApi.getAll().subscribe({
+      next: list => this.legalEntities.set((list ?? []).filter(item => item.active)),
+      error: e => this.fail(e)
     });
   }
 

@@ -1,5 +1,6 @@
 ﻿import { Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { computed } from '@angular/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import { HotelContextService } from '../../core/services/hotel-context.service';
 import { RoomCategoryService } from '../../core/services/room-category.service';
@@ -92,15 +93,44 @@ export class PricingSettings implements OnInit {
   readonly facilityPrices = signal<FacilityPriceResponse[]>([]);
   readonly components = signal<ServiceComponentResponse[]>([]);
   readonly quote = signal<RateQuoteResponse | null>(null);
+  readonly rateCalendarQuote = signal<RateQuoteResponse | null>(null);
+  readonly rateCalendarError = signal('');
+  readonly rateCalendarDays = computed(() => {
+    const grouped = new Map<string, { date: string; total: number; items: { name: string; amount: number }[] }>();
+    for (const item of this.rateCalendarQuote()?.components ?? []) {
+      const day = grouped.get(item.serviceDate) ?? { date: item.serviceDate, total: 0, items: [] };
+      day.total += item.amount;
+      day.items.push({ name: item.name, amount: item.amount });
+      grouped.set(item.serviceDate, day);
+    }
+    return [...grouped.values()].sort((a, b) => a.date.localeCompare(b.date));
+  });
   readonly listPrices = signal<Record<number, FacilityPriceResponse | null>>({});
 
   readonly facilityTypes = Object.values(FacilityType);
   readonly taxStatuses = Object.values(TaxStatus);
-  readonly priceSources = Object.values(ComponentPriceSource);
+  get priceSources(): ComponentPriceSource[] {
+    const sources = [ComponentPriceSource.RATE_PRICE, ComponentPriceSource.FACILITY_PRICE, ComponentPriceSource.NONE];
+    if (this.componentForm?.priceSource === ComponentPriceSource.LEGACY_FACILITY_PRICE) {
+      sources.push(ComponentPriceSource.LEGACY_FACILITY_PRICE);
+    }
+    return sources;
+  }
+
+  priceSourceLabel(source: ComponentPriceSource): string {
+    return {
+      [ComponentPriceSource.RATE_PRICE]: 'Базова ціна прайскуранта',
+      [ComponentPriceSource.FACILITY_PRICE]: 'Ціна послуги у прайскуранті',
+      [ComponentPriceSource.LEGACY_FACILITY_PRICE]: 'Стара ціна збору за датою',
+      [ComponentPriceSource.NONE]: 'Пакет без власної ціни'
+    }[source];
+  }
   readonly quantityBases = Object.values(ComponentQuantityBasis);
   readonly dayOptions = DAY_LABELS;
 
   readonly today = new Date().toISOString().slice(0, 10);
+  rateCalendarFrom = this.today;
+  rateCalendarTo = this.addDays(this.today, 13);
   readonly historyDate = signal(new Date().toISOString().slice(0, 10));
 
   calendarFrom = this.today;
@@ -180,7 +210,7 @@ export class PricingSettings implements OnInit {
   };
   editingComponent: number | null = null;
 
-  quoteForm = { checkIn: this.today, checkOut: '', adults: 2, children: 0 };
+  quoteForm = { checkIn: this.today, checkOut: '', adults: 2, children: 0, taxStatus: TaxStatus.RESIDENT };
   componentContext: 'rate' | 'facility' = 'rate';
   private lastLoadedHotelId: number | null | undefined;
 
@@ -304,6 +334,10 @@ export class PricingSettings implements OnInit {
     return this.facilities().filter(f => f.active && f.type !== FacilityType.TOURIST_TAX);
   }
 
+  get rateFacilities(): FacilityResponse[] {
+    return this.facilities().filter(f => f.active);
+  }
+
   get showTaxStatus(): boolean {
     return this.facilityForm.type === FacilityType.TOURIST_TAX;
   }
@@ -421,17 +455,37 @@ export class PricingSettings implements OnInit {
     this.componentContext = 'rate';
     this.openRateComponents();
     this.quote.set(null);
+    this.rateCalendarQuote.set(null);
+    this.loadRateCalendar();
     forkJoin({
       assignments: this.priceListApi.getRateAssignments(r.id).pipe(catchError(() => of([]))),
       prices: this.priceApi.getHistory(r.id),
       components: this.componentApi.getByRate(r.id)
     }).subscribe({
       next: x => {
+        if (this.selectedRate()?.id !== r.id) return;
         this.ratePriceLists.set(x.assignments ?? []);
         this.ratePrices.set(x.prices ?? []);
         this.components.set(x.components ?? []);
       },
       error: e => this.fail(e)
+    });
+  }
+
+  loadRateCalendar(): void {
+    const rate = this.selectedRate();
+    if (!rate || !this.rateCalendarFrom || !this.rateCalendarTo || this.rateCalendarFrom > this.rateCalendarTo) return;
+    const from = this.rateCalendarFrom;
+    const to = this.addDays(this.rateCalendarTo, 1);
+    if ((new Date(to).getTime() - new Date(from).getTime()) / 86400000 > 93) {
+      this.rateCalendarError.set('Оберіть період до 93 днів.');
+      return;
+    }
+    this.rateCalendarError.set('');
+    this.rateCalendarQuote.set(null);
+    this.rateApi.getQuote(rate.id, from, to, 1, 0, TaxStatus.EXEMPT).subscribe({
+      next: quote => { if (this.selectedRate()?.id === rate.id) this.rateCalendarQuote.set(quote); },
+      error: error => { if (this.selectedRate()?.id === rate.id) this.rateCalendarError.set(apiErrorMessage(error, 'Не вдалося завантажити календар тарифу.')); }
     });
   }
 
@@ -443,6 +497,7 @@ export class PricingSettings implements OnInit {
       daysOfWeek: this.ratePriceListForm.daysOfWeek.length ? this.ratePriceListForm.daysOfWeek : [1, 2, 3, 4, 5, 6, 7]
     };
     this.run(this.priceListApi.assignToRate(r.id, req), () => {
+      this.loadRateCalendar();
       this.priceListApi.getRateAssignments(r.id).subscribe({
         next: x => this.ratePriceLists.set(x ?? []),
         error: e => this.fail(e)
@@ -463,6 +518,7 @@ export class PricingSettings implements OnInit {
     const r = this.selectedRate();
     if (!r || !confirm(`Прибрати прайскурант «${a.priceListName}» з тарифу?`)) return;
     this.run(this.priceListApi.removeRateAssignment(r.id, a.id), () => {
+      this.loadRateCalendar();
       this.priceListApi.getRateAssignments(r.id).subscribe({
         next: x => this.ratePriceLists.set(x ?? []),
         error: e => this.fail(e)
@@ -765,7 +821,7 @@ export class PricingSettings implements OnInit {
     const r = this.selectedRate();
     if (!r || !this.quoteForm.checkIn || !this.quoteForm.checkOut) return;
     this.rateApi
-      .getQuote(r.id, this.quoteForm.checkIn, this.quoteForm.checkOut, this.quoteForm.adults, this.quoteForm.children)
+      .getQuote(r.id, this.quoteForm.checkIn, this.quoteForm.checkOut, this.quoteForm.adults, this.quoteForm.children, this.quoteForm.taxStatus)
       .subscribe({
         next: q => this.quote.set(q),
         error: e => this.fail(e)

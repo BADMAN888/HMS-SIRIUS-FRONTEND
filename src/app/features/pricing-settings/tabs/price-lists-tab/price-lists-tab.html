@@ -1,7 +1,7 @@
 <section class="panel">
         <div class="panel-title">
           <div>
-            <h2>{{tab.editingPriceList ? 'Редагування прайскуранта' : 'Прайскуранти готелю'}}</h2>
+            <h2>{{tab.editingPriceList ? 'Редагування прайскуранта' : 'Прайскуранти та склад'}}</h2>
             <p>Створюйте, клонуйте з % коригуванням або масово оновлюйте сезонні та святкові прайскуранти</p>
           </div>
         </div>
@@ -93,7 +93,7 @@
             <label>Послуга
               <select name="plFacility" [(ngModel)]="tab.priceListItemForm.facilityId" required>
                 <option [ngValue]="0" disabled>Оберіть послугу</option>
-                @for(f of tab.componentFacilities; track f.id){
+                @for(f of tab.rateFacilities; track f.id){
                   <option [ngValue]="f.id">{{f.name}} ({{f.unit}})</option>
                 }
               </select>

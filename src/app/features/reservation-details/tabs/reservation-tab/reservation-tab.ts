@@ -39,6 +39,7 @@ import { ProfileResponse } from '../../../../core/models/profile/profile-respons
 import { RoomResponse } from '../../../../core/models/hotel/room-response.model';
 import { RoomCategoryResponse } from '../../../../core/models/hotel/room-category-response.model';
 import { RateResponse } from '../../../../core/models/billing/rate-response.model';
+import { RateQuoteResponse } from '../../../../core/models/billing/rate-quote.model';
 import { ReservationRequest } from '../../../../core/models/reservation/reservation-request.model';
 import { ReservationCommentResponse } from '../../../../core/models/reservation/reservation-comment-response.model';
 import { CompanyResponse } from '../../../../core/models/company-response.model';
@@ -147,6 +148,35 @@ export class ReservationTab implements OnInit {
   readonly editAdults = signal(1);
   readonly editChildren = signal(0);
   readonly editTaxStatus = signal<TaxStatus>(TaxStatus.RESIDENT);
+  readonly pricePreview = signal<RateQuoteResponse | null>(null);
+  readonly pricePreviewError = signal('');
+  readonly pricePreviewLoading = signal(false);
+  private readonly pricePreviewEffect = effect(onCleanup => {
+    const create = this.isCreateMode();
+    const rateId = this.editRateId();
+    const from = this.editCheckIn().slice(0, 10);
+    const to = this.editCheckOut().slice(0, 10);
+    const adults = this.editAdults();
+    const children = this.editChildren();
+    const status = this.editTaxStatus();
+    this.pricePreview.set(null);
+    this.pricePreviewError.set('');
+    this.pricePreviewLoading.set(false);
+    if (!create || !rateId || !from || !to || from >= to || adults < 1 || children < 0) return;
+    this.pricePreviewLoading.set(true);
+    const timer = setTimeout(() => {
+      const request = this.rateService.getQuote(rateId, from, to, adults, children, status).subscribe({
+        next: quote => { this.pricePreview.set(quote); this.pricePreviewLoading.set(false); },
+        error: () => {
+          this.pricePreviewError.set('Не вдалося розрахувати ціну. Перевірте склад тарифу та прайскурант на ці дати.');
+          this.pricePreviewLoading.set(false);
+        }
+      });
+      cancelRequest = () => request.unsubscribe();
+    }, 250);
+    let cancelRequest: (() => void) | undefined;
+    onCleanup(() => { clearTimeout(timer); cancelRequest?.(); });
+  });
   readonly autoComment = signal('');
   private paymentCategoryAutoSelected = false;
   private launchedFromGrid = false;
@@ -1070,7 +1100,7 @@ export class ReservationTab implements OnInit {
         earlyExtraNightAccepted = true;
       }
     } else if (hotel?.checkInTime && arrival < hotel.checkInTime) {
-      if (window.confirm(`Додати окрему послугу «Ранній заїзд» за 50% від вартості проживання?`)) {
+      if (window.confirm(`Додати окрему послугу «Ранній заїзд» за ${hotel.earlyCheckInFeePercent ?? 0}% від вартості проживання?`)) {
         earlyCheckInAccepted = true;
       }
     }
@@ -1080,7 +1110,7 @@ export class ReservationTab implements OnInit {
         lateExtraNightAccepted = true;
       }
     } else if (hotel?.checkOutTime && departure > hotel.checkOutTime) {
-      if (window.confirm(`Додати окрему послугу «Пізній виїзд» за 50% від вартості проживання?`)) {
+      if (window.confirm(`Додати окрему послугу «Пізній виїзд» за ${hotel.lateCheckOutFeePercent ?? 0}% від вартості проживання?`)) {
         lateCheckOutAccepted = true;
       }
     }

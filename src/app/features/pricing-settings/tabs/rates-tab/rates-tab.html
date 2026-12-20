@@ -1,3 +1,5 @@
+<div class="rates-split">
+  <div class="rates-column">
 <section class="panel">
         <div class="panel-title">
           <div>
@@ -35,7 +37,7 @@
             </thead>
             <tbody>
               @for(r of tab.rates(); track r.id){
-                <tr>
+                <tr class="rate-row" [class.is-selected]="tab.selectedRate()?.id === r.id" (click)="tab.openRate(r)">
                   <td>{{r.name}}</td>
                   <td>{{r.description || '—'}}</td>
                   <td>{{tab.categoryName(r.categoryId)}}</td>
@@ -43,9 +45,8 @@
                   <td>{{r.currency}}</td>
                   <td>{{r.active ? 'Активний' : 'Неактивний'}}</td>
                   <td>
-                    <button class="button secondary" (click)="tab.openRate(r)">Прайскуранти й склад</button>
-                    <button class="button secondary" (click)="tab.editRate(r)">Змінити</button>
-                    <button class="button danger" (click)="tab.deleteRate(r)">Деактивувати</button>
+                    <button type="button" class="button secondary" (click)="$event.stopPropagation(); tab.editRate(r)">Змінити</button>
+                    <button type="button" class="button danger" (click)="$event.stopPropagation(); tab.deleteRate(r)">Деактивувати</button>
                   </td>
                 </tr>
               }@empty{
@@ -55,7 +56,8 @@
           </table>
         </div>
       </section>
-
+  </div>
+  <div class="price-lists-column">
       @if(tab.selectedRate(); as r){
         <section class="panel">
           <div class="panel-title">
@@ -63,7 +65,7 @@
               <h2>{{r.name}} · прайскуранти та склад</h2>
               <p>Призначте прайскуранти на періоди, дні тижня (будні/вихідні) та задайте пріоритет для святкових перекриттів</p>
             </div>
-            <button class="button secondary" (click)="tab.selectedRate.set(null); tab.quote.set(null)">Закрити</button>
+            <button type="button" class="button secondary" (click)="tab.selectedRate.set(null); tab.quote.set(null)">Назад до прайскурантів</button>
           </div>
 
           <h3>Прайскуранти тарифу за датами · {{r.currency}}</h3>
@@ -129,19 +131,19 @@
 
           <div class="section-divider">
             <h3>Склад тарифу · Components</h3>
-            <p>Послуги з джерелом FACILITY_PRICE нараховуються лише тоді, коли вони додані до активного прайскуранта на дату проживання.</p>
+            <p>Додайте проживання, сніданки або туристичний збір. Для збору застосовується статус гостя, а ціну задають у прайскуранті.</p>
           </div>
 
           <form class="form-grid compact-form" (ngSubmit)="tab.createComponent()">
             <label>Послуга
               <select name="rateFacility" [(ngModel)]="tab.componentForm.facilityId" required>
                 <option [ngValue]="0" disabled>Оберіть послугу</option>
-                @for(f of tab.componentFacilities; track f.id){<option [ngValue]="f.id">{{f.name}}</option>}
+              @for(f of tab.rateFacilities; track f.id){<option [ngValue]="f.id">{{f.name}}</option>}
               </select>
             </label>
             <label>Джерело ціни
               <select name="priceSource" [(ngModel)]="tab.componentForm.priceSource">
-                @for(v of tab.priceSources; track v){<option [ngValue]="$any(v)">{{v}}</option>}
+                @for(v of tab.priceSources; track v){<option [ngValue]="$any(v)">{{tab.priceSourceLabel(v)}}</option>}
               </select>
             </label>
             <label>База кількості
@@ -188,6 +190,28 @@
           </div>
 
           <div class="section-divider">
+            <h3>Календар цін тарифу</h3>
+            <p>Суми за ніч для одного дорослого без туристичного збору.</p>
+          </div>
+          <div class="inline-form">
+            <app-date-picker mode="range" label="Період" [clearable]="false" [startDate]="tab.rateCalendarFrom" [endDate]="tab.rateCalendarTo" (startDateChange)="tab.rateCalendarFrom = $event" (endDateChange)="tab.rateCalendarTo = $event" />
+            <button type="button" class="button secondary" (click)="tab.loadRateCalendar()">Оновити</button>
+          </div>
+          @if(tab.rateCalendarError()){<p class="muted">{{tab.rateCalendarError()}}</p>}
+          @if(tab.rateCalendarQuote(); as calendar){
+            <div class="table-wrap"><table>
+              <thead><tr><th>Дата</th><th>Складові</th><th>Разом</th></tr></thead>
+              <tbody>
+                @for(day of tab.rateCalendarDays(); track day.date){
+                  <tr><td>{{day.date}}</td><td>
+                    @for(item of day.items; track $index){<div>{{item.name}} · {{item.amount | number:'1.2-2'}}</div>}
+                  </td><td>{{day.total | number:'1.2-2'}} {{calendar.currency}}</td></tr>
+                }
+              </tbody>
+            </table></div>
+          }
+
+          <div class="section-divider">
             <h3>Попередній розрахунок вартості</h3>
             <p>Розрахунок враховує активний прайскурант на кожну ніч проживання (дати, дні тижня, пріоритет) та послуги в ньому.</p>
           </div>
@@ -195,6 +219,11 @@
             <app-date-picker mode="range" label="Період проживання" [clearable]="false" [startDate]="tab.quoteForm.checkIn" [endDate]="tab.quoteForm.checkOut" (startDateChange)="tab.quoteForm.checkIn = $event" (endDateChange)="tab.quoteForm.checkOut = $event" />
             <label>Дорослі<input type="number" min="1" name="adults" [(ngModel)]="tab.quoteForm.adults"></label>
             <label>Діти<input type="number" min="0" name="children" [(ngModel)]="tab.quoteForm.children"></label>
+            <label>Туристичний збір
+              <select name="quoteTaxStatus" [(ngModel)]="tab.quoteForm.taxStatus">
+                @for(status of tab.taxStatuses; track status){<option [ngValue]="status">{{status}}</option>}
+              </select>
+            </label>
             <button class="button primary">Розрахувати</button>
           </form>
           @if(tab.quote(); as q){
@@ -241,4 +270,8 @@
             </table>
           </div>
         </section>
+      } @else {
+        <app-price-lists-tab />
       }
+  </div>
+</div>
