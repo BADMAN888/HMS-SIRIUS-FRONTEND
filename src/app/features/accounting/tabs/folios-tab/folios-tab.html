@@ -1,0 +1,14 @@
+<section class="panel">
+  <header><h2>Рахунки гостей</h2><button type="button" (click)="refresh()">Оновити</button></header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p>Завантаження...</p> } @else {
+    <div class="table-wrap"><table>
+      <thead><tr><th>Рахунок</th><th>Бронювання</th><th>Постачальник</th><th>Статус</th><th>Сума</th><th>Сплачено</th><th>Залишок</th></tr></thead>
+      <tbody>@for (f of folios(); track f.id) {
+        <tr><td>#{{ f.id }}</td><td>{{ f.reservationId ?? '—' }}</td><td>{{ f.serviceProviderName ?? '—' }}</td>
+          <td>{{ f.status === 'OPEN' ? 'Відкритий' : 'Закритий' }}</td><td>{{ money(f.totalAmount) }}</td>
+          <td>{{ money(f.paidAmount) }}</td><td>{{ money(f.balance) }}</td></tr>
+      } @empty { <tr><td colspan="7">Рахунків немає.</td></tr> }</tbody>
+    </table></div>
+  }
+</section>

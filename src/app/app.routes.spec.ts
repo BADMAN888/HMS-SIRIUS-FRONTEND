@@ -32,6 +32,18 @@ describe('application route structure', () => {
     expect(housekeeping[1].loadComponent).toBeTypeOf('function');
   });
 
+  it('opens accounting independently and redirects the former pricing URL', () => {
+    expect(routeAt('accounting')?.loadComponent).toBeTypeOf('function');
+    expect(routeAt('pricing')?.children?.find(route => route.path === 'accounting'))
+      .toMatchObject({ redirectTo: '/accounting/taxes', pathMatch: 'full' });
+    const children = routeAt('accounting')?.children ?? [];
+    expect(children[0]).toMatchObject({ redirectTo: 'overview' });
+    expect(children.map(route => route.path)).toEqual(expect.arrayContaining([
+      'legal-entities', 'bank-accounts', 'taxes', 'tourist-tax', 'services', 'folios',
+      'documents', 'payments', 'cash', 'receivables', 'revenue', 'reports'
+    ]));
+  });
+
   it('gives reports a stable URL and redirects the old base URL to the default report', () => {
     expect(routeAt('reports')).toMatchObject({ redirectTo: 'reports/manager' });
     expect(routeAt('reports/:reportId')?.loadComponent).toBeTypeOf('function');

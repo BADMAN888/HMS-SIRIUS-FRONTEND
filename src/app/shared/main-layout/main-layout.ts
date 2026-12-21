@@ -115,6 +115,11 @@ export class MainLayout implements OnInit {
       label: 'Pricing',
       icon: 'sell',
       route: '/pricing'
+    },
+    {
+      label: 'Бухгалтерія',
+      icon: 'account_balance',
+      route: '/accounting'
     }
   ];
 

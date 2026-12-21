@@ -1,0 +1,49 @@
+<section class="panel">
+  <h2>Документи рахунків</h2>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  <div class="columns">
+    <div>
+      <h3>Випущені виписки</h3>
+      <label>Формат <select [(ngModel)]="format"><option>PDF</option><option>DOCX</option><option>XLSX</option></select></label>
+      @for (d of documents(); track d.id) {
+        <div class="document">
+          <strong>#{{ d.id }} · Рахунок #{{ d.folioId }}</strong>
+          <span>{{ d.buyerName }} · {{ d.totalAmount }} · {{ d.status === 'ISSUED' ? 'Випущено' : 'Анульовано' }}</span>
+          <div class="actions">
+            <button type="button" (click)="download(d.id)">Завантажити</button>
+            @if (d.status === 'ISSUED') {
+              @if (!d.posted) { <button type="button" [disabled]="busy()" (click)="post(d.id)">Провести</button> }
+              <button type="button" (click)="voidId.set(d.id)">Анулювати</button>
+            }
+          </div>
+        </div>
+      } @empty { <p>{{ busy() ? 'Завантаження...' : 'Документів немає.' }}</p> }
+      @if (voidId()) {
+        <form (ngSubmit)="voidDocument()">
+          <label>Причина анулювання <input name="reason" [(ngModel)]="reason" maxlength="500" required /></label>
+          <div class="actions"><button type="submit" [disabled]="busy()">Підтвердити анулювання</button>
+            <button type="button" (click)="voidId.set(null)">Скасувати</button></div>
+        </form>
+      }
+    </div>
+    <form (ngSubmit)="issue()">
+      <h3>Нова виписка</h3>
+      <label>Рахунок
+        <select name="folio" [ngModel]="folioId" (ngModelChange)="selectFolio($event)" required>
+          <option [ngValue]="null">Оберіть рахунок</option>
+          @for (f of availableFolios(); track f.id) { <option [ngValue]="f.id">#{{ f.id }} · {{ f.serviceProviderName }} · {{ f.totalAmount }}</option> }
+        </select>
+      </label>
+      <label>Покупець <input name="buyer" [(ngModel)]="buyerName" required maxlength="500" /></label>
+      <label>Код покупця <input name="buyerCode" [(ngModel)]="buyerIdentifier" maxlength="100" /></label>
+      <label>Банківський рахунок
+        <select name="bank" [(ngModel)]="bankAccountId">
+          <option [ngValue]="null">Без банківських реквізитів</option>
+          @for (a of accounts(); track a.id) { <option [ngValue]="a.id">{{ a.bankName }} · {{ a.iban }}</option> }
+        </select>
+      </label>
+      <button type="submit" [disabled]="busy() || !folioId || !buyerName.trim()">Випустити виписку</button>
+    </form>
+  </div>
+</section>

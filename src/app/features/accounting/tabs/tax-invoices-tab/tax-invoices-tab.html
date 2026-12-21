@@ -1,0 +1,35 @@
+<section class="panel">
+  <h2>Проєкти податкових накладних</h2>
+  <p>Дані ПДВ беруться зі збереженої виписки. Проєкт потребує перевірки перед реєстрацією.</p>
+  @if(error()){<p class="error" role="alert">{{error()}}</p>}
+  @if(notice()){<p class="notice">{{notice()}}</p>}
+  <div class="columns">
+    <div>
+      <label>Формат <select [(ngModel)]="format"><option>PDF</option><option>DOCX</option><option>XLSX</option></select></label>
+      @for(d of drafts();track d.id){
+        <div class="actions"><span>{{d.number}} · {{d.eventDate}} · виписка #{{d.documentId}}</span>
+          <button type="button" [disabled]="d.documentVoided" (click)="download(d.id)">Завантажити</button>
+          @if(d.documentVoided){<span>Виписку анульовано</span>}</div>
+      } @empty {<p>Проєктів немає.</p>}
+    </div>
+    <form (ngSubmit)="save()">
+      <h3>Новий проєкт</h3>
+      <label>Виписка <select name="document" [ngModel]="documentId" (ngModelChange)="select($event)" required>
+        <option [ngValue]="null">Оберіть виписку з ПДВ</option>
+        @for(c of candidates();track c.documentId){<option [ngValue]="c.documentId">#{{c.documentId}} · {{c.buyerName}}</option>}
+      </select></label>
+      <label>Номер накладної <input name="number" [(ngModel)]="number" required maxlength="30" /></label>
+      <label>Дата податкової події <input name="date" type="date" [(ngModel)]="eventDate" required /></label>
+      <label>ІПН платника ПДВ продавця <input name="seller" [(ngModel)]="sellerVatId" pattern="[0-9]{10,12}" required /></label>
+      <label>ІПН платника ПДВ покупця <input name="buyer" [(ngModel)]="buyerVatId" pattern="[0-9]{10,12}" /></label>
+      @if(chosen();as c){
+        @for(l of c.lines;track l.lineIndex){
+          <label>{{l.name}} · ПДВ {{l.rate}}% · {{l.vat}}
+            <input [name]="'code'+l.lineIndex" [(ngModel)]="codes[l.lineIndex]" placeholder="Код ДКПП / УКТ ЗЕД" required maxlength="30" />
+          </label>
+        }
+      }
+      <button [disabled]="busy() || !chosen()">Зберегти проєкт</button>
+    </form>
+  </div>
+</section>

@@ -19,6 +19,10 @@ export class AccrualService {
     return fetchAllPages<AccrualResponse>(this.http, this.apiUrl);
   }
 
+  getByHotelId(hotelId: number): Observable<AccrualResponse[]> {
+    return fetchAllPages<AccrualResponse>(this.http, `${this.apiUrl}/hotel/${hotelId}`);
+  }
+
   getById(id: number): Observable<AccrualResponse> {
     return this.http.get<AccrualResponse>(`${this.apiUrl}/${id}`);
   }

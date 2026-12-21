@@ -1,0 +1,74 @@
+<div class="accounting-tab">
+  @if (error()) { <div class="state error">{{ error() }}</div> }
+  @if (notice()) { <div class="state notice">{{ notice() }}</div> }
+
+  <div class="blocks-row">
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Оподаткування послуг</h2>
+          <p>Оберіть послугу, щоб призначити їй ПДВ або акциз (послуги типу «Податок» не оподатковуються)</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Послуга</th>
+              <th>Призначені податки</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of taxableFacilities(); track f.id) {
+              <tr
+                class="selectable-row"
+                [class.selected]="selectedFacilityId() === f.id"
+                (click)="selectFacilityForTaxes(f)"
+              >
+                <td class="primary-cell">{{ f.name }}</td>
+                <td><small class="subtext">{{ facilityTaxSummary(f) }}</small></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="2" class="empty">Послуг для оподаткування немає.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Податки для: {{ selectedFacility()?.name || 'оберіть послугу' }}</h2>
+          <p>Можна комбінувати декілька податків (напр. ПДВ 20% + Акциз 5%)</p>
+        </div>
+      </div>
+
+      @if (!selectedFacility()) {
+        <div class="empty">Оберіть послугу зі списку ліворуч.</div>
+      } @else {
+        <div class="tax-checkboxes">
+          @for (t of activeTaxRates(); track t.id) {
+            <label class="tax-check">
+              <input
+                type="checkbox"
+                [checked]="isTaxAssigned(t.id)"
+                (change)="toggleFacilityTax(t.id)"
+              />
+              <span>{{ t.name }} ({{ rateDisplay(t) }})</span>
+            </label>
+          } @empty {
+            <div class="empty">Створіть активні податкові ставки вище.</div>
+          }
+        </div>
+        <div class="editor-actions">
+          <button type="button" class="button primary" [disabled]="saving()" (click)="saveFacilityTaxes()">
+            Зберегти податки послуги
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+
+</div>

@@ -1,0 +1,13 @@
+<section class="panel">
+  <header><h2>Фінансовий огляд</h2><button type="button" (click)="refresh()">Оновити</button></header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p>Завантаження...</p> } @else {
+    <div class="metrics">
+      <article><small>Рахунки</small><strong>{{ folios().length }}</strong></article>
+      <article><small>Рахунки з боргом</small><strong>{{ debt().length }}</strong></article>
+      <article><small>Залишок до сплати</small><strong>{{ money(totalDebt()) }}</strong></article>
+      <article><small>Оплати за рахунками</small><strong>{{ money(paid()) }}</strong></article>
+    </div>
+    <div class="links"><a routerLink="../folios">Рахунки гостей</a><a routerLink="../receivables">Заборгованість</a><a routerLink="../revenue">Дохід</a></div>
+  }
+</section>

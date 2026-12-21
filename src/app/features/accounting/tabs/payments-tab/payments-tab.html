@@ -1,0 +1,16 @@
+<section class="panel">
+  <header><h2>Оплати</h2><button type="button" (click)="refresh()">Оновити</button></header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  <div class="filters">
+    <label>Від <input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" /></label>
+    <label>До <input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" /></label>
+  </div>
+  @if (loading()) { <p>Завантаження...</p> } @else {
+    <p>Разом {{ money(paid()) }}</p>
+    <div class="table-wrap"><table><thead><tr><th>Оплата</th><th>Рахунок</th><th>Дата</th><th>Метод</th><th>Сума</th></tr></thead>
+      <tbody>@for (p of payments(); track p.id) {
+        <tr><td>#{{ p.id }}</td><td>#{{ p.folioId }}</td><td>{{ p.paidAt }}</td><td>{{ p.method }}</td><td>{{ money(p.amount) }}</td></tr>
+      } @empty { <tr><td colspan="5">Оплат немає.</td></tr> }</tbody>
+    </table></div>
+  }
+</section>

@@ -1,0 +1,16 @@
+<section class="panel">
+  <header><h2>Дохід за послугами</h2><button type="button" (click)="refresh()">Оновити</button></header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  <div class="filters">
+    <label>Від <input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" /></label>
+    <label>До <input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" /></label>
+  </div>
+  @if (loading()) { <p>Завантаження...</p> } @else {
+    <p>Разом {{ money(revenue()) }}</p>
+    <div class="table-wrap"><table><thead><tr><th>Послуга</th><th>Дата</th><th>Кількість</th><th>Сума</th></tr></thead>
+      <tbody>@for (a of visibleAccruals(); track a.id) {
+        <tr><td>{{ a.name }}</td><td>{{ a.serviceDate }}</td><td>{{ a.quantity }}</td><td>{{ money(a.amount) }}</td></tr>
+      } @empty { <tr><td colspan="4">Нарахувань немає.</td></tr> }</tbody>
+    </table></div>
+  }
+</section>

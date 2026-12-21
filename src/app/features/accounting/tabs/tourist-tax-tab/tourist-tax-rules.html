@@ -1,0 +1,36 @@
+<section class="panel">
+  <h2>Правила автоматичного нарахування</h2>
+  <p>Збір додається окремим рядком за кожну ніч за ставкою для статусу бронювання.</p>
+  @if(error()){<p class="error" role="alert">{{error()}}</p>}
+  @if(notice()){<p class="notice">{{notice()}}</p>}
+  <div class="columns">
+    <div>
+      <button type="button" (click)="create()">Нове правило</button>
+      @for(r of rules();track r.id){
+        <div class="actions"><button type="button" (click)="edit(r)">{{rateName(r.taxRateId)}} ·
+          {{r.taxStatus==='RESIDENT'?'Внутрішній':'В’їзний'}} · {{r.validFrom}} — {{r.validTo??'без кінця'}}
+          {{r.active?'':'· Неактивне'}}</button></div>
+      } @empty {<p>Правил немає.</p>}
+    </div>
+    <form (ngSubmit)="save()">
+      <label>Ставка збору <select name="rate" [(ngModel)]="form.taxRateId" required>
+        <option [ngValue]="0">Оберіть ставку</option>
+        @for(r of availableRates;track r.id){<option [ngValue]="r.id">{{r.name}} · {{r.rate}}</option>}
+      </select></label>
+      <label>Статус <select name="status" [(ngModel)]="form.taxStatus">
+        <option value="RESIDENT">Внутрішній туризм</option><option value="NON_RESIDENT">В’їзний туризм</option>
+      </select></label>
+      <label>Кількість <select name="basis" [(ngModel)]="form.quantityBasis">
+        <option value="ADULTS">Дорослі</option><option value="GUESTS">Усі гості</option>
+      </select></label>
+      <label>З <input name="from" type="date" [(ngModel)]="form.validFrom" required /></label>
+      <label>До включно <input name="to" type="date" [(ngModel)]="form.validTo" /></label>
+      @if(percentage){
+        <label>Річна база на одну особу <input name="base" type="number" min="0.01" step="0.01" [(ngModel)]="form.baseAmount" required /></label>
+        <small>Для відсоткової ставки вкажіть період у межах одного року.</small>
+      }
+      <label class="check"><input name="active" type="checkbox" [(ngModel)]="form.active" /> Активне</label>
+      <button [disabled]="busy() || !form.taxRateId">Зберегти правило</button>
+    </form>
+  </div>
+</section>

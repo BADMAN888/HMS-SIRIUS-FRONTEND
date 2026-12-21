@@ -1,0 +1,42 @@
+<section class="panel">
+  <h2>Журнал проводок</h2>
+  <label>Юридична особа <select [ngModel]="entityId()" (ngModelChange)="entityId.set($event)">
+    @for (e of entities(); track e.id) { <option [ngValue]="e.id">{{ e.shortName }}</option> }
+  </select></label>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="notice">{{ notice() }}</p> }
+  <div class="table-wrap"><table><thead><tr><th>№</th><th>Дата</th><th>Опис</th><th>Рахунки</th><th></th></tr></thead>
+    <tbody>@for (e of entries(); track e.id) {
+      <tr><td>#{{ e.id }}</td><td>{{ e.entryDate }}</td><td>{{ e.description }}</td>
+        <td>@for (l of e.lines; track $index) { <div>{{ l.accountCode }} · Дт {{ l.debit }} · Кт {{ l.credit }}</div> }</td>
+        <td>@if (canReverse(e)) { <button type="button" (click)="reverseId=e.id">Сторно</button> }</td></tr>
+    } @empty { <tr><td colspan="5">{{ busy() ? 'Завантаження...' : 'Проводок немає.' }}</td></tr> }</tbody>
+  </table></div>
+  @if (reverseId) {
+    <form (ngSubmit)="reverse()">
+      <label>Причина сторно #{{ reverseId }} <input name="reason" [(ngModel)]="reason" required maxlength="450" /></label>
+      <div class="actions"><button type="submit" [disabled]="busy()">Створити сторно</button>
+        <button type="button" (click)="reverseId=null">Скасувати</button></div>
+    </form>
+  }
+  @if (entityId()) {
+    <form (ngSubmit)="save()">
+      <h3>Нова проводка</h3>
+      <label>Дата <input type="date" name="date" [(ngModel)]="form.entryDate" required /></label>
+      <label>Опис <input name="description" [(ngModel)]="form.description" required maxlength="500" /></label>
+      @for (l of form.lines; track $index; let i=$index) {
+        <div class="row">
+          <label>Рахунок <select [name]="'account'+i" [(ngModel)]="l.accountId" required>
+            <option [ngValue]="0">Оберіть</option>
+            @for (a of accounts(); track a.id) { @if(a.active) { <option [ngValue]="a.id">{{ a.code }} · {{ a.name }}</option> } }
+          </select></label>
+          <label>Дебет <input type="number" min="0" step="0.01" [name]="'debit'+i" [(ngModel)]="l.debit" /></label>
+          <label>Кредит <input type="number" min="0" step="0.01" [name]="'credit'+i" [(ngModel)]="l.credit" /></label>
+          <button type="button" [disabled]="form.lines.length<=2" (click)="removeLine(i)">Видалити рядок</button>
+        </div>
+      }
+      <div class="actions"><button type="button" (click)="addLine()">Додати рядок</button>
+        <button type="submit" [disabled]="busy()">Провести</button></div>
+    </form>
+  }
+</section>

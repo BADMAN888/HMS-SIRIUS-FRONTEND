@@ -1,0 +1,14 @@
+<section class="panel">
+  <header><h2>Заборгованість</h2><button type="button" (click)="refresh()">Оновити</button></header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p>Завантаження...</p> } @else {
+    <p>Залишок до сплати {{ money(totalDebt()) }}</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Рахунок</th><th>Бронювання</th><th>Постачальник</th><th>Сума</th><th>Сплачено</th><th>Залишок</th></tr></thead>
+      <tbody>@for (f of debt(); track f.id) {
+        <tr><td>#{{ f.id }}</td><td>{{ f.reservationId ?? '—' }}</td><td>{{ f.serviceProviderName ?? '—' }}</td>
+          <td>{{ money(f.totalAmount) }}</td><td>{{ money(f.paidAmount) }}</td><td>{{ money(f.balance) }}</td></tr>
+      } @empty { <tr><td colspan="6">Заборгованості немає.</td></tr> }</tbody>
+    </table></div>
+  }
+</section>

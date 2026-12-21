@@ -1,0 +1,134 @@
+<div class="accounting-tab">
+  @if (error()) { <div class="state error">{{ error() }}</div> }
+  @if (notice()) { <div class="state notice">{{ notice() }}</div> }
+
+  <div class="blocks-row">
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>{{ section === 'tourist' ? 'Туристичний збір' : 'Податкові ставки' }}</h2>
+          <p>Ставки податків готелю</p>
+        </div>
+        <button type="button" class="button secondary" (click)="startNewTax()">+ Нова ставка</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Назва</th>
+              <th>Тип</th>
+              <th>Ставка</th>
+              <th>База</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of visibleTaxRates(); track t.id) {
+              <tr
+                class="selectable-row"
+                [class.selected]="editingTaxId() === t.id"
+                (click)="selectTaxRate(t)"
+              >
+                <td class="primary-cell">{{ t.name }}</td>
+                <td>{{ taxTypeLabels[t.taxType] }}</td>
+                <td>{{ rateDisplay(t) }}</td>
+                <td><small class="subtext">{{ baseLabels[t.baseType] }}</small></td>
+                <td>
+                  <span class="status" [class.enabled]="t.active" [class.disabled]="!t.active">
+                    {{ t.active ? 'Активна' : 'Неактивна' }}
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">
+                  {{ loading() ? 'Завантаження...' : 'Податкових ставок ще немає. Створіть першу праворуч.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <form class="block" (ngSubmit)="saveTaxRate()">
+      <div class="block-header">
+        <div>
+          <h2>{{ editingTaxId() ? 'Редагування ставки' : 'Нова податкова ставка' }}</h2>
+          <p>Ставка для окремого нарахування туристичного збору</p>
+        </div>
+        @if (editingTaxId()) {
+          <span class="badge-id">#{{ editingTaxId() }}</span>
+        }
+      </div>
+
+      <div class="editor-grid">
+        <label class="full-span">
+          Назва ставки
+          <input name="taxName" [(ngModel)]="form.name" required maxlength="120" placeholder="Напр. ПДВ 7%, ПДВ 20%, Акциз 5%" />
+        </label>
+
+        <label>
+          Вид податку
+          <select name="taxType" [(ngModel)]="form.taxType" (ngModelChange)="onTaxTypeOrMethodChange()">
+            @for (tt of taxTypes; track tt) {
+              <option [ngValue]="tt">{{ taxTypeLabels[tt] }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Метод розрахунку
+          <select name="calcMethod" [(ngModel)]="form.calculationMethod" (ngModelChange)="onTaxTypeOrMethodChange()">
+            @for (m of methods; track m) {
+              <option [ngValue]="m">{{ methodLabels[m] }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          {{ form.calculationMethod === 'PERCENTAGE' ? 'Ставка (%)' : 'Сума на одиницю' }}
+          <input type="number" name="taxRateVal" [(ngModel)]="form.rate" min="0" step="0.01" required />
+        </label>
+
+        @if (form.calculationMethod === 'PERCENTAGE') {
+          <label>
+            База оподаткування
+            <select name="baseType" [(ngModel)]="form.baseType">
+              @for (b of bases; track b) {
+                <option [ngValue]="b">{{ baseLabels[b] }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        <label>
+          Активна
+          <select name="taxActive" [(ngModel)]="form.active">
+            <option [ngValue]="true">Так</option>
+            <option [ngValue]="false">Ні</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="editor-actions">
+        @if (editingTaxId()) {
+          @for (t of taxRates(); track t.id) {
+            @if (t.id === editingTaxId()) {
+              <button type="button" class="button secondary" [disabled]="saving()" (click)="toggleTaxRateActive(t)">
+                {{ t.active ? 'Деактивувати' : 'Активувати' }}
+              </button>
+            }
+          }
+          <button type="button" class="button secondary" (click)="startNewTax()">Скасувати</button>
+        }
+        <button type="submit" class="button primary" [disabled]="saving()">
+          {{ saving() ? 'Збереження...' : (editingTaxId() ? 'Оновити ставку' : 'Створити ставку') }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+</div>
+<app-tourist-tax-rules [rates]="taxRates()" />

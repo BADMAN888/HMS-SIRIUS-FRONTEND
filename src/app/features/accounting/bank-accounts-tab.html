@@ -1,0 +1,29 @@
+<section class="panel">
+  <h2>Банківські рахунки</h2>
+  <label>Юридична особа
+    <select [ngModel]="entityId()" (ngModelChange)="selectEntity($event)">
+      <option [ngValue]="null">Оберіть юридичну особу</option>
+      @for (e of entities(); track e.id) { <option [ngValue]="e.id">{{ e.shortName }}</option> }
+    </select>
+  </label>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (entityId()) {
+    <div class="columns">
+      <div>
+        <button type="button" (click)="newAccount()">Новий рахунок</button>
+        @for (a of accounts(); track a.id) {
+          <button class="account" type="button" (click)="edit(a)">{{ a.bankName }} · {{ a.iban }} · {{ a.currency }} {{ a.active ? '' : '· Неактивний' }}</button>
+        } @empty { <p>{{ busy() ? 'Завантаження...' : 'Рахунків немає.' }}</p> }
+      </div>
+      <form (ngSubmit)="save()">
+        <h3>{{ editing() ? 'Редагування рахунку' : 'Новий рахунок' }}</h3>
+        <label>IBAN <input name="iban" [(ngModel)]="form.iban" required maxlength="42" /></label>
+        <label>Банк <input name="bank" [(ngModel)]="form.bankName" required maxlength="255" /></label>
+        <label>Валюта <input name="currency" [(ngModel)]="form.currency" required maxlength="3" /></label>
+        <label class="check"><input type="checkbox" name="active" [(ngModel)]="form.active" /> Активний</label>
+        <button [disabled]="busy()" type="submit">Зберегти</button>
+      </form>
+    </div>
+  }
+</section>

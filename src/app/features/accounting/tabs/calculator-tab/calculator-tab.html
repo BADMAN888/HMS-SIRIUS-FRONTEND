@@ -1,0 +1,98 @@
+<div class="accounting-tab">
+  @if (error()) { <div class="state error">{{ error() }}</div> }
+  @if (notice()) { <div class="state notice">{{ notice() }}</div> }
+
+  <div class="blocks-row">
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Юридичні особи готелю</h2>
+          <p>Керування статусом платника ПДВ та акцизу для рахунків (Folio)</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Назва</th>
+              <th>ЄДРПОУ</th>
+              <th>Платник ПДВ</th>
+              <th>Платник акцизу</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (le of legalEntities(); track le.id) {
+              <tr>
+                <td class="primary-cell">{{ le.shortName }}</td>
+                <td>{{ le.edrpou }}</td>
+                <td>
+                  <button type="button" class="button secondary btn-sm" [disabled]="saving()" (click)="toggleLegalEntityFlag(le, 'vatPayer')">
+                    {{ le.vatPayer ? 'Так (ПДВ)' : 'Ні (Без ПДВ)' }}
+                  </button>
+                </td>
+                <td>
+                  <button type="button" class="button secondary btn-sm" [disabled]="saving()" (click)="toggleLegalEntityFlag(le, 'excisePayer')">
+                    {{ le.excisePayer ? 'Так' : 'Ні' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="empty">До готелю не прив'язано юридичних осіб.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Калькулятор перевірки податків</h2>
+          <p>Перевірте виділення ПДВ та акцизу з ціни прайскуранта</p>
+        </div>
+      </div>
+
+      <div class="editor-grid">
+        <label>
+          Послуга
+          <select name="calcFacility" [(ngModel)]="calcFacilityId">
+            <option [ngValue]="0">Оберіть послугу</option>
+            @for (f of taxableFacilities(); track f.id) {
+              <option [ngValue]="f.id">{{ f.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Юридична особа
+          <select name="calcLe" [(ngModel)]="calcLegalEntityId">
+            <option [ngValue]="0">За замовчуванням (всі податки)</option>
+            @for (le of legalEntities(); track le.id) {
+              <option [ngValue]="le.id">{{ le.shortName }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Ціна за одиницю (Inclusive)
+          <input type="number" name="calcPrice" [(ngModel)]="calcPrice" min="0" step="0.01" />
+        </label>
+
+        <label>
+          Кількість
+          <input type="number" name="calcQty" [(ngModel)]="calcQuantity" min="0.001" step="1" />
+        </label>
+      </div>
+
+      @let res = previewCalculation();
+      <div class="calc-summary">
+        <div><span>Чиста сума (без податків):</span> <strong>{{ res.net | number:'1.2-2' }}</strong></div>
+        @for (item of res.items; track item.name) {
+          <div><span>{{ item.name }}:</span> <strong>{{ item.amount | number:'1.2-2' }}</strong></div>
+        }
+        <div class="total-row"><span>Разом до сплати (з податками):</span> <strong>{{ res.gross | number:'1.2-2' }}</strong></div>
+      </div>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,13 @@
+<section class="panel">
+  <h2>Юридичні особи готелю</h2>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @for (e of entities(); track e.id) {
+    @if (e.active || selected().includes(e.id)) {
+      <label class="check"><input type="checkbox" [checked]="selected().includes(e.id)" (change)="toggle(e.id)" />
+        {{ e.shortName }} · {{ e.edrpou }}</label>
+    }
+  } @empty { <p>Створіть юридичну особу нижче.</p> }
+  <button type="button" [disabled]="busy()" (click)="save()">Зберегти прив’язку</button>
+</section>
+<app-legal-entities-tab (changed)="changed()" />

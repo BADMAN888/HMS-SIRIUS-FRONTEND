@@ -190,7 +190,7 @@ export class FacilitiesTab {
       type: f.type,
       taxStatus: f.taxStatus,
       category: f.category,
-      taxRateIds: (f.taxRates ?? []).map(t => t.id)
+      taxRateIds: (f.taxRates ?? []).filter(t => t.taxType !== 'TOURIST_TAX').map(t => t.id)
     };
     this.error.set('');
     this.notice.set('');

@@ -103,8 +103,33 @@ export const routes: Routes = [
           { path: 'rates', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/rates-tab/rates-tab').then(m => m.RatesTab) },
           { path: 'price-lists', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/price-lists-tab/price-lists-tab').then(m => m.PriceListsTab) },
           { path: 'facilities', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/facilities-tab/facilities-tab').then(m => m.FacilitiesTab) },
-          { path: 'accounting', data: { preserveTabState: true }, loadComponent: () => import('./features/pricing-settings/tabs/accounting-tab/accounting-tab').then(m => m.AccountingTab) },
+          { path: 'accounting', redirectTo: '/accounting/taxes', pathMatch: 'full' },
           { path: '**', redirectTo: 'rates' }
+        ]
+      },
+      {
+        path: 'accounting',
+        loadComponent: () => import('./features/accounting/accounting-layout').then(m => m.AccountingLayout),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'overview' },
+          { path: 'chart-of-accounts', loadComponent: () => import('./features/accounting/tabs/chart-of-accounts-tab/chart-of-accounts-tab').then(m => m.ChartOfAccountsTab) },
+          { path: 'journal', loadComponent: () => import('./features/accounting/tabs/journal-tab/journal-tab').then(m => m.JournalTab) },
+          { path: 'trial-balance', loadComponent: () => import('./features/accounting/tabs/trial-balance-tab/trial-balance-tab').then(m => m.TrialBalanceTab) },
+          { path: 'legal-entities', loadComponent: () => import('./features/accounting/legal-entities-settings').then(m => m.LegalEntitiesSettings) },
+          { path: 'taxes', data: { section: 'taxes' }, loadComponent: () => import('./features/accounting/tabs/taxes-tab/taxes-tab').then(m => m.TaxesTab) },
+          { path: 'tourist-tax', data: { section: 'tourist' }, loadComponent: () => import('./features/accounting/tabs/tourist-tax-tab/tourist-tax-tab').then(m => m.TouristTaxTab) },
+          { path: 'services', data: { section: 'services' }, loadComponent: () => import('./features/accounting/tabs/services-tab/services-tab').then(m => m.ServiceAccountingTab) },
+          { path: 'calculator', data: { section: 'calculator' }, loadComponent: () => import('./features/accounting/tabs/calculator-tab/calculator-tab').then(m => m.TaxCalculatorTab) },
+          { path: 'overview', data: { view: 'overview' }, loadComponent: () => import('./features/accounting/tabs/overview-tab/overview-tab').then(m => m.AccountingOverviewTab) },
+          { path: 'folios', data: { view: 'folios' }, loadComponent: () => import('./features/accounting/tabs/folios-tab/folios-tab').then(m => m.AccountingFoliosTab) },
+          { path: 'documents', loadComponent: () => import('./features/accounting/folio-documents-tab').then(m => m.FolioDocumentsTab) },
+          { path: 'tax-invoices', loadComponent: () => import('./features/accounting/tabs/tax-invoices-tab/tax-invoices-tab').then(m => m.TaxInvoicesTab) },
+          { path: 'payments', data: { view: 'payments' }, loadComponent: () => import('./features/accounting/tabs/payments-tab/payments-tab').then(m => m.AccountingPaymentsTab) },
+          { path: 'receivables', data: { view: 'receivables' }, loadComponent: () => import('./features/accounting/tabs/receivables-tab/receivables-tab').then(m => m.AccountingReceivablesTab) },
+          { path: 'revenue', data: { view: 'revenue' }, loadComponent: () => import('./features/accounting/tabs/revenue-tab/revenue-tab').then(m => m.AccountingRevenueTab) },
+          { path: 'reports', data: { view: 'reports' }, loadComponent: () => import('./features/accounting/tabs/reports-tab/reports-tab').then(m => m.AccountingReportsTab) },
+          { path: 'bank-accounts', loadComponent: () => import('./features/accounting/bank-accounts-tab').then(m => m.BankAccountsTab) },
+          { path: 'cash', loadComponent: () => import('./features/finance/finance').then(m => m.Finance) }
         ]
       },
       {

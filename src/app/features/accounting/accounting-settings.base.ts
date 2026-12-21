@@ -1,17 +1,16 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
-import { HotelContextService } from '../../../../core/services/hotel-context.service';
-import { TaxRateService } from '../../../../core/services/tax-rate.service';
-import { FacilityService } from '../../../../core/services/facility.service';
-import { LegalEntityService } from '../../../../core/services/legal-entity.service';
-import { TaxRateRequest, TaxRateResponse } from '../../../../core/models/billing/tax-rate.model';
-import { FacilityResponse } from '../../../../core/models/billing/facility-response.model';
-import { LegalEntityResponse } from '../../../../core/models/legal-entity-response.model';
-import { TaxBaseType, TaxCalculationMethod, TaxType } from '../../../../core/models/enums/tax-type.enum';
-import { FacilityType } from '../../../../core/models/enums/facility-type.enum';
-import { apiErrorMessage } from '../../../../core/utils/api-error-message';
+import { Directive, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { HotelContextService } from '../../core/services/hotel-context.service';
+import { TaxRateService } from '../../core/services/tax-rate.service';
+import { FacilityService } from '../../core/services/facility.service';
+import { LegalEntityService } from '../../core/services/legal-entity.service';
+import { TaxRateRequest, TaxRateResponse } from '../../core/models/billing/tax-rate.model';
+import { FacilityResponse } from '../../core/models/billing/facility-response.model';
+import { LegalEntityResponse } from '../../core/models/legal-entity-response.model';
+import { TaxBaseType, TaxCalculationMethod, TaxType } from '../../core/models/enums/tax-type.enum';
+import { FacilityType } from '../../core/models/enums/facility-type.enum';
+import { apiErrorMessage } from '../../core/utils/api-error-message';
 
 const TAX_TYPE_LABELS: Record<TaxType, string> = {
   [TaxType.VAT]: 'ПДВ',
@@ -30,14 +29,9 @@ const BASE_LABELS: Record<TaxBaseType, string> = {
   [TaxBaseType.PRICE_WITH_VAT]: 'Ціна з ПДВ (роздрібний акциз)'
 };
 
-@Component({
-  selector: 'app-accounting-tab',
-  standalone: true,
-  imports: [FormsModule, DecimalPipe],
-  templateUrl: './accounting-tab.html',
-  styleUrl: './accounting-tab.scss'
-})
-export class AccountingTab {
+@Directive()
+export abstract class AccountingSettingsBase {
+  readonly section = inject(ActivatedRoute).snapshot.data['section'] as string;
   private readonly hotelContext = inject(HotelContextService);
   private readonly taxRateApi = inject(TaxRateService);
   private readonly facilityApi = inject(FacilityService);
@@ -55,7 +49,7 @@ export class AccountingTab {
   readonly selectedFacilityId = signal<number | null>(null);
   readonly selectedFacilityTaxIds = signal<number[]>([]);
 
-  readonly taxTypes = [TaxType.VAT, TaxType.EXCISE, TaxType.OTHER];
+  readonly taxTypes = this.section === 'tourist' ? [TaxType.TOURIST_TAX] : [TaxType.VAT, TaxType.EXCISE, TaxType.OTHER];
   readonly methods = Object.values(TaxCalculationMethod);
   readonly bases = Object.values(TaxBaseType);
   readonly taxTypeLabels = TAX_TYPE_LABELS;
@@ -74,8 +68,10 @@ export class AccountingTab {
     this.facilities().filter(f => f.type !== FacilityType.TAX && f.type !== FacilityType.TOURIST_TAX)
   );
 
+  readonly visibleTaxRates = computed(() => this.taxRates().filter(t => this.section === 'tourist' ? t.taxType === TaxType.TOURIST_TAX : t.taxType !== TaxType.TOURIST_TAX));
+
   readonly activeTaxRates = computed(() =>
-    this.taxRates().filter(t => t.active)
+    this.taxRates().filter(t => t.active && t.taxType !== TaxType.TOURIST_TAX)
   );
 
   readonly selectedFacility = computed(() =>
@@ -107,7 +103,7 @@ export class AccountingTab {
     return {
       hotelId: this.hotelContext.selectedHotelId() ?? 0,
       name: '',
-      taxType: TaxType.VAT,
+      taxType: this.section === 'tourist' ? TaxType.TOURIST_TAX : TaxType.VAT,
       calculationMethod: TaxCalculationMethod.PERCENTAGE,
       baseType: TaxBaseType.NET_PRICE,
       rate: 20,
@@ -121,8 +117,10 @@ export class AccountingTab {
     this.error.set('');
     forkJoin({
       taxRates: this.taxRateApi.getByHotelId(hotelId),
-      facilities: this.facilityApi.getAllByHotelId(hotelId),
-      legalEntities: this.legalEntityApi.getByHotelId(hotelId)
+      facilities: this.section === 'services' || this.section === 'calculator'
+        ? this.facilityApi.getAllByHotelId(hotelId) : of([] as FacilityResponse[]),
+      legalEntities: this.section === 'calculator'
+        ? this.legalEntityApi.getByHotelId(hotelId) : of([] as LegalEntityResponse[])
     }).subscribe({
       next: res => {
         if (this.hotelContext.selectedHotelId() !== hotelId) return;
@@ -134,7 +132,7 @@ export class AccountingTab {
         const currentFacId = this.selectedFacilityId();
         if (currentFacId) {
           const f = sortedFacilities.find(x => x.id === currentFacId);
-          if (f) this.selectedFacilityTaxIds.set((f.taxRates ?? []).map(t => t.id));
+          if (f) this.selectedFacilityTaxIds.set((f.taxRates ?? []).filter(t => t.taxType !== TaxType.TOURIST_TAX).map(t => t.id));
         }
       },
       error: e => {
@@ -190,7 +188,7 @@ export class AccountingTab {
       return;
     }
 
-    const req: TaxRateRequest = { ...this.form, hotelId, name, inclusive: true };
+    const req: TaxRateRequest = { ...this.form, hotelId, name, inclusive: this.section !== 'tourist' };
     const id = this.editingTaxId();
     const op = id ? this.taxRateApi.update(id, req) : this.taxRateApi.create(req);
 
@@ -236,7 +234,7 @@ export class AccountingTab {
 
   selectFacilityForTaxes(f: FacilityResponse): void {
     this.selectedFacilityId.set(f.id);
-    this.selectedFacilityTaxIds.set((f.taxRates ?? []).map(t => t.id));
+    this.selectedFacilityTaxIds.set((f.taxRates ?? []).filter(t => t.taxType !== TaxType.TOURIST_TAX).map(t => t.id));
     this.error.set('');
     this.notice.set('');
   }

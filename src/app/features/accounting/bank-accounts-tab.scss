@@ -1,0 +1,5 @@
+:host{display:block}.panel{background:#0b2038;border:1px solid #19334e;border-radius:12px;padding:20px;color:#e8f0fa}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}label,form{display:grid;gap:8px}form{align-content:start}
+input,select,button{font:inherit;color:inherit;background:#102b45;border:1px solid #29445f;border-radius:8px;padding:9px 12px}
+button{cursor:pointer}.account{display:block;width:100%;margin-top:8px;text-align:left;overflow-wrap:anywhere}.check{display:flex;align-items:center}
+@media(max-width:700px){.columns{grid-template-columns:1fr}}

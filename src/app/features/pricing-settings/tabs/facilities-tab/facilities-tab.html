@@ -88,9 +88,9 @@
                 <option [ngValue]="c">{{ categoryLabels[c] }}</option>
               }
             </optgroup>
-            <optgroup label="Податки">
-              <option [ngValue]="'TAX'">Податок</option>
-            </optgroup>
+              @if (selectedCategory === 'TAX') {
+                <option [ngValue]="'TAX'">Податок (старий запис)</option>
+              }
           </select>
         </label>
 

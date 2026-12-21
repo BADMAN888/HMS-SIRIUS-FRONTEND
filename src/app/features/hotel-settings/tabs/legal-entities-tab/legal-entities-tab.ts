@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnInit, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import type { HotelSettings } from '../../hotel-settings';
@@ -31,6 +31,7 @@ export class LegalEntitiesTab implements OnInit {
   private readonly legalApi = inject(LegalEntityService);
 
   @Input() tab?: HotelSettings;
+  readonly changed = output<void>();
 
   readonly legalForms = Object.values(OrganizationalLegalForm);
   readonly entities = signal<LegalEntityResponse[]>([]);
@@ -53,7 +54,9 @@ export class LegalEntitiesTab implements OnInit {
       shortName: '',
       edrpou: '',
       registrationDate: null,
-      organizationalLegalForm: OrganizationalLegalForm.LLC
+      organizationalLegalForm: OrganizationalLegalForm.LLC,
+      vatPayer: true,
+      excisePayer: true
     };
   }
 
@@ -98,7 +101,9 @@ export class LegalEntitiesTab implements OnInit {
       shortName: entity.shortName,
       edrpou: entity.edrpou,
       registrationDate: entity.registrationDate ?? null,
-      organizationalLegalForm: entity.organizationalLegalForm
+      organizationalLegalForm: entity.organizationalLegalForm,
+      vatPayer: entity.vatPayer,
+      excisePayer: entity.excisePayer
     };
     this.error.set('');
     this.notice.set('');
@@ -123,7 +128,9 @@ export class LegalEntitiesTab implements OnInit {
       shortName,
       edrpou,
       registrationDate: this.form.registrationDate ? this.form.registrationDate : null,
-      organizationalLegalForm: this.form.organizationalLegalForm
+      organizationalLegalForm: this.form.organizationalLegalForm,
+      vatPayer: this.form.vatPayer,
+      excisePayer: this.form.excisePayer
     };
 
     const id = this.editingId();
@@ -138,6 +145,7 @@ export class LegalEntitiesTab implements OnInit {
         this.saving.set(false);
         this.loadEntities();
         this.tab?.refreshLegalEntities();
+        this.changed.emit();
         if (id) {
           this.selectEntity(saved);
           this.notice.set(`Юридичну особу «${saved.shortName}» оновлено.`);
@@ -170,6 +178,7 @@ export class LegalEntitiesTab implements OnInit {
         this.editingActive.set(!currentlyActive);
         this.loadEntities();
         this.tab?.refreshLegalEntities();
+        this.changed.emit();
         this.notice.set(currentlyActive ? 'Юридичну особу деактивовано.' : 'Юридичну особу активовано.');
       },
       error: e => {

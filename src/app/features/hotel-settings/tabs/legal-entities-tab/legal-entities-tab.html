@@ -112,6 +112,8 @@
           />
         </label>
 
+        <label><input type="checkbox" name="vatPayer" [(ngModel)]="form.vatPayer" /> Платник ПДВ</label>
+        <label><input type="checkbox" name="excisePayer" [(ngModel)]="form.excisePayer" /> Платник акцизу</label>
         <label class="full-span">
           Організаційно-правова форма
           <select name="organizationalLegalForm" [(ngModel)]="form.organizationalLegalForm" required>

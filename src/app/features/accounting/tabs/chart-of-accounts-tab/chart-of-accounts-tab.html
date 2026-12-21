@@ -1,0 +1,56 @@
+<section class="panel">
+  <h2>План рахунків</h2>
+  <label>Юридична особа <select [ngModel]="entityId()" (ngModelChange)="entityId.set($event)">
+    @for (e of entities(); track e.id) { <option [ngValue]="e.id">{{ e.shortName }}</option> }
+  </select></label>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="notice">{{ notice() }}</p> }
+  @if (entityId()) {
+    <div class="columns">
+      <div>
+        <div class="actions"><button type="button" (click)="newAccount()">Новий рахунок</button></div>
+        @for (a of accounts(); track a.id) {
+          <div class="actions"><button type="button" (click)="edit(a)">{{ a.code }} · {{ a.name }} {{ a.active ? '' : '· Неактивний' }}</button></div>
+        } @empty { <p>{{ busy() ? 'Завантаження...' : 'Рахунків немає.' }}</p> }
+      </div>
+      <form (ngSubmit)="saveAccount()">
+        <h3>{{ editingId ? 'Редагування рахунку' : 'Новий рахунок' }}</h3>
+        <label>Код <input name="code" [(ngModel)]="form.code" [disabled]="!!editingId" required maxlength="30" /></label>
+        <label>Назва <input name="name" [(ngModel)]="form.name" required maxlength="255" /></label>
+        <label class="check"><input name="active" type="checkbox" [(ngModel)]="form.active" /> Активний</label>
+        <button type="submit" [disabled]="busy()">Зберегти рахунок</button>
+      </form>
+    </div>
+    <form (ngSubmit)="saveSettings()">
+      <h3>Автоматичні проводки виписок</h3>
+      <div class="columns">
+        <label>Дебіторська заборгованість <select name="receivable" [(ngModel)]="settings.receivableAccountId" required>
+          <option [ngValue]="0">Оберіть рахунок</option>
+          @for (a of accounts(); track a.id) { @if (a.active) { <option [ngValue]="a.id">{{ a.code }} · {{ a.name }}</option> } }
+        </select></label>
+        <label>Дохід <select name="revenue" [(ngModel)]="settings.revenueAccountId" required>
+          <option [ngValue]="0">Оберіть рахунок</option>
+          @for (a of accounts(); track a.id) { @if (a.active) { <option [ngValue]="a.id">{{ a.code }} · {{ a.name }}</option> } }
+        </select></label>
+        <label>Податки <select name="tax" [(ngModel)]="settings.taxAccountId">
+          <option [ngValue]="null">Без рахунку</option>
+          @for (a of accounts(); track a.id) { @if (a.active) { <option [ngValue]="a.id">{{ a.code }} · {{ a.name }}</option> } }
+        </select></label>
+        <label>Закрито до включно <input type="date" name="closed" [(ngModel)]="settings.closedThrough" /></label>
+      </div>
+      <label class="check"><input name="automatic" type="checkbox" [(ngModel)]="settings.automaticPosting" /> Проводити виписки автоматично</label>
+      <h3>Проведення оплат</h3>
+      <div class="columns">
+        @for (field of paymentFields; track field.key) {
+          <label>{{ field.label }} <select [name]="field.key" [(ngModel)]="settings[field.key]">
+            <option [ngValue]="null">Без рахунку</option>
+            @for (a of accounts(); track a.id) { @if (a.active) { <option [ngValue]="a.id">{{ a.code }} · {{ a.name }}</option> } }
+          </select></label>
+        }
+      </div>
+      <label class="check"><input name="autoPayments" type="checkbox" [(ngModel)]="settings.automaticPayments" />
+        Проводити оплати на дебіторський рахунок автоматично</label>
+      <button type="submit" [disabled]="busy() || !settings.receivableAccountId || !settings.revenueAccountId">Зберегти налаштування</button>
+    </form>
+  }
+</section>

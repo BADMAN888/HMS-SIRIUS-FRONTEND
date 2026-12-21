@@ -1,0 +1,6 @@
+:host{display:block;min-width:0;color:#e8f0fa}
+.admin-page{padding:16px 20px;display:flex;flex-direction:column;gap:18px}
+.details-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:#08182b;border:1px solid #172f49;border-radius:18px}
+.details-tabs a{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 13px;color:#8fa7c0;border:1px solid transparent;border-radius:10px;font-size:12px;font-weight:550;text-decoration:none}
+.details-tabs a:hover,.details-tabs a.active{color:#eaf6ff;background:#123b5f;border-color:#245578}
+mat-icon{width:18px;height:18px;font-size:18px;line-height:18px}.tab-content{min-width:0}.error{color:#ffb4ba}

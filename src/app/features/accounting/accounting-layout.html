@@ -1,0 +1,13 @@
+<main class="admin-page">
+  @if (error()) { <p class="error">{{ error() }}</p> }
+  @if (hotel()) {
+    <nav class="details-tabs" aria-label="Бухгалтерія">
+      @for (link of links; track link.path) {
+        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <mat-icon>{{ link.icon }}</mat-icon>{{ link.label }}
+        </a>
+      }
+    </nav>
+    <div class="tab-content"><router-outlet /></div>
+  } @else { <p>Оберіть доступний готель.</p> }
+</main>
