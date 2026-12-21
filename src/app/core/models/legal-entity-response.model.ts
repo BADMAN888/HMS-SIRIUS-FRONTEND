@@ -8,6 +8,8 @@ export interface LegalEntityResponse {
   registrationDate: string | null;
   organizationalLegalForm: OrganizationalLegalForm;
   active: boolean;
+  vatPayer: boolean;
+  excisePayer: boolean;
   createdAt: string;
   updatedAt: string;
 }

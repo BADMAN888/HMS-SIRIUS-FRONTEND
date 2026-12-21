@@ -6,4 +6,6 @@ export interface LegalEntityRequest {
   edrpou: string;
   registrationDate?: string | null;
   organizationalLegalForm: OrganizationalLegalForm;
+  vatPayer?: boolean;
+  excisePayer?: boolean;
 }

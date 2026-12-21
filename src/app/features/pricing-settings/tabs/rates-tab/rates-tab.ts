@@ -18,6 +18,7 @@ import { ServiceComponentRequest, ServiceComponentResponse } from '../../../../c
 import { RateQuoteResponse } from '../../../../core/models/billing/rate-quote.model';
 import { ComponentPriceSource } from '../../../../core/models/enums/component-price-source.enum';
 import { ComponentQuantityBasis } from '../../../../core/models/enums/component-quantity-basis.enum';
+import { QUANTITY_LABELS, QUANTITY_OPTIONS } from '../../../../core/models/billing/component-quantity-options';
 import { FacilityType } from '../../../../core/models/enums/facility-type.enum';
 import { TaxStatus } from '../../../../core/models/enums/tax-status.enum';
 import { apiErrorMessage } from '../../../../core/utils/api-error-message';
@@ -34,14 +35,7 @@ const DAY_LABELS: { value: number; label: string }[] = [
   { value: 7, label: 'Нд' }
 ];
 
-const QUANTITY_BASIS_LABELS: Record<ComponentQuantityBasis, string> = {
-  [ComponentQuantityBasis.PER_NIGHT]: 'За кожну ніч',
-  [ComponentQuantityBasis.PER_GUEST_PER_NIGHT]: 'На кожного гостя за ніч',
-  [ComponentQuantityBasis.PER_STAY]: 'Разово за проживання',
-  [ComponentQuantityBasis.PER_GUEST]: 'На кожного гостя разово',
-  [ComponentQuantityBasis.FIXED]: 'Фіксована кількість',
-  [ComponentQuantityBasis.PARENT_MULTIPLIER]: 'Множник батьківської послуги'
-};
+const QUANTITY_BASIS_LABELS = QUANTITY_LABELS;
 
 const PRICE_SOURCE_LABELS: Record<ComponentPriceSource, string> = {
   [ComponentPriceSource.RATE_PRICE]: 'Застаріла базова ціна',
@@ -87,13 +81,9 @@ export class RatesTab {
   readonly notice = signal('');
 
   readonly dayOptions = DAY_LABELS;
-  readonly quantityBases = [
-    ComponentQuantityBasis.PER_NIGHT,
-    ComponentQuantityBasis.PER_GUEST_PER_NIGHT,
-    ComponentQuantityBasis.PER_STAY,
-    ComponentQuantityBasis.PER_GUEST,
-    ComponentQuantityBasis.FIXED
-  ];
+  get quantityBases(): ComponentQuantityBasis[] {
+    return [...new Set([...QUANTITY_OPTIONS, this.componentForm.quantityBasis])];
+  }
   readonly priceSources = [
     ComponentPriceSource.FACILITY_PRICE,
     ComponentPriceSource.NONE
@@ -185,7 +175,7 @@ export class RatesTab {
       parentFacilityId: null,
       facilityId: 0,
       priceSource: ComponentPriceSource.FACILITY_PRICE,
-      quantityBasis: ComponentQuantityBasis.PER_GUEST_PER_NIGHT,
+      quantityBasis: ComponentQuantityBasis.GUEST_NIGHTS,
       multiplier: 1,
       included: true,
       sortOrder: 0,
@@ -487,12 +477,12 @@ export class RatesTab {
   onComponentFacilityChange(facilityId: number): void {
     const f = this.facilities().find(x => x.id === facilityId);
     if (!f) return;
-    if (f.type === FacilityType.BREAKFAST || f.taxType === 'TOURIST_TAX' || f.type === FacilityType.TOURIST_TAX) {
+    if (f.type === FacilityType.BREAKFAST || f.type === FacilityType.TAX || f.type === FacilityType.TOURIST_TAX) {
       this.componentForm.priceSource = ComponentPriceSource.FACILITY_PRICE;
-      this.componentForm.quantityBasis = ComponentQuantityBasis.PER_GUEST_PER_NIGHT;
+      this.componentForm.quantityBasis = ComponentQuantityBasis.GUEST_NIGHTS;
     } else {
       this.componentForm.priceSource = ComponentPriceSource.FACILITY_PRICE;
-      if (f.type === FacilityType.ACCOMMODATION) this.componentForm.quantityBasis = ComponentQuantityBasis.PER_NIGHT;
+      if (f.type === FacilityType.ACCOMMODATION) this.componentForm.quantityBasis = ComponentQuantityBasis.ROOM_NIGHTS;
     }
   }
 

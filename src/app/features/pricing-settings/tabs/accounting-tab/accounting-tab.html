@@ -1,0 +1,298 @@
+<div class="accounting-tab">
+  @if (error()) { <div class="state error">{{ error() }}</div> }
+  @if (notice()) { <div class="state notice">{{ notice() }}</div> }
+
+  <!-- 1. Податкові ставки + Редактор -->
+  <div class="blocks-row">
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Податкові ставки</h2>
+          <p>ПДВ, роздрібний та фіксований акциз готелю</p>
+        </div>
+        <button type="button" class="button secondary" (click)="startNewTax()">+ Нова ставка</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Назва</th>
+              <th>Тип</th>
+              <th>Ставка</th>
+              <th>База</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of taxRates(); track t.id) {
+              <tr
+                class="selectable-row"
+                [class.selected]="editingTaxId() === t.id"
+                (click)="selectTaxRate(t)"
+              >
+                <td class="primary-cell">{{ t.name }}</td>
+                <td>{{ taxTypeLabels[t.taxType] }}</td>
+                <td>{{ rateDisplay(t) }}</td>
+                <td><small class="subtext">{{ baseLabels[t.baseType] }}</small></td>
+                <td>
+                  <span class="status" [class.enabled]="t.active" [class.disabled]="!t.active">
+                    {{ t.active ? 'Активна' : 'Неактивна' }}
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">
+                  {{ loading() ? 'Завантаження...' : 'Податкових ставок ще немає. Створіть першу праворуч.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <form class="block" (ngSubmit)="saveTaxRate()">
+      <div class="block-header">
+        <div>
+          <h2>{{ editingTaxId() ? 'Редагування ставки' : 'Нова податкова ставка' }}</h2>
+          <p>Ціни прайскуранта вважаються такими, що вже включають податки (Inclusive)</p>
+        </div>
+        @if (editingTaxId()) {
+          <span class="badge-id">#{{ editingTaxId() }}</span>
+        }
+      </div>
+
+      <div class="editor-grid">
+        <label class="full-span">
+          Назва ставки
+          <input name="taxName" [(ngModel)]="form.name" required maxlength="120" placeholder="Напр. ПДВ 7%, ПДВ 20%, Акциз 5%" />
+        </label>
+
+        <label>
+          Вид податку
+          <select name="taxType" [(ngModel)]="form.taxType" (ngModelChange)="onTaxTypeOrMethodChange()">
+            @for (tt of taxTypes; track tt) {
+              <option [ngValue]="tt">{{ taxTypeLabels[tt] }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Метод розрахунку
+          <select name="calcMethod" [(ngModel)]="form.calculationMethod" (ngModelChange)="onTaxTypeOrMethodChange()">
+            @for (m of methods; track m) {
+              <option [ngValue]="m">{{ methodLabels[m] }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          {{ form.calculationMethod === 'PERCENTAGE' ? 'Ставка (%)' : 'Сума на одиницю' }}
+          <input type="number" name="taxRateVal" [(ngModel)]="form.rate" min="0" step="0.01" required />
+        </label>
+
+        @if (form.calculationMethod === 'PERCENTAGE') {
+          <label>
+            База оподаткування
+            <select name="baseType" [(ngModel)]="form.baseType">
+              @for (b of bases; track b) {
+                <option [ngValue]="b">{{ baseLabels[b] }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        <label>
+          Активна
+          <select name="taxActive" [(ngModel)]="form.active">
+            <option [ngValue]="true">Так</option>
+            <option [ngValue]="false">Ні</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="editor-actions">
+        @if (editingTaxId()) {
+          @for (t of taxRates(); track t.id) {
+            @if (t.id === editingTaxId()) {
+              <button type="button" class="button secondary" [disabled]="saving()" (click)="toggleTaxRateActive(t)">
+                {{ t.active ? 'Деактивувати' : 'Активувати' }}
+              </button>
+            }
+          }
+          <button type="button" class="button secondary" (click)="startNewTax()">Скасувати</button>
+        }
+        <button type="submit" class="button primary" [disabled]="saving()">
+          {{ saving() ? 'Збереження...' : (editingTaxId() ? 'Оновити ставку' : 'Створити ставку') }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 2. Прив'язка податків до послуг -->
+  <div class="blocks-row">
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Оподаткування послуг</h2>
+          <p>Оберіть послугу, щоб призначити їй ПДВ або акциз (послуги типу «Податок» не оподатковуються)</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Послуга</th>
+              <th>Призначені податки</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of taxableFacilities(); track f.id) {
+              <tr
+                class="selectable-row"
+                [class.selected]="selectedFacilityId() === f.id"
+                (click)="selectFacilityForTaxes(f)"
+              >
+                <td class="primary-cell">{{ f.name }}</td>
+                <td><small class="subtext">{{ facilityTaxSummary(f) }}</small></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="2" class="empty">Послуг для оподаткування немає.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Податки для: {{ selectedFacility()?.name || 'оберіть послугу' }}</h2>
+          <p>Можна комбінувати декілька податків (напр. ПДВ 20% + Акциз 5%)</p>
+        </div>
+      </div>
+
+      @if (!selectedFacility()) {
+        <div class="empty">Оберіть послугу зі списку ліворуч.</div>
+      } @else {
+        <div class="tax-checkboxes">
+          @for (t of activeTaxRates(); track t.id) {
+            <label class="tax-check">
+              <input
+                type="checkbox"
+                [checked]="isTaxAssigned(t.id)"
+                (change)="toggleFacilityTax(t.id)"
+              />
+              <span>{{ t.name }} ({{ rateDisplay(t) }})</span>
+            </label>
+          } @empty {
+            <div class="empty">Створіть активні податкові ставки вище.</div>
+          }
+        </div>
+        <div class="editor-actions">
+          <button type="button" class="button primary" [disabled]="saving()" (click)="saveFacilityTaxes()">
+            Зберегти податки послуги
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- 3. Юридичні особи + Калькулятор -->
+  <div class="blocks-row">
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Юридичні особи готелю</h2>
+          <p>Керування статусом платника ПДВ та акцизу для рахунків (Folio)</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Назва</th>
+              <th>ЄДРПОУ</th>
+              <th>Платник ПДВ</th>
+              <th>Платник акцизу</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (le of legalEntities(); track le.id) {
+              <tr>
+                <td class="primary-cell">{{ le.shortName }}</td>
+                <td>{{ le.edrpou }}</td>
+                <td>
+                  <button type="button" class="button secondary btn-sm" [disabled]="saving()" (click)="toggleLegalEntityFlag(le, 'vatPayer')">
+                    {{ le.vatPayer ? 'Так (ПДВ)' : 'Ні (Без ПДВ)' }}
+                  </button>
+                </td>
+                <td>
+                  <button type="button" class="button secondary btn-sm" [disabled]="saving()" (click)="toggleLegalEntityFlag(le, 'excisePayer')">
+                    {{ le.excisePayer ? 'Так' : 'Ні' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="empty">До готелю не прив'язано юридичних осіб.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-header">
+        <div>
+          <h2>Калькулятор перевірки податків</h2>
+          <p>Перевірте виділення ПДВ та акцизу з ціни прайскуранта</p>
+        </div>
+      </div>
+
+      <div class="editor-grid">
+        <label>
+          Послуга
+          <select name="calcFacility" [(ngModel)]="calcFacilityId">
+            <option [ngValue]="0">Оберіть послугу</option>
+            @for (f of taxableFacilities(); track f.id) {
+              <option [ngValue]="f.id">{{ f.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Юридична особа
+          <select name="calcLe" [(ngModel)]="calcLegalEntityId">
+            <option [ngValue]="0">За замовчуванням (всі податки)</option>
+            @for (le of legalEntities(); track le.id) {
+              <option [ngValue]="le.id">{{ le.shortName }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Ціна за одиницю (Inclusive)
+          <input type="number" name="calcPrice" [(ngModel)]="calcPrice" min="0" step="0.01" />
+        </label>
+
+        <label>
+          Кількість
+          <input type="number" name="calcQty" [(ngModel)]="calcQuantity" min="0.001" step="1" />
+        </label>
+      </div>
+
+      @let res = previewCalculation();
+      <div class="calc-summary">
+        <div><span>Чиста сума (без податків):</span> <strong>{{ res.net | number:'1.2-2' }}</strong></div>
+        @for (item of res.items; track item.name) {
+          <div><span>{{ item.name }}:</span> <strong>{{ item.amount | number:'1.2-2' }}</strong></div>
+        }
+        <div class="total-row"><span>Разом до сплати (з податками):</span> <strong>{{ res.gross | number:'1.2-2' }}</strong></div>
+      </div>
+    </section>
+  </div>
+</div>

@@ -6,9 +6,13 @@ import { FacilityRequest } from '../../../../core/models/billing/facility-reques
 import { FacilityResponse } from '../../../../core/models/billing/facility-response.model';
 import { FacilityType } from '../../../../core/models/enums/facility-type.enum';
 import { TaxStatus } from '../../../../core/models/enums/tax-status.enum';
-import { FacilityTaxType } from '../../../../core/models/enums/facility-tax-type.enum';
 import { ServiceCategory } from '../../../../core/models/enums/service-category.enum';
 import { apiErrorMessage } from '../../../../core/utils/api-error-message';
+import { FacilityComponents } from './facility-components/facility-components';
+import { RateService } from '../../../../core/services/rate.service';
+import { RoomCategoryService } from '../../../../core/services/room-category.service';
+import { RateResponse } from '../../../../core/models/billing/rate-response.model';
+import { forkJoin } from 'rxjs';
 
 const CATEGORY_LABELS: Record<ServiceCategory, string> = {
   [ServiceCategory.ACCOMMODATION]: 'Accommodation — Проживання',
@@ -41,13 +45,16 @@ const TAX_STATUS_LABELS: Record<TaxStatus, string> = {
 @Component({
   selector: 'app-facilities-tab',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, FacilityComponents],
   templateUrl: './facilities-tab.html',
   styleUrl: './facilities-tab.scss'
 })
 export class FacilitiesTab {
   private readonly hotelContext = inject(HotelContextService);
   private readonly facilityApi = inject(FacilityService);
+  private readonly rateApi = inject(RateService);
+  private readonly categoryApi = inject(RoomCategoryService);
+  readonly rates = signal<RateResponse[]>([]);
 
   readonly facilities = signal<FacilityResponse[]>([]);
   readonly loading = signal(false);
@@ -59,11 +66,6 @@ export class FacilitiesTab {
   readonly categories = Object.values(ServiceCategory);
   readonly categoryLabels = CATEGORY_LABELS;
   readonly taxStatuses = [TaxStatus.RESIDENT, TaxStatus.NON_RESIDENT];
-  readonly taxTypes = Object.values(FacilityTaxType);
-  readonly taxTypeLabels: Record<FacilityTaxType, string> = {
-    [FacilityTaxType.TOURIST_TAX]: 'Туристичний збір',
-    [FacilityTaxType.OTHER]: 'Інший податок або збір'
-  };
 
   form: FacilityRequest = this.emptyForm();
   private lastHotelId: number | null = null;
@@ -75,8 +77,17 @@ export class FacilitiesTab {
       if (hotelId === this.lastHotelId) return;
       this.lastHotelId = hotelId;
       this.startNew();
+      this.rates.set([]);
       if (hotelId) {
         this.loadFacilities(hotelId);
+        forkJoin({ rates: this.rateApi.getAll(), categories: this.categoryApi.getAllByHotelId(hotelId) }).subscribe({
+          next: result => {
+            if (this.hotelContext.selectedHotelId() !== hotelId) return;
+            const ids = new Set(result.categories.map(c => c.id));
+            this.rates.set(result.rates.filter(r => r.active && ids.has(r.categoryId)));
+          },
+          error: e => this.error.set(apiErrorMessage(e, 'Не вдалося завантажити тарифи.'))
+        });
       } else {
         this.facilities.set([]);
       }
@@ -93,7 +104,7 @@ export class FacilitiesTab {
       type: FacilityType.STANDARD,
       category: ServiceCategory.GUEST_SERVICES,
       taxStatus: null,
-      taxType: null
+      taxRateIds: []
     };
   }
 
@@ -109,7 +120,6 @@ export class FacilitiesTab {
     this.form.category = value === 'TAX' ? null : value;
     this.form.type = value === 'TAX' ? FacilityType.TAX
       : value === ServiceCategory.ACCOMMODATION ? FacilityType.ACCOMMODATION : FacilityType.STANDARD;
-    this.form.taxType = null;
     this.form.taxStatus = null;
   }
 
@@ -143,10 +153,6 @@ export class FacilitiesTab {
   }
 
   get showTaxStatus(): boolean {
-    return this.form.type === FacilityType.TAX && this.form.taxType === FacilityTaxType.TOURIST_TAX;
-  }
-
-  get showTaxType(): boolean {
     return this.form.type === FacilityType.TAX;
   }
 
@@ -183,8 +189,8 @@ export class FacilitiesTab {
       active: f.active,
       type: f.type,
       taxStatus: f.taxStatus,
-      taxType: f.taxType,
-      category: f.category
+      category: f.category,
+      taxRateIds: (f.taxRates ?? []).map(t => t.id)
     };
     this.error.set('');
     this.notice.set('');
@@ -201,15 +207,6 @@ export class FacilitiesTab {
       return;
     }
 
-    if (this.showTaxType && !this.form.taxType) {
-      this.error.set('Оберіть вид податку.');
-      return;
-    }
-    if (this.showTaxStatus && !this.form.taxStatus) {
-      this.error.set('Для туристичного збору оберіть податковий статус.');
-      return;
-    }
-
     const req: FacilityRequest = {
       ...this.form,
       hotelId,
@@ -217,7 +214,7 @@ export class FacilitiesTab {
       unit,
       description: this.form.description?.trim() ?? '',
       taxStatus: this.showTaxStatus ? this.form.taxStatus : null,
-      taxType: this.showTaxType ? this.form.taxType : null
+      taxRateIds: this.form.type === FacilityType.TAX ? [] : (this.form.taxRateIds ?? [])
     };
 
     const id = this.editingId();

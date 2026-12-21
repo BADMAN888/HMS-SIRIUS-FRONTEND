@@ -1,6 +1,5 @@
 import { FacilityType } from '../enums/facility-type.enum';
 import { TaxStatus } from '../enums/tax-status.enum';
-import { FacilityTaxType } from '../enums/facility-tax-type.enum';
 import { ServiceCategory } from '../enums/service-category.enum';
 
 export interface FacilityRequest {
@@ -11,6 +10,6 @@ export interface FacilityRequest {
   active: boolean;
   type: FacilityType;
   taxStatus?: TaxStatus | null;
-  taxType?: FacilityTaxType | null;
   category?: ServiceCategory | null;
+  taxRateIds?: number[];
 }

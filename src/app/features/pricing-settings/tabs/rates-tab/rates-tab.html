@@ -290,6 +290,11 @@
               </label>
 
               <label>
+                Порядок
+                <input type="number" min="0" step="1" name="compOrder" [(ngModel)]="componentForm.sortOrder" />
+              </label>
+
+              <label>
                 Включено у вартість тарифу
                 <select name="compIncl" [(ngModel)]="componentForm.included">
                   <option [ngValue]="true">Так</option>

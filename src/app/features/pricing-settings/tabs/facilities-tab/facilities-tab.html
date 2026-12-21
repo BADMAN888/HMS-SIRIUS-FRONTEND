@@ -36,7 +36,7 @@
                     <small class="subtext">{{ f.description }}</small>
                   }
                 </td>
-                <td>{{ categoryLabel(f.category, f.type) }} @if (f.taxType) { · {{ taxTypeLabels[f.taxType] }} }</td>
+                <td>{{ categoryLabel(f.category, f.type) }}</td>
                 <td>{{ f.unit }}</td>
                 <td>{{ taxLabel(f.taxStatus) }}</td>
                 <td>
@@ -57,6 +57,7 @@
       </div>
     </section>
 
+    <div class="right-column">
     <form class="block" (ngSubmit)="save()">
       <div class="block-header">
         <div>
@@ -104,23 +105,11 @@
           </label>
         }
 
-        @if (showTaxType) {
-          <label>
-            Вид податку
-            <select name="facilityTaxType" [(ngModel)]="form.taxType">
-              <option [ngValue]="null">Оберіть вид</option>
-              @for (t of taxTypes; track t) {
-                <option [ngValue]="t">{{ taxTypeLabels[t] }}</option>
-              }
-            </select>
-          </label>
-        }
-
         @if (showTaxStatus) {
           <label class="full-span">
-            Податковий статус
+            Податковий статус (для тур. збору)
             <select name="taxStatus" [(ngModel)]="form.taxStatus">
-              <option [ngValue]="null">Оберіть статус</option>
+              <option [ngValue]="null">Без статусу</option>
               @for (t of taxStatuses; track t) {
                 <option [ngValue]="t">{{ taxLabel(t) }}</option>
               }
@@ -161,5 +150,7 @@
         </button>
       </div>
     </form>
+    <app-facility-components [parentId]="editingId()" [facilities]="facilities()" [rates]="rates()" />
+    </div>
   </div>
 </div>

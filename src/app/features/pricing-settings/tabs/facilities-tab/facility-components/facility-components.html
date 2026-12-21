@@ -1,0 +1,62 @@
+<section class="components">
+  <h2>Склад тарифу та послуг</h2>
+  <label>Що налаштовуємо
+    <select name="compositionMode" [ngModel]="mode()" (ngModelChange)="mode.set($event)">
+      <option value="rate">Тарифний план</option><option value="facility">Пакет вибраної послуги</option>
+    </select>
+  </label>
+  @if (mode() === 'rate') {
+    <label>Тарифний план
+      <select name="rate" [ngModel]="rateId()" (ngModelChange)="rateId.set($event)">
+        <option [ngValue]="0">Оберіть тариф</option>
+        @for (r of rates(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
+      </select>
+    </label>
+  }
+  @if (!targetId()) {
+    <p>{{ mode() === 'rate' ? 'Оберіть тариф для редагування складових.' : 'Оберіть або збережіть послугу в каталозі.' }}</p>
+  } @else {
+  @if (error()) { <div class="error">{{ error() }}</div> }
+  <form class="editor" (ngSubmit)="save()">
+    <label>Послуга
+      <select name="child" [(ngModel)]="form.facilityId" (ngModelChange)="selectFacility($event)" required>
+        <option [ngValue]="0" disabled>Оберіть послугу</option>
+        @for (f of facilities(); track f.id) {
+          @if (f.active && (mode() === 'rate' || f.id !== parentId()) && (mode() === 'rate' || (f.type !== 'TAX' && f.type !== 'TOURIST_TAX'))) {
+            <option [ngValue]="f.id">{{ f.name }} ({{ f.unit }})</option>
+          }
+        }
+      </select>
+    </label>
+    <label>Правило кількості
+      <select name="rule" [(ngModel)]="form.quantityBasis">
+        @for (r of rules; track r) { <option [ngValue]="r">{{ labels[r] }}</option> }
+      </select>
+    </label>
+    <label>Множник <input type="number" name="multiplier" min="0.001" step="0.001" [(ngModel)]="form.multiplier" required /></label>
+    <label>Порядок <input type="number" name="order" min="0" step="1" [(ngModel)]="form.sortOrder" required /></label>
+    <label>Джерело ціни
+      <select name="source" [(ngModel)]="form.priceSource">
+        @if (form.priceSource === 'RATE_PRICE' || form.priceSource === 'LEGACY_FACILITY_PRICE') {
+          <option [ngValue]="form.priceSource">Застаріле джерело ціни</option>
+        }
+        @for (s of sources; track s) { <option [ngValue]="s">{{ s === 'NONE' ? 'Без власної ціни' : 'Ціна послуги' }}</option> }
+      </select>
+    </label>
+    <label>Включено у вартість
+      <select name="included" [(ngModel)]="form.included"><option [ngValue]="true">Так</option><option [ngValue]="false">Ні</option></select>
+    </label>
+    <div class="actions">
+      @if (editing()) { <button type="button" (click)="reset()">Скасувати</button> }
+      <button type="submit" [disabled]="busy() || !form.facilityId">{{ editing() ? 'Зберегти' : 'Додати складову' }}</button>
+    </div>
+  </form>
+  @for (row of rows(); track row.id) {
+    <div class="row">
+      <span><strong>{{ row.facilityName }}</strong><small>{{ labels[row.quantityBasis] }} · ×{{ row.multiplier }} · №{{ row.sortOrder }}</small></span>
+      <button type="button" (click)="edit(row)">Змінити</button>
+      <button type="button" [disabled]="busy()" (click)="remove(row)">Прибрати</button>
+    </div>
+  } @empty { <p>Складових ще немає.</p> }
+  }
+</section>

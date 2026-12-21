@@ -26,7 +26,7 @@ describe('application route structure', () => {
     expect(hotels[0]).toMatchObject({ path: '', redirectTo: 'information' });
     expect(pricing[0]).toMatchObject({ path: '', redirectTo: 'rates' });
     expect(housekeeping[0]).toMatchObject({ path: '', redirectTo: 'overview' });
-    expect(pricing.map(route => route.path)).toEqual(['', 'rates', 'price-lists', 'facilities', '**']);
+    expect(pricing.map(route => route.path)).toEqual(['', 'rates', 'price-lists', 'facilities', 'accounting', '**']);
     expect(housekeeping.map(route => route.path)).toEqual(['', 'overview', 'tasks', 'repairs', 'inspection', 'history', '**']);
     expect(pricing[1].loadComponent).toBeTypeOf('function');
     expect(housekeeping[1].loadComponent).toBeTypeOf('function');
