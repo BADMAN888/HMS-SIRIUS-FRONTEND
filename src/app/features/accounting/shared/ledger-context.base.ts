@@ -1,7 +1,7 @@
 import { computed, Directive, effect, inject, signal } from '@angular/core';
-import { HotelContextService } from '../../core/services/hotel-context.service';
-import { LedgerService } from '../../core/services/ledger.service';
-import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { HotelContextService } from '../../../core/services/hotel-context.service';
+import { LedgerService } from '../../../core/services/ledger.service';
+import { apiErrorMessage } from '../../../core/utils/api-error-message';
 @Directive()
 export abstract class LedgerContext {
   protected readonly context = inject(HotelContextService);

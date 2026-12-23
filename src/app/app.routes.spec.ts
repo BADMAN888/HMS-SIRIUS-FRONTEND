@@ -38,10 +38,25 @@ describe('application route structure', () => {
       .toMatchObject({ redirectTo: '/accounting/taxes', pathMatch: 'full' });
     const children = routeAt('accounting')?.children ?? [];
     expect(children[0]).toMatchObject({ redirectTo: 'overview' });
+    expect(children.find(route => route.path === 'companies/:companyName')).toMatchObject({ redirectTo: '/companies/:companyName', pathMatch: 'full' });
     expect(children.map(route => route.path)).toEqual(expect.arrayContaining([
       'legal-entities', 'bank-accounts', 'taxes', 'tourist-tax', 'services', 'folios',
       'documents', 'payments', 'cash', 'receivables', 'revenue', 'reports'
     ]));
+  });
+
+  it('opens companies as an independent feature and redirects former accounting links', () => {
+    const companies = routeAt('companies');
+    expect(companies?.loadComponent).toBeTypeOf('function');
+    expect(companies?.children?.map(route => route.path)).toEqual([
+      '', ':companyName', ':companyName/accrual', ':companyName/bookings', ':companyName/changes', ':companyName/transfers'
+    ]);
+    const legacy = routeAt('accounting')?.children ?? [];
+    for (const suffix of ['', '/accrual', '/bookings', '/transfers']) {
+      expect(legacy.find(route => route.path === 'companies/:companyName' + suffix))
+        .toMatchObject({ redirectTo: '/companies/:companyName' + suffix, pathMatch: 'full' });
+    }
+    expect(legacy.find(route => route.path === 'companies')).toMatchObject({ redirectTo: '/companies' });
   });
 
   it('gives reports a stable URL and redirects the old base URL to the default report', () => {

@@ -1,0 +1,40 @@
+
+<section class="card directory-panel">
+  @if (error() && !editingContact()) { <p role="alert">{{ error() }}</p> }
+  <div class="section-heading"><h3>Контактні особи</h3><button type="button" (click)="openContact()">Додати контакт</button></div>
+  <div class="directory-list">
+  @for (c of contacts(); track c.id) {
+    <button class="directory-row" type="button" (click)="openContact(c)">
+      <strong>{{ c.lastName }} {{ c.firstName }} {{ c.primaryContact ? '· Основний' : '' }}</strong>
+      <span>{{ c.position || '—' }} · {{ c.phone || '—' }} · {{ c.email || '—' }} {{ c.active ? '' : '· Неактивний' }}</span>
+    </button>
+  } @empty { <p class="muted">Контактів немає.</p> }
+  </div>
+  @if (editingContact() && !contactId()) {
+    <div class="contact-create"><h4>Новий контакт</h4><ng-container [ngTemplateOutlet]="contactFormTemplate" /></div>
+  }
+  @if (editingContact() && contactId()) {
+    <app-form-dialog title="Редагування контакту" (closed)="editingContact.set(false)">
+      <ng-container [ngTemplateOutlet]="contactFormTemplate" />
+    </app-form-dialog>
+  }
+</section>
+
+<ng-template #contactFormTemplate>
+    @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+    <form class="company-form" (ngSubmit)="saveContact()">
+      @if (!contactId()) { <label>ID наявного профілю (необов’язково)<input name="profileId" type="number" min="1" step="1" [(ngModel)]="contactForm.profileId" /></label> }
+      @if (!contactForm.profileId || contactId()) {
+      <label>Ім’я<input name="first" [(ngModel)]="contactForm.firstName" required maxlength="50" /></label>
+      <label>Прізвище<input name="last" [(ngModel)]="contactForm.lastName" required maxlength="50" /></label>
+      <label>Телефон<input name="phone" [(ngModel)]="contactForm.phone" maxlength="16" /></label>
+      <label>Email<input name="email" type="email" [(ngModel)]="contactForm.email" maxlength="100" /></label>
+      @if (contactId()) { <p class="muted full-width">Зміни імені та контактних даних застосуються до спільного профілю.</p> }
+      } @else { <p class="muted full-width">Буде використано дані наявного профілю.</p> }
+      <label>Посада<input name="position" [(ngModel)]="contactForm.position" maxlength="255" /></label>
+      <label class="check"><input name="primary" type="checkbox" [(ngModel)]="contactForm.primaryContact" /> Основний контакт</label>
+      <label class="check"><input name="active" type="checkbox" [(ngModel)]="contactForm.active" /> Активний</label>
+      <div class="actions full-width"><button type="button" (click)="editingContact.set(false)">Скасувати</button>
+        <button class="primary-button" type="submit" [disabled]="busy()">Зберегти контакт</button></div>
+    </form>
+</ng-template>

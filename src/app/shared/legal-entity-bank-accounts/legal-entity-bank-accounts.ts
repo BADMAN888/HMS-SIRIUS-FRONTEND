@@ -1,39 +1,35 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { FormDialog } from '../form-dialog/form-dialog';
 import { FormsModule } from '@angular/forms';
-import { HotelContextService } from '../../core/services/hotel-context.service';
 import { BankAccount, BankAccountRequest, LegalEntityBankAccountService } from '../../core/services/legal-entity-bank-account.service';
 import { apiErrorMessage } from '../../core/utils/api-error-message';
 
 @Component({
-  selector: 'app-bank-accounts-tab', standalone: true, imports: [FormsModule],
-  templateUrl: './bank-accounts-tab.html', styleUrl: './bank-accounts-tab.scss'
+  selector: 'app-legal-entity-bank-accounts', standalone: true, imports: [FormsModule, NgTemplateOutlet, FormDialog],
+  templateUrl: './legal-entity-bank-accounts.html', styleUrl: './legal-entity-bank-accounts.scss'
 })
-export class BankAccountsTab {
-  private readonly context = inject(HotelContextService);
+export class LegalEntityBankAccounts {
+  readonly entityId = input<number | null>(null);
+  readonly modal = input(false);
+  readonly dialogOpen = signal(false);
+  readonly creating = signal(false);
   private readonly api = inject(LegalEntityBankAccountService);
-  readonly entities = () => this.context.selectedHotel()?.legalEntities ?? [];
-  readonly entityId = signal<number | null>(null);
   readonly accounts = signal<BankAccount[]>([]);
   readonly editing = signal<number | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
-  form: BankAccountRequest = this.empty();
   private readonly reload = signal(0);
+  form: BankAccountRequest = this.empty();
 
   constructor() {
     effect(onCleanup => {
-      const hotel = this.context.selectedHotel();
-      const id = this.entityId();
-      this.reload();
-      if (!hotel?.legalEntities.some(e => e.id === id)) {
-        this.accounts.set([]);
-        if (id !== null) this.entityId.set(null);
-        return;
-      }
-      this.accounts.set([]);
+      const id = this.entityId(); this.reload();
+      this.accounts.set([]); this.error.set(''); this.notice.set(''); this.editing.set(null); this.form = this.empty(); this.dialogOpen.set(false); this.creating.set(false);
+      if (!id) { this.busy.set(false); return; }
       this.busy.set(true);
-      const sub = this.api.list(id!).subscribe({
+      const sub = this.api.list(id).subscribe({
         next: rows => { this.accounts.set(rows); this.busy.set(false); },
         error: e => { this.busy.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося завантажити рахунки.')); }
       });
@@ -41,19 +37,18 @@ export class BankAccountsTab {
     });
   }
   private empty(): BankAccountRequest { return { iban: '', bankName: '', currency: 'UAH', active: true }; }
-  selectEntity(id: number | null): void {
-    this.entityId.set(id); this.newAccount(); this.error.set(''); this.notice.set('');
-  }
-  newAccount(): void { this.editing.set(null); this.form = this.empty(); }
+  newAccount(): void { this.editing.set(null); this.form = this.empty(); this.error.set(''); if (this.modal()) this.creating.set(true); }
+  closeForm(): void { this.creating.set(false); this.dialogOpen.set(false); this.error.set(''); }
   edit(a: BankAccount): void {
-    this.editing.set(a.id);
-    this.form = { iban: a.iban, bankName: a.bankName, currency: a.currency, active: a.active };
+    this.creating.set(false); this.editing.set(a.id);
+    this.form = { iban: a.iban, bankName: a.bankName, currency: a.currency, active: a.active, swift: a.swift, accountName: a.accountName, primary: a.primary };
     this.error.set(''); this.notice.set('');
+    if (this.modal()) this.dialogOpen.set(true);
   }
   save(): void {
     const id = this.entityId();
     if (!id || this.busy()) return;
-    const request = { ...this.form, iban: this.form.iban.replace(/\s/g, '').toUpperCase(), currency: this.form.currency.toUpperCase() };
+    const request = { ...this.form, iban: this.form.iban.replace(/\s/g, '').toUpperCase(), currency: this.form.currency.trim().toUpperCase() };
     if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(request.iban) || !request.bankName.trim() || !/^[A-Z]{3}$/.test(request.currency)) {
       this.error.set('Перевірте IBAN, назву банку та валюту.'); return;
     }
@@ -63,7 +58,7 @@ export class BankAccountsTab {
       next: () => {
         this.busy.set(false);
         if (this.entityId() !== id) return;
-        this.newAccount(); this.notice.set('Банківський рахунок збережено.'); this.reload.update(v => v + 1);
+        this.dialogOpen.set(false); this.creating.set(false); this.editing.set(null); this.form = this.empty(); this.reload.update(v => v + 1);
       },
       error: e => { this.busy.set(false); this.error.set(apiErrorMessage(e, 'Не вдалося зберегти рахунок.')); }
     });

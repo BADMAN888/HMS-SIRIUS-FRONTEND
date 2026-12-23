@@ -1,0 +1,10 @@
+<section class="panel">
+  <h2>Банківські рахунки</h2>
+  <label>Юридична особа
+    <select [ngModel]="entityId()" (ngModelChange)="entityId.set($event)">
+      <option [ngValue]="null">Оберіть юридичну особу</option>
+      @for (e of entities(); track e.id) { <option [ngValue]="e.id">{{ e.shortName }}</option> }
+    </select>
+  </label>
+</section>
+@if (entityId()) { <app-legal-entity-bank-accounts [entityId]="entityId()" /> }

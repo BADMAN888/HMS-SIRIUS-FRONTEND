@@ -1,0 +1,44 @@
+<section class="bank-panel" [class.modal-panel]="modal()">
+  <header><h3>Банківські рахунки</h3><button type="button" (click)="newAccount()">Новий рахунок</button></header>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  <div class="bank-layout" [class.list-only]="modal()">
+    <div class="bank-list">
+      @for (a of accounts(); track a.id) {
+        <button type="button" class="bank-row" [class.selected]="editing() === a.id" (click)="edit(a)">
+          <strong>{{ a.bankName }} · {{ a.currency }}</strong><span>{{ a.iban }} {{ a.primary ? '· Основний' : '' }} {{ a.active ? '' : '· Неактивний' }}</span>
+        </button>
+      } @empty { <p>{{ busy() ? 'Завантаження…' : 'Рахунків немає.' }}</p> }
+    </div>
+    @if (!modal() || creating()) {
+      <ng-container [ngTemplateOutlet]="accountForm" />
+    }
+
+  </div>
+</section>
+
+<ng-template #accountForm>
+    <form (ngSubmit)="save()">
+      @if (!modal() || creating()) { <h4>{{ editing() ? 'Редагування рахунку' : 'Новий рахунок' }}</h4> }
+      <label>IBAN<input name="iban" [(ngModel)]="form.iban" required maxlength="42" /></label>
+      <label>Банк<input name="bank" [(ngModel)]="form.bankName" required maxlength="255" /></label>
+      <label>Валюта<input name="currency" [(ngModel)]="form.currency" required maxlength="3" /></label>
+      <label>SWIFT/BIC<input name="swift" [(ngModel)]="form.swift" maxlength="11" /></label>
+      <label>Назва рахунку<input name="accountName" [(ngModel)]="form.accountName" maxlength="255" /></label>
+      <label class="check"><input type="checkbox" name="primary" [(ngModel)]="form.primary" /> Основний</label>
+      <label class="check"><input type="checkbox" name="active" [(ngModel)]="form.active" /> Активний</label>
+      @if (modal()) {
+        <div class="form-actions">
+          <button type="button" (click)="closeForm()">Скасувати</button>
+          <button class="primary-button" type="submit" [disabled]="busy()">Зберегти рахунок</button>
+        </div>
+      } @else {
+        <button type="submit" [disabled]="busy()">Зберегти рахунок</button>
+      }
+    </form>
+</ng-template>
+@if (modal() && dialogOpen()) {
+  <app-form-dialog [title]="editing() ? 'Редагування рахунку' : 'Новий рахунок'" (closed)="dialogOpen.set(false)">
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <ng-container [ngTemplateOutlet]="accountForm" />
+  </app-form-dialog>
+}

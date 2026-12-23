@@ -1,0 +1,23 @@
+:host { display: block; min-width: 0; box-sizing: border-box; padding: 16px 20px; }
+.companies-page { gap: 18px; }
+.companies-toolbar { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.search-field { position: relative; display: block; width: min(380px, 100%); }
+.search-field mat-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: #8fa9c5; font-size: 20px; width: 20px; height: 20px; pointer-events: none; }
+.search-field input { min-height: 44px; padding-left: 42px; background: #0b1b30; border-color: #294765; border-radius: 12px; }
+.search-field input::placeholder { color: #829bb5; }
+.create-company { margin-left: auto; min-height: 44px; border-radius: 12px; padding: 0 18px; }
+.company-directory { padding: 22px; background: linear-gradient(145deg, #0d2035, #0a192b); border: 1px solid #203c5a; border-radius: 22px; }
+.company-directory .company-grid { gap: 10px; }
+.company-directory .company-tile { padding: 15px; gap: 14px; background: #10243a; border-color: #233e59; border-radius: 14px; transition: background .16s ease, border-color .16s ease; }
+.company-directory .company-tile:hover, .company-directory .company-tile:focus-visible { background: #153252; border-color: #3988cb; }
+.company-directory .account-icon { width: 42px; height: 42px; border-radius: 12px; background: #193c5c; }
+.company-directory .company-tile strong { font-size: 15px; color: #eaf4ff; }
+.company-directory .company-tile small { font-size: 12px; line-height: 1.5; }
+.company-directory .status-pill { justify-self: start; }
+@media (max-width: 600px) {
+  .companies-toolbar { align-items: center; }
+  .search-field { width: 100%; }
+  .company-directory { padding: 15px; border-radius: 16px; }
+  .company-directory .company-tile { padding: 11px; gap: 9px; }
+  .company-directory .account-icon { width: 36px; height: 36px; }
+}

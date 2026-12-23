@@ -1,18 +1,18 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { HotelContextService } from '../../core/services/hotel-context.service';
-import { FolioService } from '../../core/services/folio.service';
-import { FolioResponse } from '../../core/models/billing/folio-response.model';
-import { FolioDocument, FolioDocumentService } from '../../core/services/folio-document.service';
-import { BankAccount, LegalEntityBankAccountService } from '../../core/services/legal-entity-bank-account.service';
-import { ReportDocumentFormat } from '../../core/services/report-document.service';
-import { apiErrorMessage } from '../../core/utils/api-error-message';
-import { LedgerService } from '../../core/services/ledger.service';
+import { HotelContextService } from '../../../../core/services/hotel-context.service';
+import { FolioService } from '../../../../core/services/folio.service';
+import { FolioResponse } from '../../../../core/models/billing/folio-response.model';
+import { FolioDocument, FolioDocumentService } from '../../../../core/services/folio-document.service';
+import { BankAccount, LegalEntityBankAccountService } from '../../../../core/services/legal-entity-bank-account.service';
+import { ReportDocumentFormat } from '../../../../core/services/report-document.service';
+import { apiErrorMessage } from '../../../../core/utils/api-error-message';
+import { LedgerService } from '../../../../core/services/ledger.service';
 
 @Component({
   selector: 'app-folio-documents-tab', standalone: true, imports: [FormsModule],
-  templateUrl: './folio-documents-tab.html', styleUrl: './bank-accounts-tab.scss'
+  templateUrl: './folio-documents-tab.html', styleUrl: '../../shared/accounting-panel.scss'
 })
 export class FolioDocumentsTab {
   private readonly context = inject(HotelContextService);

@@ -120,6 +120,11 @@ export class MainLayout implements OnInit {
       label: 'Бухгалтерія',
       icon: 'account_balance',
       route: '/accounting'
+    },
+    {
+      label: 'Компанії',
+      icon: 'corporate_fare',
+      route: '/companies'
     }
   ];
 

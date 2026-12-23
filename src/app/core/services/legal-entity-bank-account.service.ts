@@ -7,6 +7,7 @@ export interface BankAccountRequest {
   bankName: string;
   currency: string;
   active: boolean;
+  swift?: string | null; accountName?: string | null; primary?: boolean;
 }
 export interface BankAccount extends BankAccountRequest {
   id: number;

@@ -1,0 +1,31 @@
+<section class="company-page company-detail-page">
+  <app-company-navigation />
+  <header class="page-heading"><div><span class="eyebrow">Компанія-оператор</span><h2>Історія бронювань</h2></div></header>
+  @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+  @if (!hotelId()) { <div class="card empty">Оберіть готель.</div> }
+  <section class="card stack">
+    <div class="section-heading"><h3>Бронювання</h3></div>
+    <div class="company-grid">
+      @for (b of bookings(); track b.id) {
+        <a class="company-tile" [routerLink]="['/reservations', b.id]">
+          <span class="account-icon">№</span><span><strong>{{ b.confirmationNumber }}</strong>
+            <small>{{ b.checkIn | date:'dd.MM.yyyy' }} — {{ b.checkOut | date:'dd.MM.yyyy' }} @if (b.groupName) { · {{ b.groupName }} }</small></span>
+          <span class="status-pill closed">{{ b.status }}</span><mat-icon class="chevron">chevron_right</mat-icon>
+        </a>
+      } @empty { <p class="empty">{{ loading() ? 'Завантаження…' : 'Бронювань немає.' }}</p> }
+    </div>
+    <div class="footer"><span>Сторінка {{ page() + 1 }} з {{ pages() || 1 }}</span><div class="scenario-buttons">
+      <button type="button" [disabled]="page() === 0 || loading()" (click)="previous()">Назад</button>
+      <button type="button" [disabled]="page() + 1 >= pages() || loading()" (click)="next()">Далі</button>
+    </div></div>
+  </section>
+  <section class="card stack"><div class="section-heading"><h3>Групи</h3><span class="count">{{ groups().length }}</span></div>
+    <div class="company-grid">
+      @for (g of groups(); track g.id) {
+        <a class="company-tile" [routerLink]="['/groups', g.id]"><span class="account-icon"><mat-icon>groups</mat-icon></span>
+          <span><strong>{{ g.name }} · {{ g.reference }}</strong><small>{{ g.checkIn | date:'dd.MM.yyyy' }} — {{ g.checkOut | date:'dd.MM.yyyy' }}</small></span>
+          <mat-icon class="chevron">chevron_right</mat-icon></a>
+      } @empty { <p class="empty">Груп немає.</p> }
+    </div>
+  </section>
+</section>

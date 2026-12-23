@@ -12,7 +12,7 @@ import {
   signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -55,6 +55,7 @@ import { FolioStatus } from '../../../../core/models/enums/folio-status.enum';
 import { HotelService } from '../../../../core/services/hotel.service';
 import { HotelResponse } from '../../../../core/models/hotel/hotel-response.model';
 import { StayPeriodPicker } from '../../../../shared/stay-period-picker/stay-period-picker';
+import { reservationAudit } from './reservation-audit';
 import { ReservationGuestSections } from './reservation-guest-sections';
 
 @Component({
@@ -69,6 +70,7 @@ import { ReservationGuestSections } from './reservation-guest-sections';
     MatSelectModule,
     MatIconModule,
     DecimalPipe,
+    DatePipe,
     StayPeriodPicker,
     ReservationGuestSections
   ],
@@ -107,6 +109,18 @@ export class ReservationTab implements OnInit {
 
   readonly reservation = signal<ReservationResponse | null>(null);
   readonly reservationBalance = signal<number | null>(null);
+  readonly audit = signal<ReturnType<typeof reservationAudit>>({ created: null, edited: null });
+
+  private readonly auditEffect = effect(onCleanup => {
+    const reservation = this.reservation();
+    const creating = this.isCreateMode();
+    this.audit.set({ created: null, edited: null });
+    if (!reservation || creating) return;
+    const sub = this.reservationService.getHistory(reservation.id).subscribe({
+      next: history => this.audit.set(reservationAudit(history))
+    });
+    onCleanup(() => sub.unsubscribe());
+  });
 
   readonly isCreateMode = signal(false);
   readonly isCopyMode = signal(false);

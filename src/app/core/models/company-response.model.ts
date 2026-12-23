@@ -13,4 +13,13 @@ export interface CompanyResponse {
   active: boolean;
   createdAt: string;
   updatedAt: string;
+  name?: string | null;
+  companyType?: import('../services/company-directory.service').CompanyType;
+  website?: string | null;
+  defaultLanguage?: string | null;
+  note?: string | null;
+  createdByName?: string | null;
+  updatedByName?: string | null;
+  companyCreatedAt?: string | null;
+  companyUpdatedAt?: string | null;
 }

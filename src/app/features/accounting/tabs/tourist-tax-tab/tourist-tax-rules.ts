@@ -6,7 +6,7 @@ import { apiErrorMessage } from '../../../../core/utils/api-error-message';
 import { TaxRateResponse } from '../../../../core/models/billing/tax-rate.model';
 import { TaxCalculationMethod, TaxType } from '../../../../core/models/enums/tax-type.enum';
 @Component({selector:'app-tourist-tax-rules',standalone:true,imports:[FormsModule],
-  templateUrl:'./tourist-tax-rules.html',styleUrl:'../../ledger-tabs.scss'})
+  templateUrl:'./tourist-tax-rules.html',styleUrl:'../../shared/ledger-tabs.scss'})
 export class TouristTaxRules {
   private readonly context=inject(HotelContextService);
   private readonly api=inject(TouristTaxRuleService);

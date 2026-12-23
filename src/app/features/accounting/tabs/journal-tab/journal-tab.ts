@@ -2,9 +2,9 @@ import { Component, effect, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { JournalEntry, JournalRequest, LedgerAccount } from '../../../../core/services/ledger.service';
-import { LedgerContext } from '../../ledger-context.base';
+import { LedgerContext } from '../../shared/ledger-context.base';
 @Component({selector:'app-journal-tab', standalone:true, imports:[FormsModule],
-  templateUrl:'./journal-tab.html', styleUrl:'../../ledger-tabs.scss'})
+  templateUrl:'./journal-tab.html', styleUrl:'../../shared/ledger-tabs.scss'})
 export class JournalTab extends LedgerContext {
   readonly entries=signal<JournalEntry[]>([]);
   readonly accounts=signal<LedgerAccount[]>([]);

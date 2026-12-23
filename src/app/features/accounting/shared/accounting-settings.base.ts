@@ -1,16 +1,16 @@
 import { Directive, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { HotelContextService } from '../../core/services/hotel-context.service';
-import { TaxRateService } from '../../core/services/tax-rate.service';
-import { FacilityService } from '../../core/services/facility.service';
-import { LegalEntityService } from '../../core/services/legal-entity.service';
-import { TaxRateRequest, TaxRateResponse } from '../../core/models/billing/tax-rate.model';
-import { FacilityResponse } from '../../core/models/billing/facility-response.model';
-import { LegalEntityResponse } from '../../core/models/legal-entity-response.model';
-import { TaxBaseType, TaxCalculationMethod, TaxType } from '../../core/models/enums/tax-type.enum';
-import { FacilityType } from '../../core/models/enums/facility-type.enum';
-import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { HotelContextService } from '../../../core/services/hotel-context.service';
+import { TaxRateService } from '../../../core/services/tax-rate.service';
+import { FacilityService } from '../../../core/services/facility.service';
+import { LegalEntityService } from '../../../core/services/legal-entity.service';
+import { TaxRateRequest, TaxRateResponse } from '../../../core/models/billing/tax-rate.model';
+import { FacilityResponse } from '../../../core/models/billing/facility-response.model';
+import { LegalEntityResponse } from '../../../core/models/legal-entity-response.model';
+import { TaxBaseType, TaxCalculationMethod, TaxType } from '../../../core/models/enums/tax-type.enum';
+import { FacilityType } from '../../../core/models/enums/facility-type.enum';
+import { apiErrorMessage } from '../../../core/utils/api-error-message';
 
 const TAX_TYPE_LABELS: Record<TaxType, string> = {
   [TaxType.VAT]: 'ПДВ',

@@ -1,17 +1,17 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LegalEntitiesTab } from '../hotel-settings/tabs/legal-entities-tab/legal-entities-tab';
-import { LegalEntityResponse } from '../../core/models/legal-entity-response.model';
-import { HotelContextService } from '../../core/services/hotel-context.service';
-import { HotelService } from '../../core/services/hotel.service';
-import { LegalEntityService } from '../../core/services/legal-entity.service';
-import { apiErrorMessage } from '../../core/utils/api-error-message';
+import { LegalEntitiesTab as HotelLegalEntitiesTab } from '../../../hotel-settings/tabs/legal-entities-tab/legal-entities-tab';
+import { LegalEntityResponse } from '../../../../core/models/legal-entity-response.model';
+import { HotelContextService } from '../../../../core/services/hotel-context.service';
+import { HotelService } from '../../../../core/services/hotel.service';
+import { LegalEntityService } from '../../../../core/services/legal-entity.service';
+import { apiErrorMessage } from '../../../../core/utils/api-error-message';
 
 @Component({
-  selector: 'app-legal-entities-settings', standalone: true, imports: [FormsModule, LegalEntitiesTab],
-  templateUrl: './legal-entities-settings.html', styleUrl: './bank-accounts-tab.scss'
+  selector: 'app-accounting-legal-entities-tab', standalone: true, imports: [FormsModule, HotelLegalEntitiesTab],
+  templateUrl: './legal-entities-tab.html', styleUrl: '../../shared/accounting-panel.scss'
 })
-export class LegalEntitiesSettings {
+export class AccountingLegalEntitiesTab {
   private readonly context = inject(HotelContextService);
   private readonly hotels = inject(HotelService);
   private readonly legal = inject(LegalEntityService);

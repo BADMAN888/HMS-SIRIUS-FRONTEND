@@ -108,6 +108,18 @@ export const routes: Routes = [
         ]
       },
       {
+        path: 'companies',
+        loadComponent: () => import('./features/companies/companies-layout').then(m => m.CompaniesLayout),
+        children: [
+          { path: '', pathMatch: 'full', loadComponent: () => import('./features/companies/companies').then(m => m.Companies) },
+          { path: ':companyName', pathMatch: 'full', loadComponent: () => import('./features/companies/company-details').then(m => m.CompanyDetails) },
+          { path: ':companyName/accrual', loadComponent: () => import('./features/companies/company-accrual').then(m => m.CompanyAccrual) },
+          { path: ':companyName/bookings', loadComponent: () => import('./features/companies/company-bookings').then(m => m.CompanyBookings) },
+          { path: ':companyName/changes', pathMatch: 'full', redirectTo: '/companies/:companyName' },
+          { path: ':companyName/transfers', loadComponent: () => import('./features/companies/company-transfers').then(m => m.CompanyTransfers) }
+        ]
+      },
+      {
         path: 'accounting',
         loadComponent: () => import('./features/accounting/accounting-layout').then(m => m.AccountingLayout),
         children: [
@@ -115,21 +127,27 @@ export const routes: Routes = [
           { path: 'chart-of-accounts', loadComponent: () => import('./features/accounting/tabs/chart-of-accounts-tab/chart-of-accounts-tab').then(m => m.ChartOfAccountsTab) },
           { path: 'journal', loadComponent: () => import('./features/accounting/tabs/journal-tab/journal-tab').then(m => m.JournalTab) },
           { path: 'trial-balance', loadComponent: () => import('./features/accounting/tabs/trial-balance-tab/trial-balance-tab').then(m => m.TrialBalanceTab) },
-          { path: 'legal-entities', loadComponent: () => import('./features/accounting/legal-entities-settings').then(m => m.LegalEntitiesSettings) },
+          { path: 'legal-entities', loadComponent: () => import('./features/accounting/tabs/legal-entities-tab/legal-entities-tab').then(m => m.AccountingLegalEntitiesTab) },
           { path: 'taxes', data: { section: 'taxes' }, loadComponent: () => import('./features/accounting/tabs/taxes-tab/taxes-tab').then(m => m.TaxesTab) },
           { path: 'tourist-tax', data: { section: 'tourist' }, loadComponent: () => import('./features/accounting/tabs/tourist-tax-tab/tourist-tax-tab').then(m => m.TouristTaxTab) },
           { path: 'services', data: { section: 'services' }, loadComponent: () => import('./features/accounting/tabs/services-tab/services-tab').then(m => m.ServiceAccountingTab) },
           { path: 'calculator', data: { section: 'calculator' }, loadComponent: () => import('./features/accounting/tabs/calculator-tab/calculator-tab').then(m => m.TaxCalculatorTab) },
           { path: 'overview', data: { view: 'overview' }, loadComponent: () => import('./features/accounting/tabs/overview-tab/overview-tab').then(m => m.AccountingOverviewTab) },
           { path: 'folios', data: { view: 'folios' }, loadComponent: () => import('./features/accounting/tabs/folios-tab/folios-tab').then(m => m.AccountingFoliosTab) },
-          { path: 'documents', loadComponent: () => import('./features/accounting/folio-documents-tab').then(m => m.FolioDocumentsTab) },
+          { path: 'documents', loadComponent: () => import('./features/accounting/tabs/folio-documents-tab/folio-documents-tab').then(m => m.FolioDocumentsTab) },
           { path: 'tax-invoices', loadComponent: () => import('./features/accounting/tabs/tax-invoices-tab/tax-invoices-tab').then(m => m.TaxInvoicesTab) },
           { path: 'payments', data: { view: 'payments' }, loadComponent: () => import('./features/accounting/tabs/payments-tab/payments-tab').then(m => m.AccountingPaymentsTab) },
           { path: 'receivables', data: { view: 'receivables' }, loadComponent: () => import('./features/accounting/tabs/receivables-tab/receivables-tab').then(m => m.AccountingReceivablesTab) },
           { path: 'revenue', data: { view: 'revenue' }, loadComponent: () => import('./features/accounting/tabs/revenue-tab/revenue-tab').then(m => m.AccountingRevenueTab) },
           { path: 'reports', data: { view: 'reports' }, loadComponent: () => import('./features/accounting/tabs/reports-tab/reports-tab').then(m => m.AccountingReportsTab) },
-          { path: 'bank-accounts', loadComponent: () => import('./features/accounting/bank-accounts-tab').then(m => m.BankAccountsTab) },
-          { path: 'cash', loadComponent: () => import('./features/finance/finance').then(m => m.Finance) }
+          { path: 'bank-accounts', loadComponent: () => import('./features/accounting/tabs/bank-accounts-tab/bank-accounts-tab').then(m => m.BankAccountsTab) },
+          { path: 'cash', loadComponent: () => import('./features/finance/finance').then(m => m.Finance) },
+          { path: 'companies', pathMatch: 'full', redirectTo: '/companies' },
+          { path: 'companies/:companyName', pathMatch: 'full', redirectTo: '/companies/:companyName' },
+          { path: 'companies/:companyName/accrual', pathMatch: 'full', redirectTo: '/companies/:companyName/accrual' },
+          { path: 'companies/:companyName/bookings', pathMatch: 'full', redirectTo: '/companies/:companyName/bookings' },
+          { path: 'companies/:companyName/changes', pathMatch: 'full', redirectTo: '/companies/:companyName' },
+          { path: 'companies/:companyName/transfers', pathMatch: 'full', redirectTo: '/companies/:companyName/transfers' }
         ]
       },
       {

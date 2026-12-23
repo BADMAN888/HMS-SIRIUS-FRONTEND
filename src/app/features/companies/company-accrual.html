@@ -1,0 +1,91 @@
+<section class="company-page company-detail-page">
+  <app-company-navigation />
+  <header class="page-heading"><div><span class="eyebrow">Компанія-оператор</span><h2>Нарахування та рахунок</h2></div></header>
+  @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+  @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
+  @if (!hotelId()) { <div class="card empty">Оберіть готель.</div> }
+  @if (company() && hotelId()) {
+    @if (folio(); as f) {
+      @if (f.status === 'OPEN') {
+        <form class="company-form" (ngSubmit)="addCharge()">
+          <h3 class="full-width">Додати нарахування</h3>
+          <label>Послуга<select name="facility" [(ngModel)]="facilityId" required>
+            <option [ngValue]="null">Оберіть послугу</option>
+            @for (s of facilities(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+          </select></label>
+          <label>Кількість<input type="number" name="quantity" min="0.001" step="0.001" [(ngModel)]="quantity" required /></label>
+          <label>Дата послуги<input type="date" name="date" [(ngModel)]="date" required /></label>
+          <div class="actions full-width"><button class="primary-button" [disabled]="busy() || !facilityId" type="submit">Додати нарахування</button></div>
+        </form>
+      }
+      <div class="summary">
+        <div><span>Загалом нараховано</span><strong>{{ f.totalAmount | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong></div>
+        <div><span>Загалом сплачено</span><strong>{{ f.paidAmount | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong></div>
+        <div class="balance"><span>Баланс рахунку №{{ f.id }}</span><strong>{{ f.balance | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong></div>
+      </div>
+    }
+    <div class="billing-layout">
+      <div class="stack">
+        @if (folio(); as f) {
+          <section class="card">
+            <div class="section-heading"><h2>Нарахування</h2><span class="count">{{ f.accruals.length }}</span></div>
+            <div class="table-scroll"><table><thead><tr><th>Послуга</th><th>Дата</th><th>К-сть</th><th>Ціна</th><th>Сума</th><th></th></tr></thead>
+              <tbody>
+                @for (a of f.accruals; track a.id) {
+                  <tr><td>{{ a.name }} @if (!a.active) { <small class="muted">· Анульовано</small> }</td>
+                    <td>{{ a.serviceDate | date:'dd.MM.yyyy' }}</td><td>{{ a.quantity }}</td>
+                    <td>{{ a.unitPrice | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</td>
+                    <td class="amount">{{ a.amount | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</td>
+                    <td>@if (a.active && f.status === 'OPEN') {
+                      <button type="button" [disabled]="busy()" (click)="cancelCharge(a.id)">{{ cancelId === a.id ? 'Підтвердити' : 'Анулювати' }}</button>
+                    }</td></tr>
+                } @empty { <tr><td colspan="6" class="empty">Нарахувань немає.</td></tr> }
+              </tbody>
+            </table></div>
+          </section>
+          <section class="card">
+            <div class="section-heading"><h2>Оплати</h2><span class="count">{{ f.payments.length }}</span></div>
+            @for (p of f.payments; track p.id) {
+              <div class="footer"><span>{{ p.paidAt | date:'dd.MM.yyyy HH:mm' }} · {{ p.method }}</span>
+                <strong>{{ p.amount | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong>
+                @if (p.amount > 0 && f.status === 'OPEN') { <button type="button" (click)="refundId = p.id">Повернення</button> }
+              </div>
+            } @empty { <p class="empty">Оплат немає.</p> }
+            @if (refundId && f.status === 'OPEN') {
+              <form class="field-grid" (ngSubmit)="refund()">
+                <label>Сума повернення<input name="refundAmount" type="number" min="0.01" step="0.01" [(ngModel)]="refundAmount" required /></label>
+                <label>Причина<input name="reason" [(ngModel)]="reason" required maxlength="255" /></label>
+                <div class="actions"><button type="submit" class="primary-button" [disabled]="busy()">Повернути</button><button type="button" (click)="refundId = null">Скасувати</button></div>
+              </form>
+            }
+            @if (f.status === 'OPEN') {
+              <form class="field-grid" (ngSubmit)="pay()">
+                <label>Сума<input name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="amount" required /></label>
+                <label>Спосіб<select name="method" [(ngModel)]="method">
+                  @for (m of methods; track m) { <option [ngValue]="m">{{ m }}</option> }
+                </select></label>
+                <div class="actions"><button type="submit" class="primary-button" [disabled]="busy() || f.balance <= 0">Прийняти оплату</button></div>
+              </form>
+            }
+          </section>
+        }
+      </div>
+      <section class="card stack">
+        <div class="section-heading"><h2>Рахунки компанії</h2><span class="count">{{ accounts().length }}</span></div>
+        @for (a of accounts(); track a.id) {
+          <button type="button" class="account-item" [class.active]="selectedAccount() === a.id" (click)="selectedAccount.set(a.id)">
+            <span class="account-icon">₴</span><span><b>Рахунок №{{ a.id }}</b><small>{{ a.status === 'OPEN' ? 'Відкритий' : 'Закритий' }} · {{ a.createdAt | date:'dd.MM.yyyy' }}</small></span>
+            <b>{{ a.total | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</b>
+          </button>
+        } @empty { <p class="empty">Рахунків немає.</p> }
+        @if (!hasOpen() && company()?.active) {
+          <button class="primary-button" type="button" [disabled]="busy()" (click)="open()">Відкрити рахунок</button>
+          <p class="muted">Для відкриття потрібні налаштування постачальника та ліміту у вкладці «Перенесення».</p>
+        }
+        @if (folio(); as f) {
+          @if (f.status === 'OPEN') { <button type="button" [disabled]="busy() || f.balance !== 0" (click)="close()">Закрити рахунок</button> }
+        }
+      </section>
+    </div>
+  }
+</section>

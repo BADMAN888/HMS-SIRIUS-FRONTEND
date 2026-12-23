@@ -1,0 +1,86 @@
+<section class="company-page company-detail-page">
+  <app-company-navigation />
+  <header class="page-heading"><div><span class="eyebrow">Компанія-оператор</span><h2>Перенесення нарахувань</h2></div></header>
+  @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+  @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
+  @if (!hotelId()) { <div class="card empty">Оберіть готель.</div> }
+  @if (company() && hotelId()) {
+    <details class="card settings-card">
+      <summary><mat-icon>tune</mat-icon> Налаштування рахунку готелю</summary>
+      <form class="company-form" (ngSubmit)="save()">
+        <label>Постачальник послуг готелю<select name="provider" [(ngModel)]="providerId" required>
+          <option [ngValue]="null">Оберіть юридичну особу</option>
+          @for (e of providers(); track e.id) { <option [ngValue]="e.id">{{ e.shortName }}</option> }
+        </select></label>
+        <label>Кредитний ліміт, UAH<input name="limit" type="number" min="0" step="0.01" [(ngModel)]="limit" required /></label>
+        <label class="check"><input name="automatic" type="checkbox" [(ngModel)]="automatic" /> Автоматичне перенесення нових нарахувань</label>
+        <label class="check"><input name="prepayment" type="checkbox" [(ngModel)]="prepaymentRequired" /> Потрібна передоплата</label>
+        <label>Передоплата, %<input name="percentage" type="number" min="0" max="100" step="0.01" [(ngModel)]="prepaymentPercentage" required /></label>
+        <label class="check"><input name="invoiceAllowed" type="checkbox" [(ngModel)]="invoiceAllowed" /> Дозволено рахунок</label>
+        <label>Термін оплати, днів<input name="term" type="number" min="0" step="1" [(ngModel)]="paymentTermDays" required /></label>
+        <label>Спосіб оплати<select name="method" [(ngModel)]="paymentMethod"><option [ngValue]="null">Не визначено</option>
+          @for (m of methods; track m) { <option [ngValue]="m">{{ m }}</option> }</select></label>
+        <p class="muted full-width">Правило діє для всіх бронювань цієї компанії у вибраному готелі.</p>
+        <div class="actions full-width"><button class="primary-button" type="submit" [disabled]="busy() || !providerId">Зберегти налаштування</button></div>
+      </form>
+    </details>
+    @if (settings(); as s) {
+      <div class="summary">
+        <div><span>Рахунок компанії</span><strong>{{ s.folioId ? '№' + s.folioId : 'Не відкрито' }}</strong></div>
+        <div><span>Кредитний ліміт</span><strong>{{ s.creditLimit | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong></div>
+        <div class="balance"><span>Доступний кредит</span><strong>{{ s.availableCredit | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong></div>
+      </div>
+    }
+    <section class="card stack">
+      <div class="section-heading"><h3>Швидкі сценарії</h3></div>
+      <div class="scenario-buttons">
+        <button type="button" (click)="scenario('all')" [disabled]="loading()"><mat-icon>select_all</mat-icon> Усі видимі</button>
+        <button type="button" (click)="scenario('other')" [disabled]="loading()"><mat-icon>arrow_forward</mat-icon> До компанії</button>
+        <button type="button" (click)="scenario('company')" [disabled]="loading()"><mat-icon>undo</mat-icon> З рахунку компанії</button>
+        <button type="button" (click)="clear()" [disabled]="!selected().size">Скинути вибір</button>
+      </div>
+      <div class="filter-bar">
+        <input type="search" aria-label="Пошук нарахувань" placeholder="Пошук за послугою чи номером бронювання" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+        <div class="filter-chips">
+          <button type="button" [class.active]="filter() === 'all'" (click)="filter.set('all')">Усі</button>
+          <button type="button" [class.active]="filter() === 'other'" (click)="filter.set('other')">Інший рахунок</button>
+          <button type="button" [class.active]="filter() === 'company'" (click)="filter.set('company')">Рахунок компанії</button>
+        </div>
+      </div>
+      <p class="muted">Пошук і сценарії працюють у межах поточної сторінки.</p>
+      @if (loading()) { <p class="empty">Завантаження нарахувань…</p> }
+      @else {
+        @for (group of groups(); track group.reservationId) {
+          <section class="group-card">
+            <header><label class="check"><input type="checkbox" [checked]="groupSelected(group.items)" (change)="toggleGroup(group.items)" /> Бронювання №{{ group.reservationId }}</label>
+              <a [routerLink]="['/reservations', group.reservationId]">Відкрити</a><span class="count">{{ group.items.length }} послуг</span></header>
+            <div class="table-scroll"><table><thead><tr><th></th><th>Послуга</th><th>Дата</th><th>Сума</th><th>Призначення</th></tr></thead>
+              <tbody>@for (a of group.items; track a.id) {
+                <tr [class.selected]="selected().has(a.id)">
+                  <td><input type="checkbox" [attr.aria-label]="'Обрати ' + a.name" [checked]="selected().has(a.id)" (change)="toggle(a.id)" /></td>
+                  <td>{{ a.name }}</td><td>{{ a.serviceDate | date:'dd.MM.yyyy' }}</td>
+                  <td class="amount">{{ a.amount | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</td>
+                  <td><span class="status-pill" [class.closed]="!isCompany(a)">{{ isCompany(a) ? 'Компанія' : 'Інший рахунок' }}</span></td>
+                </tr>
+              }</tbody></table></div>
+          </section>
+        } @empty { <p class="empty">Нарахувань за заданими умовами немає.</p> }
+      }
+      <div class="footer"><span>Сторінка {{ page() + 1 }} з {{ pages() || 1 }}</span>
+        <div class="scenario-buttons"><button type="button" [disabled]="page() === 0 || loading()" (click)="previous()">Назад</button>
+          <button type="button" [disabled]="page() + 1 >= pages() || loading()" (click)="next()">Далі</button></div>
+      </div>
+      <footer class="transfer-footer"><div><span class="muted">Вибрано нарахувань</span><strong>{{ selected().size }} · {{ selectedTotal() | currency:'UAH':'symbol-narrow':'1.2-2':'uk-UA' }}</strong></div>
+        <div class="scenario-buttons"><button type="button" class="primary-button" [disabled]="busy() || !canTransfer()" (click)="transfer(false)">Перенести на компанію</button>
+          <button type="button" [disabled]="busy() || !canReturn()" (click)="transfer(true)">Повернути на попередній рахунок</button></div>
+      </footer>
+    </section>
+    <section class="card stack"><div class="section-heading"><h3>Журнал перенесень</h3><span class="count">{{ transfers().length }}</span></div>
+      @for (t of transfers(); track t.id) {
+        <div class="footer"><span>{{ t.transferredAt | date:'dd.MM.yyyy HH:mm' }} · Нарахування №{{ t.accrualId }}</span>
+          <span class="status-pill">{{ t.returned ? 'Повернення' : t.automatic ? 'Автоматично' : 'Вручну' }}</span>
+          <span class="muted">{{ t.fromFolioId ?? '—' }} → {{ t.toFolioId ?? 'без рахунку' }}</span></div>
+      } @empty { <p class="empty">Перенесень немає.</p> }
+    </section>
+  }
+</section>

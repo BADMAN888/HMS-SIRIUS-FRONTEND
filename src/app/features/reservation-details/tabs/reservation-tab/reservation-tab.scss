@@ -584,3 +584,9 @@ $color-tab-active: #3b9bea;
     font-size: 11px;
   }
 }
+
+.action-bar .reservation-audit { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px; margin-right: auto; }
+.reservation-audit > div { display: grid; gap: 2px; padding-left: 12px; border-left: 1px solid #294765; }
+.reservation-audit span, .reservation-audit time { color: #8fa9c5; font-size: 11px; }
+.reservation-audit strong { color: #dcecff; font-size: 13px; font-weight: 600; }
+@media (max-width: 680px) { .action-bar .reservation-audit { margin-right: 0; } }

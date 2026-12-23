@@ -1,0 +1,18 @@
+<dialog #dialog class="history-dialog" aria-labelledby="company-history-title" (close)="closed.emit()" (click)="backdrop($event)">
+  <header>
+    <div><span class="eyebrow">Компанія-оператор</span><h2 id="company-history-title">Історія змін</h2></div>
+    <button type="button" class="close" aria-label="Закрити" (click)="close()"><mat-icon>close</mat-icon></button>
+  </header>
+  @if (loading()) { <p class="state">Завантаження історії…</p> }
+  @else if (error()) { <p class="state" role="alert">Не вдалося завантажити історію.</p> }
+  @else if (!changes().length) { <p class="state">Історія змін поки порожня.</p> }
+  @else {
+    <ol class="timeline">
+      @for (item of changes(); track item.id) {
+        <li><div class="meta"><strong>{{ item.userName }}</strong><time>{{ item.changedAt | date:'dd.MM.yyyy, HH:mm' }}</time></div>
+          <p>{{ fieldLabel(item.field) }} · <span>{{ valueLabel(item.field, item.oldValue) }}</span> → <b>{{ valueLabel(item.field, item.newValue) }}</b></p>
+        </li>
+      }
+    </ol>
+  }
+</dialog>

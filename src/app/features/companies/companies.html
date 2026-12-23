@@ -1,0 +1,42 @@
+<section class="company-page companies-page">
+  <section class="card company-directory" aria-label="Список компаній">
+  <div class="companies-toolbar">
+    <label class="search-field">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input type="search" aria-label="Пошук компаній" placeholder="Пошук за назвою або ЄДРПОУ"
+        [ngModel]="query()" (ngModelChange)="query.set($event)" />
+    </label>
+    <button type="button" class="primary-button create-company" [disabled]="busy()" (click)="startCreate()">
+      <mat-icon aria-hidden="true">add</mat-icon> Створити компанію
+    </button>
+  </div>
+  @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+  @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
+  @if (creating()) {
+    <form class="company-form" (ngSubmit)="create()">
+      <h3 class="full-width">Нова компанія-оператор</h3>
+      <label class="full-width">Юридична особа<select name="legalEntity" [(ngModel)]="legalEntityId" required>
+        <option [ngValue]="null">Оберіть юридичну особу</option>
+        @for (entity of available(); track entity.id) {
+          <option [ngValue]="entity.id">{{ entity.shortName }} · {{ entity.edrpou }}</option>
+        }
+      </select></label>
+      @if (!busy() && !available().length) {
+        <p class="muted full-width">Немає вільних активних юридичних осіб. Додайте юридичну особу у відповідній вкладці.</p>
+      }
+      <div class="actions full-width"><button class="primary-button" type="submit" [disabled]="busy() || !legalEntityId">Створити</button>
+        <button type="button" (click)="creating.set(false)">Скасувати</button></div>
+    </form>
+  }
+    <div class="company-grid">
+      @for (company of filtered(); track company.id) {
+        <a class="company-tile" [routerLink]="[slug(company)]">
+          <span class="account-icon"><mat-icon aria-hidden="true">business</mat-icon></span>
+          <span><strong>{{ company.shortName }}</strong><small>{{ company.fullName }} · ЄДРПОУ {{ company.edrpou }}</small></span>
+          <span class="status-pill" [class.closed]="!company.active">{{ company.active ? 'Відкрита' : 'Закрита' }}</span>
+          <mat-icon class="chevron" aria-hidden="true">chevron_right</mat-icon>
+        </a>
+      } @empty { <p class="empty">{{ busy() ? 'Завантаження…' : 'Компаній не знайдено.' }}</p> }
+    </div>
+  </section>
+</section>

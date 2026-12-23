@@ -2,9 +2,9 @@ import { Component, effect, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { LedgerAccount, LedgerSettings } from '../../../../core/services/ledger.service';
-import { LedgerContext } from '../../ledger-context.base';
+import { LedgerContext } from '../../shared/ledger-context.base';
 @Component({selector:'app-chart-of-accounts-tab', standalone:true, imports:[FormsModule],
-  templateUrl:'./chart-of-accounts-tab.html', styleUrl:'../../ledger-tabs.scss'})
+  templateUrl:'./chart-of-accounts-tab.html', styleUrl:'../../shared/ledger-tabs.scss'})
 export class ChartOfAccountsTab extends LedgerContext {
   readonly paymentFields: {key:'cashAccountId'|'cardAccountId'|'bankAccountId'|'balanceAccountId'|'advanceAccountId';label:string}[] = [
     {key:'cashAccountId',label:'Готівка'}, {key:'cardAccountId',label:'Картка'},

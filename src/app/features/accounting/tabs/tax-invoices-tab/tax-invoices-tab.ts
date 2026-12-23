@@ -6,7 +6,7 @@ import { TaxCandidate, TaxDraft, TaxInvoiceDraftService } from '../../../../core
 import { ReportDocumentFormat } from '../../../../core/services/report-document.service';
 import { apiErrorMessage } from '../../../../core/utils/api-error-message';
 @Component({selector:'app-tax-invoices-tab',standalone:true,imports:[FormsModule],
-  templateUrl:'./tax-invoices-tab.html',styleUrl:'../../ledger-tabs.scss'})
+  templateUrl:'./tax-invoices-tab.html',styleUrl:'../../shared/ledger-tabs.scss'})
 export class TaxInvoicesTab {
   private readonly context=inject(HotelContextService);
   private readonly api=inject(TaxInvoiceDraftService);

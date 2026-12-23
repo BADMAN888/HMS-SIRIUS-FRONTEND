@@ -1,0 +1,16 @@
+:host { display: grid; gap: 18px; min-width: 0; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.directory-row { display: grid; justify-content: start; text-align: left; gap: 4px; }
+.directory-row span { color: #8fa9c5; font-size: 12px; font-weight: 400; }
+
+:host { height: 100%; }
+.directory-panel { box-sizing: border-box; height: 100%; min-height: 340px; }
+.directory-list { display: grid; align-content: start; gap: 9px; max-height: 270px; overflow: auto; }
+.directory-row { width: 100%; overflow-wrap: anywhere; }
+app-form-dialog .company-form { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; border: 0; background: transparent; }
+@media (max-width: 500px) { app-form-dialog .company-form { grid-template-columns: 1fr; } }
+
+.contact-create { display: grid; gap: 14px; border-top: 1px solid #294765; padding-top: 14px; }
+.contact-create h4 { margin: 0; }
+.contact-create .company-form { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; border: 0; background: transparent; }
+@media (max-width: 500px) { .contact-create .company-form { grid-template-columns: 1fr; } }

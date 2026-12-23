@@ -1,0 +1,54 @@
+<section class="company-page company-detail-page">
+  <app-company-navigation />
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (company(); as c) {
+    <form class="company-form" (ngSubmit)="save()">
+      <h3 class="full-width">Реквізити компанії</h3>
+      <label>Комерційна назва<input name="name" [(ngModel)]="commercialName" maxlength="255" /></label>
+      <label>Тип компанії<select name="companyType" [(ngModel)]="companyType">
+        @for (t of companyTypes; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
+      </select></label>
+      <label>Вебсайт<input name="website" type="url" [(ngModel)]="website" maxlength="500" placeholder="https://" /></label>
+      <label>Мова комунікації<input name="language" [(ngModel)]="defaultLanguage" maxlength="35" placeholder="uk, en, de" /></label>
+      <label>Коротка назва <input name="shortName" [(ngModel)]="form.shortName" required maxlength="255" /></label>
+      <label>Повна назва <input name="fullName" [(ngModel)]="form.fullName" required maxlength="500" /></label>
+      <label>ЄДРПОУ <input name="edrpou" [(ngModel)]="form.edrpou" required maxlength="8" pattern="[0-9]{8}" /></label>
+      <label>Адреса <input name="address" [(ngModel)]="form.address" maxlength="500" /></label>
+      <label>Країна
+        <select name="country" [(ngModel)]="form.country">
+          <option [ngValue]="null">Не вказано</option>
+          @for (country of countries; track country) { <option [ngValue]="country">{{ countryLabel(country) }}</option> }
+        </select>
+      </label>
+      <div class="field"><app-date-picker label="Дата реєстрації" name="registrationDate" [(ngModel)]="form.registrationDate" /></div>
+      <label>Організаційно-правова форма
+        <select name="legalForm" [(ngModel)]="form.organizationalLegalForm">
+          @for (form of forms; track form) { <option [ngValue]="form">{{ form }}</option> }
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="vat" [(ngModel)]="form.vatPayer" /> Платник ПДВ</label>
+      <label class="check"><input type="checkbox" name="excise" [(ngModel)]="form.excisePayer" /> Платник акцизу</label>
+      <label class="full-width">Примітка <textarea name="note" [(ngModel)]="note" maxlength="5000"></textarea></label>
+      <div class="actions full-width company-actions">
+        <button type="button" class="history-action" [disabled]="!hotelId()" (click)="historyOpen = true"><mat-icon aria-hidden="true">history</mat-icon> Історія змін</button>
+        <div class="audit-meta">
+          <div><span>Створив</span><strong>{{ c.createdByName || '—' }}</strong><time>{{ c.companyCreatedAt ? (c.companyCreatedAt | date:'dd.MM.yyyy HH:mm') : '—' }}</time></div>
+          <div><span>Останнє редагування</span><strong>{{ c.updatedByName || '—' }}</strong><time>{{ c.companyUpdatedAt ? (c.companyUpdatedAt | date:'dd.MM.yyyy HH:mm') : '—' }}</time></div>
+        </div>
+        <button class="primary-button" type="submit" [disabled]="busy()">Зберегти</button>
+        <button type="button" [disabled]="busy()" (click)="toggleStatus()">
+          {{ confirming ? 'Підтвердити зміну статусу' : c.active ? 'Закрити компанію' : 'Відкрити компанію' }}
+        </button>
+        @if (confirming) { <button type="button" (click)="confirming = false">Скасувати</button> }
+      </div>
+    </form>
+    <div class="company-detail-columns">
+      <app-legal-entity-bank-accounts [entityId]="c.legalEntityId" [modal]="true" />
+      <app-company-directory [companyId]="c.id" />
+    </div>
+  } @else if (busy()) { <p>Завантаження...</p> }
+  @if (historyOpen && company() && hotelId()) {
+    <app-company-changes [companyId]="company()!.id" [hotelId]="hotelId()!" (closed)="historyOpen = false" />
+  }
+</section>

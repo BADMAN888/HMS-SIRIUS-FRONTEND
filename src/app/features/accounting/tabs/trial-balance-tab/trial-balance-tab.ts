@@ -1,9 +1,9 @@
 import { Component, effect, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LedgerBalance } from '../../../../core/services/ledger.service';
-import { LedgerContext } from '../../ledger-context.base';
+import { LedgerContext } from '../../shared/ledger-context.base';
 @Component({selector:'app-trial-balance-tab', standalone:true, imports:[FormsModule],
-  templateUrl:'./trial-balance-tab.html', styleUrl:'../../ledger-tabs.scss'})
+  templateUrl:'./trial-balance-tab.html', styleUrl:'../../shared/ledger-tabs.scss'})
 export class TrialBalanceTab extends LedgerContext {
   readonly rows=signal<LedgerBalance[]>([]);
   from=''; to='';
